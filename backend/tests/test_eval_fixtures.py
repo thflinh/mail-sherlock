@@ -56,6 +56,15 @@ def test_filters_and_intents_use_known_fields():
         assert set(q.get("intent", {})) <= intent_fields, q["id"]
 
 
+def test_expected_facts_are_quoted_from_a_relevant_email():
+    """The chunk check looks for each fact verbatim (case and spacing aside), so paraphrases never match."""
+    for q in QUESTIONS:
+        bodies = [" ".join((EMAILS_BY_ID[i].get("text") or EMAILS_BY_ID[i]["html"]).casefold().split())
+                  for i in q["relevant_ids"]]
+        for fact in q.get("expected_facts") or []:
+            assert any(" ".join(fact.casefold().split()) in b for b in bodies), (q["id"], fact)
+
+
 def test_each_thread_stays_in_one_split():
     split_by_thread: dict[str, str] = {}
     for q in QUESTIONS:
