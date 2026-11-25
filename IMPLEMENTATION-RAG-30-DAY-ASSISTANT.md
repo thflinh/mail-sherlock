@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stage 0 done. Stage 1 next.
+Status: Milestone 1, Stage 0, and Stage 1 done. Stage 2 next.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -64,15 +64,21 @@ Acceptance: metrics and the comparison report run on current code; baseline comm
 
 Now: `_raw_message_to_doc` keeps `body[:2000]`, and sync deletes the body before saving. Answers refetch the body from Gmail.
 
-- [ ] Parse nested MIME with charset handling; prefer usable `text/plain`, fall back to HTML.
-- [ ] Convert HTML to text keeping paragraphs, lists, and table rows.
-- [ ] Mark quoted replies and signatures as sections with attribution; don't delete them.
-- [ ] Exclude attachment contents; keep filenames as metadata.
-- [ ] Store the full canonical body and a `content_hash`; remove the truncation and the pre-storage deletion.
-- [ ] Existing records have no body and sync skips known IDs: refetch bodies for in-window records missing one, with a backfill script like the timestamp backfill.
-- [ ] Answer path reads the stored body instead of calling Gmail.
-- [ ] Parser fixtures: plain, HTML-only, `multipart/alternative`, nested multipart with attachments, non-UTF-8 charset, quoted thread.
+- [x] Parse nested MIME with charset handling; prefer usable `text/plain`, fall back to HTML (`email_parser.py`).
+- [x] Convert HTML to text keeping paragraphs, lists, and table rows.
+- [x] Mark quoted replies and signatures as sections (`body_sections`: type, start, end); don't delete them.
+- [x] Exclude attachment contents; keep filenames as metadata (`attachment_names`).
+- [x] Store the full canonical body and a `content_hash`; remove the truncation and the pre-storage deletion.
+- [x] Existing records have no body and sync skips known IDs: `scripts/backfill_bodies.py` refetches in-window records without a `content_hash` and recomputes their body embedding.
+- [x] Answer, extract, and summarize read the stored body; Gmail is only a fallback for records not yet backfilled. The reader panel still fetches from Gmail, because it shows the HTML.
+- [x] Parser fixtures: plain, HTML-only, `multipart/alternative`, stub plain part, HTML with attachment, non-UTF-8 charset, quoted thread, Outlook header, inline replies.
 - [ ] Measure body sizes and total storage on a real account.
+
+Search still ignores the stored body (it's projected out), so ranking changes in this stage come only from better `emb_body` text. Result lists sent to the browser never include body fields.
+
+Result (`evals/results/2026-11-25-stage1-parsing.json` vs the Stage 0 baseline): passed 24 → 26, MRR 0.736 → 0.788, nDCG@10 0.801 → 0.842, facts in top chunks 20 → 24 of 25. q14 and q33 now pass because HTML emails' body embeddings were previously computed from their CSS. q31 still misses its fact: it sits past the 80-chunk cap, which Stage 2 removes. No regressions.
+
+Deploy order: deploy, then run `python -m scripts.backfill_bodies --dry-run` and the real run, so mail synced earlier gets a body.
 
 Acceptance: fixtures pass; full bodies stored. Email-level scores may not move until Stages 2–5 index and search the body.
 
@@ -213,7 +219,7 @@ Before inviting real testers: record the Gemini data-sharing decision, verify OA
 
 - [x] Milestone 1: scope, filters, references, timestamp backfill, evaluation baseline.
 - [x] Stage 0: ranking metrics, chunk-level check, comparison report.
-- [ ] Stage 1: full parsed bodies stored.
+- [x] Stage 1: full parsed bodies stored.
 - [ ] Stage 2: structural chunks for synced mail.
 - [ ] Stage 3: chunk embeddings reused and repairable; model comparison.
 - [ ] Stage 5: hybrid chunk retrieval with rank fusion.
