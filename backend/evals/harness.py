@@ -166,7 +166,7 @@ def _not_found() -> HttpError:
 
 
 class FakeGmail:
-    """The users().messages().list/get calls the sync and backfill paths make.
+    """The users().messages().list/get calls the app makes.
 
     Supports an empty `q` and `newer_than:<N>d`; anything else raises. Tests change the mailbox
     between syncs through `_by_id`.
@@ -202,12 +202,10 @@ class FakeGmail:
             out["nextPageToken"] = str(start + maxResults)
         return _Call(out)
 
-    def get(self, userId, id, format="full", **_):
+    def get(self, userId, id, **_):
         message = self._by_id.get(id)
         if message is None:
             return _Call(error=_not_found())
-        if format == "minimal":
-            message = {k: v for k, v in message.items() if k != "payload"}
         return _Call(message)
 
 

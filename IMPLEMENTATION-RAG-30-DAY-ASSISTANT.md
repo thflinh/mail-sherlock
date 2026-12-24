@@ -78,7 +78,7 @@ Search still ignores the stored body (it's projected out), so ranking changes in
 
 Result (`evals/results/2026-11-25-stage1-parsing.json` vs the Stage 0 baseline): passed 24 → 26, MRR 0.736 → 0.788, nDCG@10 0.801 → 0.842, facts in top chunks 20 → 24 of 25. q14 and q33 now pass because HTML emails' body embeddings were previously computed from their CSS. q31 still misses its fact: it sits past the 80-chunk cap, which Stage 2 removes. No regressions.
 
-Deploy order: deploy, then run `python -m scripts.backfill_bodies --dry-run` and the real run, so mail synced earlier gets a body.
+The two backfill scripts named in this guide were removed on 2026-12-24. Sync now downloads mail that has no stored body again, and builds missing chunks.
 
 Acceptance: fixtures pass; full bodies stored. Email-level scores may not move until Stages 2–5 index and search the body.
 

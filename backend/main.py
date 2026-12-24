@@ -1305,7 +1305,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
         for e in emails_to_summarize:
             if not e.get("body"):
                 stored = await _fetch_email_doc(db, session_id, e["id"], connected_accounts)
-                # Mail synced before bodies were stored still needs Gmail until it is backfilled.
+                # Mail synced before bodies were stored still needs Gmail until the next sync.
                 fetched = (stored or {}).get("body") or await _fetch_body_from_gmail(
                     db, session_id, e["id"], e.get("accountEmail", ""))
                 enriched.append({**e, "body": fetched} if fetched else e)
