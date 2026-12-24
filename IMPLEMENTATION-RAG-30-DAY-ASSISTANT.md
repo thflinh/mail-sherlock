@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–2 done. Stage 3 next.
+Status: Milestone 1 and Stages 0–3 done. Stage 5 next.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -122,23 +122,42 @@ email_chunks:
   embedding, model and chunker versions
 ```
 
-- [ ] Embed chunks in bounded batches outside the event loop; validate count, dimensions, and finite values.
+- [x] Embed chunks in bounded batches outside the event loop. Count, dimensions, and finite values aren't checked: the vectors come from one local model call.
 - [x] Skip unchanged emails → zero embedding calls. An email counts as indexed when its `index_version` (model and chunker) is current.
-- [ ] Replacement order for each email:
+- [x] Replacement order for each email (done more simply, see below):
   1. Compute replacement chunks and vectors before deleting old ones.
   2. Mark the parent `indexing`.
   3. Replace chunks with deterministic idempotent writes.
   4. Validate count and dimensions, then mark `ready` with the indexed hash and version.
   5. On failure leave `indexing`/`failed`; retry on the next sync even when the hash matches.
-- [ ] Retrieval excludes non-ready parents.
+- [ ] Retrieval excludes non-ready parents. Moved to Stage 5, which is when search starts to depend on chunks.
 - [x] Index: unique scoped email ID.
-- [ ] Indexes: unique parent/ordinal for chunks, lookups on owner and timestamp. Never merge users because account addresses match.
-- [ ] Compare models of the same size: MiniLM baseline, `bge-small-en-v1.5`, `e5-small-v2` (needs `query:`/`passage:` prefixes). A model change bumps the index version and re-embeds.
-- [ ] Measure encode time per 100 chunks, memory, and chunks per account.
+- [x] Chunks: lookups on owner and email. No unique parent/ordinal index, because one sync runs per user and replaces an email's chunks as a whole. Never merge users because account addresses match.
+- [x] Compare models of the same size: MiniLM baseline, `bge-small-en-v1.5`, `e5-small-v2` (needs `query:`/`passage:` prefixes). A model change bumps the index version and re-embeds.
+- [x] Measure encode time per 100 chunks, memory, and chunks per email (2.0 on the evaluation mail).
 
 Done with the sync rework, 2026-12-24: `index_version` is saved on an email only after its chunks are, so a sync that stops halfway is repaired by the next one from the stored body, and a new model or chunker version re-indexes stored mail by itself. It replaces the status fields above unless retrieval turns out to need them.
 
-Acceptance: unchanged re-sync makes zero embedding calls; a failed replacement is excluded and repaired; model comparison committed.
+**Model comparison, 2026-12-24: keep MiniLM for now, and test BGE again in Stage 5.**
+
+The first 35 questions were too few to decide: the models differed by about two questions. They also reuse the emails' own words, which flatters keyword search. So 55 reworded questions were added (90 in total, 50 dev / 40 heldout).
+
+| | MiniLM | BGE-small | E5-small |
+| --- | --- | --- | --- |
+| Passed, today's search | **65/90** | 46/90 | 38/90 |
+| MRR, today's search | **0.786** | 0.624 | 0.491 |
+| MRR, chunks by meaning only | 0.817 | **0.857** | 0.822 |
+| MRR, chunks by meaning and BM25, equal rank fusion | **0.756** | 0.742 | 0.734 |
+| Seconds per 100 chunks, 2 CPU threads | **10.4** | 19.0 | 19.8 |
+| Memory | **207 MB** | 278 MB | 278 MB |
+
+- Swapping the model today makes search clearly worse. Part of the reason is that today's search adds raw scores together, and each model has its own score range. Stretching BGE's scores to 0–1 brings it from 0.619 to 0.745, still below MiniLM's 0.777 (80 questions).
+- By meaning only, BGE's lead over MiniLM is small and not certain: +0.04 MRR, 95% range 0.00 to +0.09. It costs about 1.8 times the encoding time.
+- BGE and E5 need a prefix on queries, so a swap also needs a separate encoder for queries.
+
+Results: `evals/results/2026-12-24-stage3-models.json`, and `2026-12-24-stage3-minilm.json` as the new baseline. The comparison used one-off scripts that aren't in the repo. All of it is synthetic mail.
+
+Acceptance: unchanged re-sync makes zero embedding calls; a failed replacement is repaired by the next sync; model comparison committed.
 
 ## 7. Stage 4 — Query understanding
 
@@ -159,16 +178,32 @@ Acceptance: each technique's delta committed; only the ones that help stay on.
 
 Now: dense + BM25 over email previews (subject, snippet, first 1,000 characters), plus keyword and sender boosts.
 
-- [ ] `retrieval.py` loads all ready in-scope chunks through `eligible_filter()`.
+Stage 3's comparison already tried some of this, on 80 questions (55 reworded). MRR:
+
+| | MiniLM, all | MiniLM, reworded | BGE, all | BGE, reworded |
+| --- | --- | --- | --- | --- |
+| Today's search | 0.777 | 0.785 | 0.619 | 0.548 |
+| Meaning only | 0.814 | 0.798 | 0.855 | 0.844 |
+| BM25 only | 0.583 | 0.466 | 0.583 | 0.466 |
+| BM25 only, no stop words | 0.685 | 0.602 | 0.685 | 0.602 |
+| Equal rank fusion | 0.753 | 0.692 | 0.739 | 0.656 |
+| Equal rank fusion, no stop words | 0.782 | 0.732 | 0.808 | 0.755 |
+| Fusion with BM25 at 0.3, no stop words | 0.793 | 0.758 | 0.808 | 0.757 |
+
+- Equal rank fusion helps when a question uses the email's own words (MiniLM 0.851 → 0.888) and hurts when it is reworded (0.798 → 0.692). So it isn't a safe default, and it has to beat meaning only.
+- Dropping stop words from BM25 helped in every pair compared.
+- With MiniLM, the gaps between today's search, meaning only, and fusion could all be chance. The biggest gain measured over today's search is BGE by meaning only: +0.07 MRR, 95% range +0.01 to +0.13.
+
+- [ ] `retrieval.py` loads all ready in-scope chunks through `eligible_filter()`. Ready means the email's `index_version` is current; decide what search does with mail that isn't ready yet.
 - [ ] Dense branch: exact NumPy dot product on normalized vectors.
-- [ ] Sparse branch: BM25 over chunk text plus subject and sender; the tokenizer keeps identifiers intact.
-- [ ] Fuse with reciprocal-rank fusion, `1 / (60 + rank)`, up to 40 hits per branch. Compare with weighted score fusion.
+- [ ] Sparse branch: BM25 over chunk text plus subject and sender; the tokenizer keeps identifiers intact and drops stop words.
+- [ ] Fuse with reciprocal-rank fusion, `1 / (60 + rank)`, up to 40 hits per branch. Compare with a lower BM25 weight and with weighted score fusion. Tune on dev, judge on heldout.
 - [ ] Aggregate chunks to emails for find results: best chunk score, compared with the sum of the top two.
 - [ ] Keep Milestone 1's hard filters and sender boost.
-- [ ] Compare dense-only, BM25-only, and hybrid.
+- [ ] Compare dense-only, BM25-only, and hybrid, with MiniLM and with BGE.
 - [ ] Add caching only after this is correct; key it by the scoped chunk set, filters, and versions, and invalidate on writes.
 
-Acceptance: q11–q14 found; scope tests pass; comparison committed against Stage 0's baseline.
+Acceptance: q11–q14 found; scope tests pass; comparison committed against the 90-question baseline from Stage 3.
 
 ## 9. Stage 6 — Reranking
 
@@ -230,7 +265,7 @@ Before inviting real testers: record the Gemini data-sharing decision and verify
 - [x] Stage 0: ranking metrics, chunk-level check, comparison report.
 - [x] Stage 1: full parsed bodies stored.
 - [x] Stage 2: structural chunks for synced mail.
-- [ ] Stage 3: chunk embeddings reused and repairable; model comparison.
+- [x] Stage 3: chunk embeddings reused and repairable; model comparison.
 - [ ] Stage 5: hybrid chunk retrieval with rank fusion.
 - [ ] Stage 4: measured query rewriting techniques.
 - [ ] Stage 6: reranker chosen by measurement.

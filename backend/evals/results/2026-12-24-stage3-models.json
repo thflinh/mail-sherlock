@@ -1,0 +1,1414 @@
+{
+ "run_at": "2026-12-24",
+ "note": "Offline. today: the app's own ranking of emails. The rest rank chunks and take each email's best one. fused: reciprocal-rank fusion of meaning and keywords (BM25), equal weight. Times are for 2 CPU threads on a laptop, so compare them with each other only.",
+ "models": {
+  "minilm": {
+   "name": "sentence-transformers/all-MiniLM-L6-v2",
+   "query_prefix": "",
+   "passage_prefix": "",
+   "seconds_per_100_chunks": 10.43,
+   "memory_mb": 207,
+   "passed": "65/90",
+   "mrr": {
+    "today": 0.786,
+    "meaning": 0.817,
+    "keywords": 0.588,
+    "fused": 0.756
+   },
+   "first_rank": {
+    "q01-acme-interview-time": {
+     "today": 4,
+     "meaning": 5,
+     "fused": 6
+    },
+    "q02-boots-tracking": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q03-refund-amount": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q04-pixelbay-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q05-flight-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q06-bluefin-salary": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q07-ta-office-hours": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q08-study-group": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q09-order-number": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q10-requisition-id": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q11-cobalt-reference": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q12-water-shutoff": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q13-acme-reimbursement": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q14-harbor-subscription": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q15-unread-jordan": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q17-pixelbay-last-week": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q19-bluefin-relocation": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q20-maya-deadline": {
+     "today": 2,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q21-told-maya": {
+     "today": 2,
+     "meaning": 3,
+     "fused": 3
+    },
+    "q29-parking-permit": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q30-first-acme-contact": {
+     "today": 3,
+     "meaning": 4,
+     "fused": 5
+    },
+    "q31-library-hours": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q32-career-fair-location": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q33-pottery-price": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q34-meeting-priya": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q35-bike-room-access": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q36-reworded-acme-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q37-reworded-acme-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q38-reworded-acme-03": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q39-reworded-acme-04": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q40-reworded-acme-04": {
+     "today": 2,
+     "meaning": 4,
+     "fused": 3
+    },
+    "q41-reworded-acme-05": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q42-reworded-nw-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q43-reworded-nw-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q44-reworded-nw-02": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q45-reworded-bf-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q46-reworded-bf-01": {
+     "today": null,
+     "meaning": 10,
+     "fused": 5
+    },
+    "q47-reworded-bf-01": {
+     "today": null,
+     "meaning": 10,
+     "fused": 4
+    },
+    "q48-reworded-bf-02": {
+     "today": 5,
+     "meaning": 2,
+     "fused": 3
+    },
+    "q49-reworded-bf-03": {
+     "today": 2,
+     "meaning": 3,
+     "fused": 1
+    },
+    "q50-reworded-building-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q51-reworded-building-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q52-reworded-cobalt-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q53-reworded-order-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": null
+    },
+    "q54-reworded-order-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q55-reworded-order-02": {
+     "today": 2,
+     "meaning": 3,
+     "fused": 6
+    },
+    "q56-reworded-promo-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q57-reworded-harbor-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q58-reworded-promo-02": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q59-reworded-order-04": {
+     "today": 1,
+     "meaning": 1,
+     "fused": null
+    },
+    "q60-reworded-order-05": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q61-reworded-order-05": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 3
+    },
+    "q62-reworded-sub-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q63-reworded-maya-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 3
+    },
+    "q64-reworded-maya-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q65-reworded-maya-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q66-reworded-maya-03": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q67-reworded-jordan-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q68-reworded-reg-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q69-reworded-reg-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q70-reworded-finaid-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q71-reworded-finaid-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q72-reworded-parking-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q73-reworded-news-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q74-reworded-jobs-alert": {
+     "today": 2,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q75-reworded-bank-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q76-reworded-travel-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 4
+    },
+    "q77-reworded-travel-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 10
+    },
+    "q78-reworded-calendar-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q79-reworded-dental-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": null
+    },
+    "q80-reworded-dental-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": null
+    },
+    "q81-reworded-ta-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q82-reworded-ta-01": {
+     "today": 6,
+     "meaning": 4,
+     "fused": 4
+    },
+    "q83-reworded-grading-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q84-reworded-rec-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q85-reworded-rec-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q86-reworded-digest-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q87-reworded-priya-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q88-reworded-handbook-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q89-reworded-handbook-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q90-reworded-handbook-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 2
+    }
+   }
+  },
+  "bge": {
+   "name": "BAAI/bge-small-en-v1.5",
+   "query_prefix": "Represent this sentence for searching relevant passages: ",
+   "passage_prefix": "",
+   "seconds_per_100_chunks": 18.98,
+   "memory_mb": 278,
+   "passed": "46/90",
+   "mrr": {
+    "today": 0.624,
+    "meaning": 0.857,
+    "keywords": 0.588,
+    "fused": 0.742
+   },
+   "mrr_vs_minilm": {
+    "today": {
+     "change": -0.162,
+     "range_95": [
+      -0.225,
+      -0.102
+     ],
+     "better": 4,
+     "worse": 28
+    },
+    "meaning": {
+     "change": 0.04,
+     "range_95": [
+      -0.002,
+      0.085
+     ],
+     "better": 14,
+     "worse": 6
+    },
+    "fused": {
+     "change": -0.014,
+     "range_95": [
+      -0.058,
+      0.026
+     ],
+     "better": 6,
+     "worse": 11
+    }
+   },
+   "first_rank": {
+    "q01-acme-interview-time": {
+     "today": 4,
+     "meaning": 6,
+     "fused": 6
+    },
+    "q02-boots-tracking": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q03-refund-amount": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q04-pixelbay-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q05-flight-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q06-bluefin-salary": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q07-ta-office-hours": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q08-study-group": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q09-order-number": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q10-requisition-id": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q11-cobalt-reference": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q12-water-shutoff": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q13-acme-reimbursement": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q14-harbor-subscription": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q15-unread-jordan": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q17-pixelbay-last-week": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q19-bluefin-relocation": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q20-maya-deadline": {
+     "today": 2,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q21-told-maya": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q29-parking-permit": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q30-first-acme-contact": {
+     "today": 3,
+     "meaning": 3,
+     "fused": 3
+    },
+    "q31-library-hours": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q32-career-fair-location": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q33-pottery-price": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q34-meeting-priya": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q35-bike-room-access": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q36-reworded-acme-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q37-reworded-acme-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q38-reworded-acme-03": {
+     "today": null,
+     "meaning": 6,
+     "fused": null
+    },
+    "q39-reworded-acme-04": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q40-reworded-acme-04": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 3
+    },
+    "q41-reworded-acme-05": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q42-reworded-nw-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q43-reworded-nw-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q44-reworded-nw-02": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q45-reworded-bf-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q46-reworded-bf-01": {
+     "today": null,
+     "meaning": 6,
+     "fused": 7
+    },
+    "q47-reworded-bf-01": {
+     "today": null,
+     "meaning": null,
+     "fused": 6
+    },
+    "q48-reworded-bf-02": {
+     "today": 8,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q49-reworded-bf-03": {
+     "today": 3,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q50-reworded-building-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q51-reworded-building-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q52-reworded-cobalt-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q53-reworded-order-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": null
+    },
+    "q54-reworded-order-02": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 4
+    },
+    "q55-reworded-order-02": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 6
+    },
+    "q56-reworded-promo-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q57-reworded-harbor-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q58-reworded-promo-02": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q59-reworded-order-04": {
+     "today": 5,
+     "meaning": 1,
+     "fused": null
+    },
+    "q60-reworded-order-05": {
+     "today": 3,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q61-reworded-order-05": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 5
+    },
+    "q62-reworded-sub-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q63-reworded-maya-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 4
+    },
+    "q64-reworded-maya-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q65-reworded-maya-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q66-reworded-maya-03": {
+     "today": null,
+     "meaning": 3,
+     "fused": 9
+    },
+    "q67-reworded-jordan-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q68-reworded-reg-01": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q69-reworded-reg-01": {
+     "today": 3,
+     "meaning": 4,
+     "fused": 8
+    },
+    "q70-reworded-finaid-01": {
+     "today": null,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q71-reworded-finaid-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q72-reworded-parking-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q73-reworded-news-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q74-reworded-jobs-alert": {
+     "today": 5,
+     "meaning": null,
+     "fused": 4
+    },
+    "q75-reworded-bank-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q76-reworded-travel-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 7
+    },
+    "q77-reworded-travel-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": null
+    },
+    "q78-reworded-calendar-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q79-reworded-dental-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": null
+    },
+    "q80-reworded-dental-01": {
+     "today": 7,
+     "meaning": 1,
+     "fused": null
+    },
+    "q81-reworded-ta-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q82-reworded-ta-01": {
+     "today": 4,
+     "meaning": 2,
+     "fused": 5
+    },
+    "q83-reworded-grading-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q84-reworded-rec-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q85-reworded-rec-01": {
+     "today": 8,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q86-reworded-digest-01": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q87-reworded-priya-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q88-reworded-handbook-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q89-reworded-handbook-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q90-reworded-handbook-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 4
+    }
+   }
+  },
+  "e5": {
+   "name": "intfloat/e5-small-v2",
+   "query_prefix": "query: ",
+   "passage_prefix": "passage: ",
+   "seconds_per_100_chunks": 19.77,
+   "memory_mb": 278,
+   "passed": "38/90",
+   "mrr": {
+    "today": 0.491,
+    "meaning": 0.822,
+    "keywords": 0.588,
+    "fused": 0.734
+   },
+   "mrr_vs_minilm": {
+    "today": {
+     "change": -0.295,
+     "range_95": [
+      -0.378,
+      -0.216
+     ],
+     "better": 3,
+     "worse": 42
+    },
+    "meaning": {
+     "change": 0.005,
+     "range_95": [
+      -0.049,
+      0.06
+     ],
+     "better": 13,
+     "worse": 13
+    },
+    "fused": {
+     "change": -0.022,
+     "range_95": [
+      -0.064,
+      0.019
+     ],
+     "better": 9,
+     "worse": 13
+    }
+   },
+   "first_rank": {
+    "q01-acme-interview-time": {
+     "today": 6,
+     "meaning": 6,
+     "fused": 6
+    },
+    "q02-boots-tracking": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q03-refund-amount": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q04-pixelbay-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q05-flight-code": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q06-bluefin-salary": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q07-ta-office-hours": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q08-study-group": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q09-order-number": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q10-requisition-id": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q11-cobalt-reference": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q12-water-shutoff": {
+     "today": 6,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q13-acme-reimbursement": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q14-harbor-subscription": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q15-unread-jordan": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q17-pixelbay-last-week": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q19-bluefin-relocation": {
+     "today": 4,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q20-maya-deadline": {
+     "today": 2,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q21-told-maya": {
+     "today": 2,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q29-parking-permit": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q30-first-acme-contact": {
+     "today": 2,
+     "meaning": 3,
+     "fused": 3
+    },
+    "q31-library-hours": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q32-career-fair-location": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q33-pottery-price": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q34-meeting-priya": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q35-bike-room-access": {
+     "today": 10,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q36-reworded-acme-01": {
+     "today": 6,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q37-reworded-acme-02": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q38-reworded-acme-03": {
+     "today": null,
+     "meaning": 2,
+     "fused": null
+    },
+    "q39-reworded-acme-04": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q40-reworded-acme-04": {
+     "today": 3,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q41-reworded-acme-05": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q42-reworded-nw-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q43-reworded-nw-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q44-reworded-nw-02": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q45-reworded-bf-01": {
+     "today": 8,
+     "meaning": 5,
+     "fused": 2
+    },
+    "q46-reworded-bf-01": {
+     "today": null,
+     "meaning": null,
+     "fused": null
+    },
+    "q47-reworded-bf-01": {
+     "today": null,
+     "meaning": null,
+     "fused": 10
+    },
+    "q48-reworded-bf-02": {
+     "today": null,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q49-reworded-bf-03": {
+     "today": 4,
+     "meaning": null,
+     "fused": 2
+    },
+    "q50-reworded-building-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q51-reworded-building-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q52-reworded-cobalt-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q53-reworded-order-01": {
+     "today": 5,
+     "meaning": 1,
+     "fused": 10
+    },
+    "q54-reworded-order-02": {
+     "today": 8,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q55-reworded-order-02": {
+     "today": null,
+     "meaning": 1,
+     "fused": 7
+    },
+    "q56-reworded-promo-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q57-reworded-harbor-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q58-reworded-promo-02": {
+     "today": null,
+     "meaning": 1,
+     "fused": 2
+    },
+    "q59-reworded-order-04": {
+     "today": null,
+     "meaning": 1,
+     "fused": null
+    },
+    "q60-reworded-order-05": {
+     "today": null,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q61-reworded-order-05": {
+     "today": 5,
+     "meaning": 1,
+     "fused": 5
+    },
+    "q62-reworded-sub-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q63-reworded-maya-01": {
+     "today": 6,
+     "meaning": null,
+     "fused": 8
+    },
+    "q64-reworded-maya-01": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q65-reworded-maya-02": {
+     "today": 1,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q66-reworded-maya-03": {
+     "today": null,
+     "meaning": 5,
+     "fused": 10
+    },
+    "q67-reworded-jordan-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q68-reworded-reg-01": {
+     "today": 7,
+     "meaning": 2,
+     "fused": 2
+    },
+    "q69-reworded-reg-01": {
+     "today": 6,
+     "meaning": 1,
+     "fused": 4
+    },
+    "q70-reworded-finaid-01": {
+     "today": null,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q71-reworded-finaid-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q72-reworded-parking-01": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q73-reworded-news-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q74-reworded-jobs-alert": {
+     "today": 4,
+     "meaning": 6,
+     "fused": 2
+    },
+    "q75-reworded-bank-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q76-reworded-travel-01": {
+     "today": 8,
+     "meaning": 1,
+     "fused": 8
+    },
+    "q77-reworded-travel-01": {
+     "today": 5,
+     "meaning": 1,
+     "fused": 6
+    },
+    "q78-reworded-calendar-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q79-reworded-dental-01": {
+     "today": 9,
+     "meaning": 1,
+     "fused": null
+    },
+    "q80-reworded-dental-01": {
+     "today": null,
+     "meaning": 1,
+     "fused": null
+    },
+    "q81-reworded-ta-01": {
+     "today": 4,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q82-reworded-ta-01": {
+     "today": 8,
+     "meaning": null,
+     "fused": 7
+    },
+    "q83-reworded-grading-01": {
+     "today": 1,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q84-reworded-rec-01": {
+     "today": null,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q85-reworded-rec-01": {
+     "today": null,
+     "meaning": 2,
+     "fused": 1
+    },
+    "q86-reworded-digest-01": {
+     "today": 3,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q87-reworded-priya-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q88-reworded-handbook-01": {
+     "today": 2,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q89-reworded-handbook-01": {
+     "today": 6,
+     "meaning": 1,
+     "fused": 1
+    },
+    "q90-reworded-handbook-01": {
+     "today": 6,
+     "meaning": 1,
+     "fused": 2
+    }
+   }
+  }
+ },
+ "mixing_mrr": {
+  "note": "Same chunks, 80 questions (55 reworded, 25 original): the ones above without q15, whose unread filter this check doesn't apply. So the numbers differ slightly.",
+  "minilm": {
+   "today": {
+    "all": 0.777,
+    "reworded": 0.785,
+    "original": 0.76
+   },
+   "today, scores stretched to 0-1": {
+    "all": 0.767,
+    "reworded": 0.768,
+    "original": 0.765
+   },
+   "chunks: meaning only": {
+    "all": 0.814,
+    "reworded": 0.798,
+    "original": 0.851
+   },
+   "chunks: keywords only": {
+    "all": 0.583,
+    "reworded": 0.466,
+    "original": 0.838
+   },
+   "chunks: keywords, no stop words": {
+    "all": 0.685,
+    "reworded": 0.602,
+    "original": 0.866
+   },
+   "chunks: equal rank fusion": {
+    "all": 0.753,
+    "reworded": 0.692,
+    "original": 0.888
+   },
+   "chunks: equal, no stop words": {
+    "all": 0.782,
+    "reworded": 0.732,
+    "original": 0.89
+   },
+   "chunks: keywords at 0.3, no stop words": {
+    "all": 0.793,
+    "reworded": 0.758,
+    "original": 0.87
+   }
+  },
+  "bge": {
+   "today": {
+    "all": 0.619,
+    "reworded": 0.548,
+    "original": 0.777
+   },
+   "today, scores stretched to 0-1": {
+    "all": 0.745,
+    "reworded": 0.728,
+    "original": 0.783
+   },
+   "chunks: meaning only": {
+    "all": 0.855,
+    "reworded": 0.844,
+    "original": 0.88
+   },
+   "chunks: keywords only": {
+    "all": 0.583,
+    "reworded": 0.466,
+    "original": 0.838
+   },
+   "chunks: keywords, no stop words": {
+    "all": 0.685,
+    "reworded": 0.602,
+    "original": 0.866
+   },
+   "chunks: equal rank fusion": {
+    "all": 0.739,
+    "reworded": 0.656,
+    "original": 0.92
+   },
+   "chunks: equal, no stop words": {
+    "all": 0.808,
+    "reworded": 0.755,
+    "original": 0.927
+   },
+   "chunks: keywords at 0.3, no stop words": {
+    "all": 0.808,
+    "reworded": 0.757,
+    "original": 0.92
+   }
+  }
+ }
+}
