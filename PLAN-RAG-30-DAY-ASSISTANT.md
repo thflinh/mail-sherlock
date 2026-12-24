@@ -1,133 +1,100 @@
-# Sherlock: 30-day conversational email RAG pilot
+# Sherlock: 30-day email RAG, stage by stage
 
-Date: 2026-11-15  
-Status: Revised for a small pilot; implementation pending.
+Date: 2026-11-16  
+Status: Milestone 1 (PR #15) and Stages 0–2 done. Stage 3 next.
 
 ## Purpose
 
-**Ask about your last 30 days of email, refreshed when you open Sherlock.**
+**Ask about your last 30 days of email.**
 
-Build for a small group with 2–3 concurrent questions and typically fewer than 500 messages per account. Five hundred is expected volume, not a limit. Support English received/sent/archived message text; exclude Spam and Trash. Attachment contents and OCR are deferred.
+Sherlock has two goals: learn advanced RAG by building it, and ship it as a product. The work goes through the RAG pipeline one stage at a time. Each stage is upgraded, measured against the evaluation set, and kept only if the numbers hold or improve. Work that isn't part of the RAG pipeline (refresh UI, retention, conversation storage, extra modes, hosting checks) is deferred; see [Deferred](#deferred-non-rag-work).
 
-First deliver find, answer/extract, and follow-ups with citations. Then introduce General Search and Job Search guidance, followed by Purchases, Conversations & Commitments, timelines, and comparisons. All modes share one index.
+Concrete tasks are in `IMPLEMENTATION-RAG-30-DAY-ASSISTANT.md`. This plan supersedes the full-history assumptions in `PLAN-RAG.md`.
 
-This revision replaces the previous infrastructure-heavy pilot plan and supersedes the full-history assumptions in `PLAN-RAG.md`. Concrete tasks are in `IMPLEMENTATION-RAG-30-DAY-ASSISTANT.md`. The architecture guide describes the original implementation.
+## Rules every stage keeps
 
-## Fixed requirements
+- **Scope:** every email read goes through `eligible_filter()`: owner, connected accounts, and the rolling 30 × 24-hour window on Gmail `internalDate`. Model output can never widen it. (Done in Milestone 1.)
+- **Hard filters stay hard:** filter chips and explicit dates; an inferred sender only boosts ranking.
+- **Measure before and after:** every stage records eval results in `backend/evals/results/`. Tune on the `dev` split only; `heldout` is for reporting.
+- **No silent truncation:** no caps that drop mail, chunks, or evidence without saying so.
+- **Reuse embeddings:** re-embed only new or changed content, or a deliberate model/chunker version change.
+- **Cite or abstain:** factual claims cite eligible emails; missing evidence produces a clarification or "not found", never a guess.
+- **Keep it simple:** one process, MongoDB, NumPy scoring. A vector database or new service needs a measured reason.
 
-- Enforce a rolling 30 × 24-hour window on every email read. No expansion setting or older-mail fallback.
-- Refresh on authenticated page entry and manual Refresh; no recurring Gmail ingestion while the app is closed.
-- Keep ready indexed messages usable during refresh and expose partial coverage.
-- Persist and reuse embeddings. Re-embed only missing/changed content or deliberately changed processing versions.
-- Cite factual email claims and explicitly clarify/abstain when evidence is missing.
-- Keep ownership, account selection, and cutoff enforcement in application code.
-- Use LangChain directly for embeddings and structured query/answer calls.
-- Target ordinary warm answers within 8–10 seconds with 2–3 concurrent requests; validate through measurements.
-- Target USD 10/month total operating cost; actual hosting feasibility remains unverified.
-
-## Architecture and stack
+## The pipeline
 
 ```text
-Page open / Refresh
-  -> one account sync task
-  -> list IDs and reconcile metadata
-  -> fetch missing text -> normalize -> chunk -> embed
-  -> existing MongoDB emails + email_chunks
+Gmail sync
+  -> 1 parse (MIME/HTML -> clean text)
+  -> 2 chunk
+  -> 3 embed + index (MongoDB emails + email_chunks)
 
-Question + eligible conversation context
-  -> optional structured rewrite/filter interpretation
-  -> scoped exact vector search + BM25 -> rank fusion
-  -> bounded evidence -> structured answer -> citation validation
+Question (+ conversation context)
+  -> 4 query understanding (intent, filters, rewrite)
+  -> 5 retrieve (dense + BM25 -> rank fusion)
+  -> 6 rerank
+  -> 7 assemble context
+  -> 8 generate + cite
+
+0 evaluation measures every stage
 ```
 
-Keep FastAPI, React/Vite, and MongoDB. Use one application process with bounded background work and per-account task locks. Persist account progress and per-email indexing status for repair. Retain existing API routes and extend their contracts.
+## Stages
 
-Start with complete eligible chunk vectors scored through NumPy, BM25 over full chunks, and reciprocal-rank fusion. Remove the existing candidate cap, truncated search corpus, and count-based cache reuse. A separate vector database is deferred until benchmarks justify its cost.
+| # | Stage | Now | Target |
+| --- | --- | --- | --- |
+| 0 | Evaluation | Pass/fail per question on 30 questions | Recall@k, MRR, nDCG; per-stage diagnostics; answer and citation scores at Stage 8 |
+| 1 | Parsing | First 2,000 characters of the body, deleted before storage | Full body from nested MIME and HTML, structure and reply attribution kept |
+| 2 | Chunking | None for synced mail; fixed 480-character windows for seed data only | Structural, token-limited chunks with offsets and a context header |
+| 3 | Embedding and indexing | MiniLM; one vector for the subject, one for the first 1,000 characters | One vector per chunk, reused when unchanged; model comparison |
+| 4 | Query understanding | Gemini extracts intent, filters, sender, date hint | Standalone rewrite for follow-ups, multi-query, HyDE, each measured |
+| 5 | Retrieval | Vector + BM25 over email previews, keyword and sender boosts | Hybrid search over all in-scope chunks with reciprocal-rank fusion |
+| 6 | Reranking | Gemini rerank, with a fallback when there's no key | Local cross-encoder compared with Gemini and with no reranker; diversity |
+| 7 | Context assembly | One email only: body fetched live from Gmail, trimmed by a sliding-window passage picker to 8,000 characters | Evidence from several emails, neighbour expansion, merged spans, deduplicated quotes, token budget |
+| 8 | Generation | Gemini answer, no citations | Structured answer with validated `S1`-style citations, abstention |
 
-Keep MiniLM as the comparison baseline. Benchmark PyTorch versus an ONNX implementation early, including tokenizer behavior, retrieval quality, memory, and latency. Use LangChain at two or three direct integration points, without a generic adapter/facade hierarchy.
+## Order
 
-Hosted Gemini remains the proposed generation provider. The live app already sends email content to Gemini: answer prompts include up to 8,000 characters of an email body, and sync sends sender, subject, and a 200-character preview for emails that keyword rules do not label. The data-sharing decision therefore covers the current deployment, not only new work: record it as accepted, or restrict both paths before inviting testers. Use synthetic inputs for new provider tests until it is recorded. Local embeddings do not make hosted generation local.
+0 → 1 → 2 → 3 → 5 → 4 → 6 → 7 → 8.
 
-## Early deployment and cost checks
+- **Stage 0 first:** pass/fail can't show small gains, so every later stage needs ranking metrics to be judged.
+- **Stages 1–3 next:** they're the biggest gap. Search can't find what was never stored or embedded (eval questions q11–q14).
+- **Stage 5 before 4:** query tricks are easier to judge once retrieval runs over full chunks.
+- **Stage 8 last:** citations need stable source spans from Stages 2 and 7.
 
-Repository documents describe EC2 `t3.small` and MongoDB Atlas; verify the live resources rather than treating documentation as deployment evidence. The historical instance estimate already exceeds USD 10/month. Check compute, disk, public IP/network, database, backups, provider usage, and expiring credits before claiming budget compliance.
+Each stage is one or more small PRs. A stage is done when its tasks are complete, the scope tests still pass, and before/after eval results are committed.
 
-Measure model memory before choosing instance size. ONNX may help, but savings and concurrency capacity require testing. Avoid a GPU, separate paid vector service, paid queue, or paid tracing platform initially.
+## Evaluation
 
-Verify OAuth consent status before inviting testers. External Testing configurations generally issue seven-day refresh tokens for Gmail scopes. Verification/assessment requirements depend on application circumstances and exceptions; changing publishing status alone does not resolve every requirement.
+The evaluation set is synthetic: `backend/evals/emails.json` (43 emails, 2 accounts) and `backend/evals/questions.jsonl` (35 questions, 22 dev / 13 heldout). The harness runs the real sync and chat code against fake Gmail and an in-memory MongoDB. The default run uses real MiniLM and simulated intent with no Gemini calls; `--live` adds real Gemini.
 
-## Sync and indexing
+Each run reports pass/fail on the top 5, recall@5/@10, MRR and nDCG@10 on the top 10, whether expected facts reach the top 3 chunks of the right email, and latency. `evals.compare_results` diffs two runs.
 
-On each refresh, list and compare the complete current-window message set with pagination. Fetch full messages only for new IDs; repair incomplete indexing from stored bodies. A message's `internalDate` and content do not change, and deletion or a move to Spam/Trash shows up as absence from the listing. Refresh unread state for existing IDs with one additional listing of unread messages in the same window, so a routine refresh makes no per-message Gmail calls for known IDs. Only infer removals after a complete successful listing, and verify uncertain absences when provider listing races are possible.
+Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks.
 
-A conservative provider date buffer may be used during ID discovery, but the exact server cutoff must be applied before indexing or serving content. No Gmail history cursor/replay machinery initially. Mail arriving during a scan may appear next refresh; show freshness rather than promise real-time coverage.
+The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, paraphrased questions for Stages 3–4, near-duplicate threads for Stage 6, and answerable/unanswerable pairs for Stage 8. Thirty to sixty questions is a practical baseline, not a statistical guarantee.
 
-Extend existing email/chunk/account records with content hashes, versions, timestamps/expiry, indexing state, counts, and errors. Ready unchanged records reuse vectors. Pending/indexing/failed records are retried even if hashes match.
+## Open decisions
 
-Compute replacement chunks first, mark the parent unavailable for retrieval while replacing chunks, validate completeness, then mark ready. A crash can temporarily hide that email but must never expose partial evidence as a complete index. The next refresh repairs it. Use deterministic IDs and idempotent writes.
+- **LangChain:** use it for embeddings and structured calls, or call `sentence-transformers` and Gemini directly. Direct calls show each step more clearly and add no dependency.
+- **Embedding model:** MiniLM stays the baseline; Stage 3 compares alternatives of the same size.
+- **Reranker:** Gemini or a local cross-encoder, decided by Stage 6 measurements.
+- **Storage:** full bodies plus one vector per chunk need more Atlas space; check the tier before Stage 1 ships.
 
-One process means per-account `asyncio.Lock` and active-task tracking suffice for sync coordination. Clear stale active status on restart; repair begins on the next refresh. Multiple workers or overlapping deployment writers require revisiting this design before enabling them.
+## Deferred non-RAG work
 
-## Chunking and querying
+Picked up after the RAG stages, or sooner if a stage depends on it:
 
-Normalize full MIME/HTML bodies, preserving paragraphs, lists, tables, and quoted-reply attribution. Pack structural blocks within the embedding tokenizer limit, including prefix/special-token overhead. Split oversized blocks by sentences, then tokens. Preserve source offsets and use measured overlap. Remove the fixed 80-chunk cutoff and whitespace termination bug.
+- **Page-open reconciliation:** refresh on page entry, unread updates without refetching, deletion and Spam/Trash after sync, per-account locks, progress UI.
+- **Retention:** TTL indexes, cleanup of dependent turns, deletion of records without `message_timestamp`.
+- **Server-owned conversations:** the server stores turns and builds prompt history; client text never enters a prompt.
+- **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists.
+- **Operations:** AWS and Atlas cost check, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups.
 
-Query understanding may rewrite ambiguous follow-ups and propose structured filters in one call. Preserve exact identifiers for lexical retrieval. Explicit result references outrank an implicitly open email. Model output cannot supply ownership or widen the 30-day scope.
-
-Initially support find, answer/extract, and follow-ups. Defer universal query decomposition and additional reranker calls. Add timeline/comparison routes after basic accuracy is established. Exhaustive lists require paginated coverage checks; top-k matches cannot establish completeness.
-
-## Citations, scope, and retention
-
-Use the authoritative Gmail internal timestamp in UTC for eligibility. Current records store only the `Date` header, so Milestone 1 saves `internalDate` at ingest and backfills existing records before enforcing the cutoff; otherwise enforcement would hide all indexed mail until the Milestone 3 reconciliation. Enforce scope on search, reader endpoints, prior result IDs, source citations, and thread expansion. Newer emails quoting older events retain attribution but do not permit fetching the older originals.
-
-Give the model local source IDs such as `S1`; only the server maps them to actual scoped messages/spans. Validate returned IDs, dates, ownership, and quoted text. Evaluate whether evidence supports claims separately from citation existence. Greetings and abstentions do not need fabricated sources.
-
-TTL indexes help physically delete expired emails/chunks but are asynchronous. Read-time filtering immediately blocks expired evidence. A simple periodic cleanup task handles stale caches and dependent generated content without contacting Gmail.
-
-Today the browser sends the full history, including assistant text, with each chat request and saves whole conversations itself. Move conversation ownership to the server: it persists each assistant turn with its source IDs when generation finishes and builds prompt history from its stored copy. Client-supplied assistant text never enters a prompt.
-
-Store source dependencies per assistant turn. If any source expires or is deleted, omit/redact the whole affected turn and show an unavailable marker. Claim-level redaction is deferred. Expiring conversations by their creation date alone is insufficient because cited mail may expire sooner.
-
-## Five milestones
-
-1. **Fix current correctness:** filters, cache identity, reference precedence, `internalDate` backfill, and common cutoff enforcement. Build the 30-question set and record a retrieval baseline. Run early AWS/OAuth/memory checks alongside this work.
-2. **Index full text:** normalization, structural chunks, reusable embeddings, incomplete-index repair, exact dense/BM25 retrieval, and rank fusion.
-3. **Refresh on page entry:** full listing/reconciliation, metadata updates, per-account locking, persisted progress, manual refresh, and partial coverage UI.
-4. **Deliver cited conversations:** direct LangChain integration, structured generation, validated source mapping, server-owned conversation turns, follow-ups, and answer/citation scoring on the evaluation set.
-5. **Add modes and measured improvements:** purpose guidance, timelines/comparisons, exhaustive lists, and optional reranking/model changes supported by evaluation.
-
-Each milestone delivers a usable improvement. Do not make six infrastructure PRs a prerequisite for improving answers.
-
-## Evaluation and rollout
-
-Begin in Milestone 1 with 30 labeled synthetic/anonymized questions covering exact facts, deep-body evidence, follow-ups, filters, missing answers, dates, and expiry. Record the current system's retrieval results before Milestone 2 changes chunking and retrieval, so later changes have a baseline. Reserve some threads for evaluation rather than tuning on all examples. Report counts of correct answers, retrieval hits, unsupported claims, invalid citations, and incorrect abstentions. Expand the set as capabilities grow; a 100-question release gate is deferred.
-
-Ownership/date enforcement, valid citation IDs, correct filters, and no silent pagination omissions are mandatory deterministic checks from the start. Measure warm/cold latency, concurrent ingestion impact, memory, storage, provider calls/tokens, and repeat-sync embedding reuse. Thirty examples are a baseline, not a statistical reliability guarantee.
-
-Back up before schema/rebuild changes. Preserve accounts, credentials, and conversations; rebuild only scoped email/chunk data using normal ingestion logic. Full resets are reserved for explicitly disposable development data. Keep cutoff checks during rollback and apply retention before serving restored backups.
-
-## Deferred infrastructure
-
-- Distributed workers, lease fencing/heartbeats, durable outboxes, and cross-store deletion acknowledgments.
-- Dedicated vector service, queue service, and a generic migration framework.
-- API v2, shadow traffic, and per-user rollout flags.
-- GraphRAG, vLLM, autonomous agent loops, browser extension/MCP, and automated external actions.
-
-Revisit these based on measured need. Correct authorization, complete reconciliation, repairable indexing, and expiry checks remain essential.
-
-## Completion checklist
-
-- [ ] Scope, filters, references, and full-body retrieval are correct.
-- [ ] Embeddings persist and incomplete indexing is repaired without duplicates.
-- [ ] Page-open refresh keeps existing ready content usable and updates metadata.
-- [ ] Answers and follow-ups cite eligible supporting evidence or abstain.
-- [ ] Thirty-question results and concurrency/resource measurements are recorded.
-- [ ] Actual budget and OAuth behavior are verified; provider data-sharing is recorded for the live app before private pilot rollout.
-- [ ] Additional modes and retrieval techniques have relevant tests before enabling them.
+**Before inviting real testers:** record the Gemini data-sharing decision (the live app already sends email content to Gemini), verify OAuth behaviour, and handle mail trashed after sync.
 
 ## References
 
 - [Google OAuth expiration](https://developers.google.com/identity/protocols/oauth2)
 - [Restricted-scope verification and exceptions](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification)
-- [AWS pricing components](https://aws.amazon.com/ec2/pricing/on-demand/)
 - [Gemini API terms](https://ai.google.dev/gemini-api/terms)

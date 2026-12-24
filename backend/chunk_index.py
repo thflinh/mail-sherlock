@@ -1,23 +1,39 @@
-"""Per-email body chunk store + embedding retrieval for answer/extract (chunk-level RAG)."""
+"""Per-email body chunk store + embedding retrieval for answer/extract (chunk-level RAG).
+
+Chunking is structural: sections (body / quote / signature) -> paragraphs packed together
+up to a token budget. A paragraph too big for one chunk is split at lines, then sentences,
+then words, and those pieces are packed with a small overlap. Every chunk is an exact
+[start, end) span of the canonical body. Its embedding also sees a short context header
+(subject, sender, date) so a chunk like "$145" still says what it belongs to.
+"""
 
 from __future__ import annotations
 
 import logging
+import re
+from datetime import datetime
 from typing import Any
 
 import numpy as np
 from pymongo.errors import PyMongoError
 
-from embeddings import EMBEDDING_DIM, cosine_similarity, encode
+from email_parser import mark_sections
+from embeddings import EMBEDDING_DIM, cosine_similarity, count_tokens, encode
 
 logger = logging.getLogger(__name__)
 
 EMAIL_CHUNKS = "email_chunks"
 
-CHUNK_CHARS = 480
-CHUNK_STRIDE = 240
-MAX_CHUNKS_PER_EMAIL = 80
+CHUNKER_VERSION = "structural-v1"
+MODEL_MAX_TOKENS = 256  # all-MiniLM-L6-v2 truncates input beyond this
+SPECIAL_TOKENS = 2  # [CLS] and [SEP]
+TARGET_TOKENS = 160  # content per chunk, before the header
+OVERLAP_TOKENS = 24  # repeated across a split inside one paragraph
 INSERT_BATCH = 400
+
+_PARAGRAPH_RE = re.compile(r"\n[ \t]*\n")
+# Ever finer split points for a paragraph that doesn't fit: lines, sentences, words.
+_SPLIT_LEVELS = (re.compile(r"\n"), re.compile(r"(?<=[.!?])\s+"), re.compile(r"\s+"))
 
 
 def ingest_key_for_email(doc: dict) -> str:
@@ -28,62 +44,154 @@ def ingest_key_for_email(doc: dict) -> str:
     return (doc.get("accountEmail") or "").strip()
 
 
-def _split_body_chunks(body: str) -> list[tuple[int, str]]:
-    if not body or not body.strip():
-        return []
-    out: list[tuple[int, str]] = []
-    i = 0
-    while i < len(body) and len(out) < MAX_CHUNKS_PER_EMAIL:
-        piece = body[i : i + CHUNK_CHARS]
-        if not piece.strip():
-            break
-        out.append((i, piece))
-        i += CHUNK_STRIDE
+def _pieces(body: str, start: int, end: int, separator: re.Pattern) -> list[tuple[int, int]]:
+    """Non-blank spans of body[start:end] between separator matches, trimmed of whitespace."""
+    out = []
+    pos = start
+    for m in [*separator.finditer(body, start, end), None]:
+        stop = m.start() if m else end
+        s, e = pos, stop
+        while s < e and body[s].isspace():
+            s += 1
+        while e > s and body[e - 1].isspace():
+            e -= 1
+        if s < e:
+            out.append((s, e))
+        if m:
+            pos = m.end()
     return out
+
+
+def _hard_split(start: int, end: int, fits) -> list[tuple[int, int]]:
+    """Last resort for a single "word" over budget (a long URL): the longest fitting prefixes."""
+    out = []
+    while start < end:
+        lo, hi = start + 1, end
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            if fits(start, mid):
+                lo = mid
+            else:
+                hi = mid - 1
+        out.append((start, lo))
+        start = lo
+    return out
+
+
+def _units(body: str, start: int, end: int, level: int, fits) -> list[tuple[int, int]]:
+    """Split a span at the finest level needed so every piece fits."""
+    if fits(start, end):
+        return [(start, end)]
+    if level == len(_SPLIT_LEVELS):
+        return _hard_split(start, end, fits)
+    pieces = _pieces(body, start, end, _SPLIT_LEVELS[level])
+    if len(pieces) <= 1:
+        return _units(body, start, end, level + 1, fits)
+    return [u for s, e in pieces for u in _units(body, s, e, level + 1, fits)]
+
+
+def _pack_with_overlap(body: str, units: list[tuple[int, int]], fits, count) -> list[tuple[int, int]]:
+    """Greedily join consecutive units; each new chunk repeats the previous chunk's last
+    units when they total at most OVERLAP_TOKENS, so a sentence split across chunks keeps
+    its lead-in."""
+    chunks = []
+    current: list[tuple[int, int]] = []
+    for unit in units:
+        if current and fits(current[0][0], unit[1]):
+            current.append(unit)
+            continue
+        if current:
+            chunks.append((current[0][0], current[-1][1]))
+            keep = len(current)
+            while (keep > 1 and count(body[current[keep - 1][0]:current[-1][1]]) <= OVERLAP_TOKENS
+                   and fits(current[keep - 1][0], unit[1])):
+                keep -= 1
+            current = current[keep:]
+        current.append(unit)
+    if current:
+        chunks.append((current[0][0], current[-1][1]))
+    return chunks
+
+
+def split_body(body: str, sections: list[dict], max_tokens: int) -> list[dict]:
+    """Chunk spans {start, end, section}; chunks never cross a section boundary."""
+    count = count_tokens
+
+    def fits(start: int, end: int) -> bool:
+        return count(body[start:end]) <= max_tokens
+
+    chunks: list[dict] = []
+    for section in sections:
+        spans: list[tuple[int, int]] = []
+        group: tuple[int, int] | None = None  # paragraphs packed so far
+        for s, e in _pieces(body, section["start"], section["end"], _PARAGRAPH_RE):
+            if group and fits(group[0], e):
+                group = (group[0], e)
+                continue
+            if group:
+                spans.append(group)
+                group = None
+            if fits(s, e):
+                group = (s, e)
+            else:
+                spans += _pack_with_overlap(body, _units(body, s, e, 0, fits), fits, count)
+        if group:
+            spans.append(group)
+        chunks += [{"start": s, "end": e, "section": section["type"]} for s, e in spans]
+    return chunks
+
+
+def context_header(doc: dict) -> str:
+    """What every chunk of this email is embedded with, ahead of its own text."""
+    sent = doc.get("message_timestamp")
+    date = sent.strftime("%Y-%m-%d") if isinstance(sent, datetime) else (doc.get("date") or "")
+    lines = [f"Subject: {(doc.get('subject') or '')[:150]}", f"From: {(doc.get('sender') or '')[:100]}"]
+    if date:
+        lines.append(f"Date: {date[:40]}")
+    return "\n".join(lines) + "\n\n"
+
+
+def chunk_email(doc: dict) -> list[dict]:
+    """Chunk spans for one email, plus the text each is embedded as."""
+    body = doc.get("body") or ""
+    if not body.strip():
+        return []
+    header = context_header(doc)
+    budget = min(TARGET_TOKENS, MODEL_MAX_TOKENS - SPECIAL_TOKENS - count_tokens(header))
+    sections = doc.get("body_sections") or mark_sections(body)  # seed data has no stored sections
+    spans = split_body(body, sections, budget)
+    return [{**span, "text": body[span["start"]:span["end"]],
+             "embed_text": header + body[span["start"]:span["end"]]} for span in spans]
 
 
 def build_chunk_documents(emails: list[dict]) -> list[dict]:
     """CPU: chunk bodies + batch-encode; returns flat Mongo docs (no _id)."""
-    if not emails:
-        return []
-    texts: list[str] = []
-    meta: list[tuple[str, str, int, int]] = []  # ingest_key, email_id, chunk_idx, start
-
+    records: list[dict] = []
     for doc in emails:
         ikey = ingest_key_for_email(doc)
         eid = doc.get("id") or ""
         if not ikey or not eid:
             continue
-        body = doc.get("body") or ""
-        for chunk_idx, (start, chunk_text) in enumerate(_split_body_chunks(body)):
-            texts.append(chunk_text)
-            meta.append((ikey, eid, chunk_idx, start))
+        for ordinal, chunk in enumerate(chunk_email(doc)):
+            records.append({
+                "ingest_key": ikey,
+                "email_id": eid,
+                "chunk_id": f"{eid}:{CHUNKER_VERSION}:{ordinal}",
+                "chunk_idx": ordinal,
+                "start": chunk["start"],
+                "end": chunk["end"],
+                "section": chunk["section"],
+                "text": chunk["text"],
+                "chunker_version": CHUNKER_VERSION,
+                "embed_text": chunk["embed_text"],
+            })
 
-    if not texts:
-        return []
-
-    records: list[dict] = []
     batch = 256
-    offset = 0
-    while offset < len(texts):
-        batch_texts = texts[offset : offset + batch]
-        vecs = encode(batch_texts)
-        for j in range(len(batch_texts)):
-            idx = offset + j
-            ikey, eid, chunk_idx, start = meta[idx]
-            vec = vecs[j]
-            records.append(
-                {
-                    "ingest_key": ikey,
-                    "email_id": eid,
-                    "chunk_idx": chunk_idx,
-                    "start": start,
-                    "text": texts[idx],
-                    "embedding": vec.astype(np.float32).tolist(),
-                }
-            )
-        offset += batch
-
+    for offset in range(0, len(records), batch):
+        group = records[offset : offset + batch]
+        vecs = encode([r.pop("embed_text") for r in group])
+        for record, vec in zip(group, vecs):
+            record["embedding"] = vec.astype(np.float32).tolist()
     return records
 
 
@@ -150,7 +258,7 @@ async def merged_chunk_body_for_query(
     try:
         rows = await coll.find(
             {"ingest_key": ikey, "email_id": email_id},
-            {"embedding": 1, "text": 1, "chunk_idx": 1, "start": 1},
+            {"embedding": 1, "text": 1, "chunk_idx": 1, "start": 1, "end": 1},
         ).to_list(length=500)
     except PyMongoError as exc:
         logger.warning("merged_chunk_body_for_query read failed: %s", exc)
@@ -180,8 +288,16 @@ async def merged_chunk_body_for_query(
 
     parts: list[str] = []
     total = 0
+    covered_to = 0  # body offset already included; overlapping chunks repeat some text
     for r in picked:
-        t = (r.get("text") or "").strip()
+        t = r.get("text") or ""
+        start, end = r.get("start", 0), r.get("end")
+        if end is not None:
+            if end <= covered_to:
+                continue
+            t = t[max(0, covered_to - start):]
+            covered_to = end
+        t = t.strip()
         if not t:
             continue
         sep = "\n\n---\n\n" if parts else ""

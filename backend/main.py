@@ -30,6 +30,7 @@ from pymongo.errors import PyMongoError
 from rank_bm25 import BM25Okapi
 
 from db import connect_db, close_db, get_db
+from email_parser import parse_message
 from email_scope import eligible_filter
 from embeddings import (
     add_embeddings_inplace,
@@ -409,7 +410,6 @@ def _gmail_message_timestamp(raw: dict) -> Optional[datetime]:
 def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
     payload = raw.get("payload", {})
     headers = {h["name"]: h["value"] for h in payload.get("headers", [])}
-    body = _extract_body(payload)
     label_ids = raw.get("labelIds", [])
     return {
         "id": raw.get("id", ""),
@@ -419,7 +419,7 @@ def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
         "date": headers.get("Date", ""),
         "message_timestamp": _gmail_message_timestamp(raw),
         "snippet": raw.get("snippet", ""),
-        "body": body[:2000],
+        **parse_message(payload),  # full body, body_sections, content_hash, attachment_names
         "isUnread": "UNREAD" in label_ids,
         "hasAttachment": _has_attachment(payload),
         "accountEmail": account_email,
@@ -494,13 +494,12 @@ async def _incremental_sync_account(db, account_email: str, creds: Credentials, 
             if owner_session:
                 for e in emails:
                     e["owner_session"] = owner_session
-            for e in emails:
-                e.pop("body", None)
             ops = [
                 UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True)
                 for e in emails
             ]
             await db["emails"].bulk_write(ops, ordered=False)
+            await rebuild_chunks_for_emails(db, emails)
 
         await _set_account_last_sync(db, account_email, int(time.time()))
         logger.info("Auto-sync [%s]: upserted %d new email(s).", account_email, len(emails))
@@ -1002,11 +1001,16 @@ def _build_chat_context_dict(
     }
 
 
+# Stored parsing output. Prompts read it from the database; result lists sent to the browser
+# never carry it (the reader panel fetches its own copy).
+_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names")
+
+
 def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
     row = {
         k: v
         for k, v in doc.items()
-        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp")
+        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS)
     }
     row["score"] = score
     return row
@@ -1162,7 +1166,11 @@ async def _semantic_search(
             newer_than=_DATE_HINTS.get(intent.get("date_hint")),
         )
         try:
-            candidates = await db["emails"].find(scope, {"_id": 0, "owner_session": 0}).to_list(length=None)
+            # Bodies stay out of ranking for now: search scores subject, snippet, and the stored
+            # body embedding. Answer paths load the body of the email they use.
+            candidates = await db["emails"].find(
+                scope, {"_id": 0, "owner_session": 0, "body": 0, "body_sections": 0}
+            ).to_list(length=None)
         except PyMongoError as e:
             raise HTTPException(
                 status_code=503,
@@ -1280,7 +1288,7 @@ async def ask(req: QueryRequest, request: Request, response: Response):
 
 
 # message_timestamp is internal; chat SSE uses plain json.dumps, which cannot encode datetimes.
-_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp"}
+_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS}
 
 
 def _results_for_client(docs: list[dict]) -> list[dict]:
@@ -1454,7 +1462,10 @@ async def _chat_stream(req: ChatRequest, session_id: str):
         enriched = []
         for e in emails_to_summarize:
             if not e.get("body"):
-                fetched = await _fetch_body_from_gmail(db, session_id, e["id"], e.get("accountEmail", ""))
+                stored = await _fetch_email_doc(db, session_id, e["id"], connected_accounts)
+                # Mail synced before bodies were stored still needs Gmail until it is backfilled.
+                fetched = (stored or {}).get("body") or await _fetch_body_from_gmail(
+                    db, session_id, e["id"], e.get("accountEmail", ""))
                 enriched.append({**e, "body": fetched} if fetched else e)
             else:
                 enriched.append(e)
@@ -1877,12 +1888,11 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
     loop = asyncio.get_running_loop()
     await loop.run_in_executor(None, add_embeddings_inplace, emails)
     await loop.run_in_executor(None, assign_labels_bulk, emails)
-    for e in emails:
-        e.pop("body", None)
     try:
         if emails:
             ops = [UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True) for e in emails]
             await db["emails"].bulk_write(ops, ordered=False)
+            await rebuild_chunks_for_emails(db, emails)
         await _set_account_last_sync(db, account_email, int(time.time()))
     except PyMongoError as e:
         raise HTTPException(

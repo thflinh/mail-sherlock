@@ -9,6 +9,10 @@ Offline (default) makes no Gemini calls: each question's `intent` stands in for 
 understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
 --live uses real Gemini query understanding, rerank and labeling with the key in
 backend/.env; it sends only the synthetic fixtures.
+
+Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
+ran a search, expected facts found in the top chunks of the right email, and latency.
+Compare two saved runs with `python -m evals.compare_results OLD.json NEW.json`.
 """
 
 from __future__ import annotations
@@ -16,11 +20,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import math
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 from evals import harness
+
+RANKING_METRICS = ("recall@5", "recall@10", "mrr", "ndcg@10")
 
 
 def summarize(rows: list[dict]) -> dict:
@@ -32,16 +39,52 @@ def summarize(rows: list[dict]) -> dict:
             entry["total"] += 1
         return out
 
+    def grouped_ranking(key: str) -> dict:
+        groups: dict = {}
+        for r in rows:
+            groups.setdefault(r[key], []).append(r)
+        return {k: mean_ranking(v) for k, v in groups.items()}
+
     scored = [r for r in rows if r["hit"] is not None]
+    facts = [found for r in rows for found in r.get("facts_found") or []]
     return {
         "passed": sum(bool(r["passed"]) for r in rows),
         "total": len(rows),
         "relevant_found": {"hits": sum(r["hit"] for r in scored), "total": len(scored)},
         "by_split": tally("split"),
         "by_category": tally("category"),
+        "ranking": {"all": mean_ranking(rows), "by_split": grouped_ranking("split"), "by_category": grouped_ranking("category")},
+        "facts_in_top_chunks": {"found": sum(facts), "total": len(facts)},
+        "latency_ms": latency(rows),
         "questions_with_out_of_window_mail": sum(bool(r["out_of_window"]) for r in rows),
         "errors": sum(bool(r.get("error")) for r in rows),
     }
+
+
+def mean_ranking(rows: list[dict]) -> dict:
+    """Average ranking metrics over the questions that ran a search and expect an email."""
+    scored = [r["metrics"] for r in rows if r.get("metrics")]
+    out: dict = {"n": len(scored)}
+    for name in RANKING_METRICS:
+        out[name] = round(sum(m[name] for m in scored) / len(scored), 3) if scored else None
+    return out
+
+
+def latency(rows: list[dict]) -> dict:
+    """p50 and p95 (nearest rank) per step, over the questions where the step ran."""
+    steps = sorted({step for r in rows for step in r.get("latency_ms") or {}})
+    out = {}
+    for step in steps:
+        values = sorted(r["latency_ms"][step] for r in rows if step in (r.get("latency_ms") or {}))
+        out[step] = {p: values[max(0, math.ceil(len(values) * q) - 1)] for p, q in (("p50", 0.5), ("p95", 0.95))}
+    return out
+
+
+def _format_ranking(name: str, m: dict) -> str:
+    if not m["n"]:
+        return f"  {name:<9} (n=0)"
+    values = "  ".join(f"{k} {m[k]:.3f}" for k in RANKING_METRICS)
+    return f"  {name:<9} (n={m['n']:>2})  {values}"
 
 
 def _git_commit() -> str | None:
@@ -62,15 +105,29 @@ def main() -> None:
     rows = asyncio.run(harness.run_all(app, live=args.live))
     summary = summarize(rows)
 
-    print(f"\n{'question':<36} {'split':<8} {'category':<13} {'result':<7} detail")
+    print(f"\n{'question':<36} {'split':<8} {'category':<13} {'result':<7} {'rank':<5} {'facts':<6} detail")
     for r in rows:
-        print(f"{r['id']:<36} {r['split']:<8} {r['category']:<13} {'PASS' if r['passed'] else 'FAIL':<7} {r['detail']}")
+        rank = "" if r["metrics"] is None else (r["metrics"]["first_rank"] or "-")
+        facts = "" if r["facts_found"] is None else f"{sum(r['facts_found'])}/{len(r['facts_found'])}"
+        result = "PASS" if r["passed"] else "FAIL"
+        print(f"{r['id']:<36} {r['split']:<8} {r['category']:<13} {result:<7} {rank!s:<5} {facts:<6} {r['detail']}")
+    print("\nrank: position of the first relevant email in the top 10 ('-' = not there); "
+          "facts: expected facts in the top 3 chunks of the right email")
     splits = "  ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_split"].items())
     print(f"\nPassed {summary['passed']}/{summary['total']}  ({splits})")
     print("By category: " + ", ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_category"].items()))
     found = summary["relevant_found"]
     print(f"Relevant email found, ignoring scope problems: {found['hits']}/{found['total']}")
     print(f"Questions surfacing mail older than {harness.WINDOW_DAYS} days: {summary['questions_with_out_of_window_mail']}")
+    print("\nRanking, questions that ran a search:")
+    print(_format_ranking("all", summary["ranking"]["all"]))
+    for split, m in summary["ranking"]["by_split"].items():
+        print(_format_ranking(split, m))
+    facts = summary["facts_in_top_chunks"]
+    print(f"Expected facts in the top {harness.FACT_CHUNKS} chunks of the right email: {facts['found']}/{facts['total']}")
+    print("Latency ms (p50/p95): " + "  ".join(
+        f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
+    ) + "  (search includes rerank)")
 
     if args.out:
         report = {
@@ -78,6 +135,8 @@ def main() -> None:
             "mode": "live" if args.live else "offline",
             "git_commit": _git_commit(),
             "top_k": harness.TOP_K,
+            "rank_depth": harness.RANK_DEPTH,
+            "fact_chunks": harness.FACT_CHUNKS,
             "summary": summary,
             "questions": rows,
         }

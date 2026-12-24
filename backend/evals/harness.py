@@ -13,7 +13,11 @@ emails.json       synthetic messages: id, thread, account, age_days, from, subje
 questions.jsonl   one question per line: id, split (dev|heldout), category, question,
                   expect (found|empty|clarify|unanswerable), relevant_ids, and optional
                   forbidden_ids, filters, intent, history, context_ids, open_email_id,
-                  expected_facts.
+                  expected_facts (exact text quoted from a relevant email).
+
+Each row records pass/fail on the top TOP_K results, the search ranking to RANK_DEPTH with
+ranking metrics, whether the expected facts reach the top chunks of the right email, and
+per-step latency.
 """
 
 from __future__ import annotations
@@ -24,14 +28,17 @@ import html as html_lib
 import importlib
 import inspect
 import json
+import math
 import os
 import re
+import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from pathlib import Path
 from unittest import mock
 
 import httplib2
+import numpy as np
 from googleapiclient.errors import HttpError
 from mongomock.collection import BulkOperationBuilder
 from mongomock_motor import AsyncMongoMockClient
@@ -51,7 +58,9 @@ if "sort" not in inspect.signature(BulkOperationBuilder.add_update).parameters:
 EVALS_DIR = Path(__file__).parent
 SESSION_ID = "eval-session"
 WINDOW_DAYS = 30
-TOP_K = 5
+TOP_K = 5  # results the app shows; pass/fail is judged on these
+RANK_DEPTH = 10  # ranking metrics look this deep
+FACT_CHUNKS = 3  # the fact check looks at this many top chunks
 ANSWER_MODES = {"answer", "extract"}
 
 
@@ -277,6 +286,76 @@ def score(q: dict, mode: str | None, returned: list[str], used: str | None, ages
     }
 
 
+def ranking_metrics(ranking: list[str], relevant: list[str]) -> dict:
+    """Binary-relevance metrics for a ranked list of email IDs, best first.
+
+    recall@k: share of the relevant emails in the top k.
+    mrr:      1 / rank of the first relevant email (0 if none in the top RANK_DEPTH).
+    ndcg@10:  credit 1/log2(rank + 1) per relevant email, divided by the best possible.
+    """
+    relevant_set = set(relevant)
+    top = ranking[:RANK_DEPTH]
+    hit_ranks = [rank for rank, email_id in enumerate(top, start=1) if email_id in relevant_set]
+    dcg = sum(1 / math.log2(rank + 1) for rank in hit_ranks)
+    ideal = sum(1 / math.log2(rank + 1) for rank in range(1, min(len(relevant_set), RANK_DEPTH) + 1))
+    first = hit_ranks[0] if hit_ranks else None
+    return {
+        "first_rank": first,
+        "recall@5": round(sum(r <= 5 for r in hit_ranks) / len(relevant_set), 3),
+        "recall@10": round(len(hit_ranks) / len(relevant_set), 3),
+        "mrr": round(1 / first, 3) if first else 0.0,
+        "ndcg@10": round(dcg / ideal, 3),
+    }
+
+
+def _normalize(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def _raw_message(fakes: dict[str, FakeGmail], email_id: str) -> tuple[str, dict]:
+    for account, gmail in fakes.items():
+        if email_id in gmail._by_id:
+            return account, gmail._by_id[email_id]
+    raise KeyError(email_id)
+
+
+def facts_in_top_chunks(main, q: dict, fakes: dict[str, FakeGmail]) -> list[bool] | None:
+    """For each expected fact: does one of the top FACT_CHUNKS chunks of the relevant emails contain it?
+
+    The right email is given, so this measures parsing, chunking and embedding apart from email
+    ranking. Chunks are built from the body sync extracts (`_raw_message_to_doc`) with the chunker
+    and encoder the app uses (`chunk_index.build_chunk_documents`), and ranked against the question.
+    """
+    facts = q.get("expected_facts")
+    if q["expect"] != "found" or not facts:
+        return None
+    chunk_index = importlib.import_module("chunk_index")
+    docs = []
+    for email_id in q["relevant_ids"]:
+        account, raw = _raw_message(fakes, email_id)
+        docs.append({**main._raw_message_to_doc(raw, account), "owner_session": SESSION_ID})
+    chunks = chunk_index.build_chunk_documents(docs)
+    if not chunks:
+        return [False] * len(facts)
+    vectors = np.asarray([c["embedding"] for c in chunks], dtype=np.float32)
+    scores = chunk_index.cosine_similarity(chunk_index.encode([q["question"]])[0], vectors)
+    top = [_normalize(chunks[i]["text"]) for i in np.argsort(scores)[::-1][:FACT_CHUNKS]]
+    return [any(_normalize(fact) in text for text in top) for fact in facts]
+
+
+def _timed(fn, timings: dict, step: str):
+    """Wrap an async function so its run time (ms) is added to timings[step]."""
+
+    async def wrapper(*args, **kwargs):
+        start = time.perf_counter()
+        try:
+            return await fn(*args, **kwargs)
+        finally:
+            timings[step] = timings.get(step, 0.0) + (time.perf_counter() - start) * 1000
+
+    return wrapper
+
+
 async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail], *, live: bool) -> dict:
     filters = main.FilterOptions(**q["filters"]) if q.get("filters") else None
     context = None
@@ -300,15 +379,40 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
     async def simulated_understanding(query_text, history=None):
         return {**fallback(query_text), **q.get("intent", {})}
 
+    timings: dict[str, float] = {}
+    searched: list[list[str]] = []
+    search = main._semantic_search
+
+    async def search_to_rank_depth(query_text, session_id, top_k=TOP_K, *args, **kwargs):
+        # Rerank orders every candidate before cutting to top_k, so the first top_k of a
+        # RANK_DEPTH search are exactly what the app would have returned.
+        result = await search(query_text, session_id, max(top_k, RANK_DEPTH), *args, **kwargs)
+        results = result.get("results") or []
+        searched.append([r["id"] for r in results])
+        return {**result, "results": results[:top_k]}
+
+    started = time.perf_counter()
     with contextlib.ExitStack() as stack:
         stack.enter_context(fake_google(main, fakes))  # answer modes fetch bodies from Gmail
         stack.enter_context(mock.patch.object(main, "get_db", lambda: db))
         stack.enter_context(mock.patch.object(main, "agent_stream_call", _skip_generation))
         if not live:
             stack.enter_context(mock.patch.object(main, "understand_query_async", simulated_understanding))
+        for name, step in (("understand_query_async", "understand"), ("rerank_async", "rerank")):
+            stack.enter_context(mock.patch.object(main, name, _timed(getattr(main, name), timings, step)))
+        stack.enter_context(mock.patch.object(main, "_semantic_search", _timed(search_to_rank_depth, timings, "search")))
         events = [json.loads(chunk.removeprefix("data: ")) async for chunk in main._chat_stream(req, SESSION_ID)]
+    timings["total"] = (time.perf_counter() - started) * 1000
 
-    row = {"id": q["id"], "split": q["split"], "category": q["category"], "expect": q["expect"]}
+    # A follow-up answered from earlier results runs no search, so it has no ranking to score.
+    ranking = searched[-1] if searched else None
+    row = {
+        "id": q["id"], "split": q["split"], "category": q["category"], "expect": q["expect"],
+        "ranking": ranking,
+        "metrics": ranking_metrics(ranking, q["relevant_ids"]) if ranking is not None and q["expect"] == "found" else None,
+        "facts_found": facts_in_top_chunks(main, q, fakes),
+        "latency_ms": {step: round(ms, 1) for step, ms in timings.items()},
+    }
     meta = next((e for e in events if e.get("type") == "meta"), None)
     if meta is None:
         error = next((e.get("detail") for e in events if e.get("type") == "error"), "no meta event")
