@@ -63,7 +63,7 @@ API base: **http://localhost:8000**
 
 | Method | How |
 |--------|-----|
-| Mock data | `POST .../emails/seed` |
+| Mock data | Set `ALLOW_SEED=1` in `backend/.env` (local development only), restart, then `POST .../emails/seed` |
 | Real Gmail | Browser OAuth, then `POST .../emails/sync` (steps below) |
 
 ### Real Gmail (fetch your inbox into MongoDB)
@@ -172,7 +172,7 @@ If the UI shows a connection or HTTP error, check the **real error text** from t
 
   Check: `GET http://127.0.0.1:8000/health` should return `{"ok":true,"database":"up"}` when the DB is reachable.
 
-- **No data:** Run `POST /emails/seed` or Gmail `POST /emails/sync` so `/ask` has documents to search.
+- **No data:** Run `POST /emails/seed` (needs `ALLOW_SEED=1`) or Gmail `POST /emails/sync` so `/ask` has documents to search.
 
 ### `KeyboardInterrupt` or long hangs while the server “reloads”
 

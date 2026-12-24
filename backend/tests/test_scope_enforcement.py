@@ -117,6 +117,7 @@ def test_seeded_mock_emails_land_inside_the_window(monkeypatch):
         return harness.SESSION_ID
 
     monkeypatch.setattr(main, "_resolve_session", resolve_session)
+    monkeypatch.setattr(main, "ALLOW_SEED", True)
 
     async def scenario():
         db = AsyncMongoMockClient()["test"]
