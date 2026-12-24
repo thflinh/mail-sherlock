@@ -497,6 +497,7 @@ async def _incremental_sync_account(db, account_email: str, creds: Credentials, 
                 for e in emails
             ]
             await db["emails"].bulk_write(ops, ordered=False)
+            await rebuild_chunks_for_emails(db, emails)
 
         await _set_account_last_sync(db, account_email, int(time.time()))
         logger.info("Auto-sync [%s]: upserted %d new email(s).", account_email, len(emails))
@@ -1882,6 +1883,7 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
         if emails:
             ops = [UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True) for e in emails]
             await db["emails"].bulk_write(ops, ordered=False)
+            await rebuild_chunks_for_emails(db, emails)
         await _set_account_last_sync(db, account_email, int(time.time()))
     except PyMongoError as e:
         raise HTTPException(

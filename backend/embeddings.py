@@ -22,6 +22,11 @@ def encode(texts: list[str]) -> np.ndarray:
     )
 
 
+def count_tokens(text: str) -> int:
+    """Tokens the embedding model sees for `text`, not counting [CLS]/[SEP]."""
+    return len(_get_model().tokenizer(text, add_special_tokens=False)["input_ids"])
+
+
 def cosine_similarity(query_vec: np.ndarray, email_vecs: np.ndarray) -> np.ndarray:
     # Both are already L2-normalized, so dot product == cosine similarity
     return email_vecs @ query_vec

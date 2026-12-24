@@ -1,7 +1,7 @@
 # Sherlock: 30-day email RAG, stage by stage
 
 Date: 2026-11-16  
-Status: Milestone 1 (PR #15), Stage 0, and Stage 1 done. Stage 2 next.
+Status: Milestone 1 (PR #15) and Stages 0–2 done. Stage 3 next.
 
 ## Purpose
 
@@ -70,7 +70,7 @@ The evaluation set is synthetic: `backend/evals/emails.json` (43 emails, 2 accou
 
 Each run reports pass/fail on the top 5, recall@5/@10, MRR and nDCG@10 on the top 10, whether expected facts reach the top 3 chunks of the right email, and latency. `evals.compare_results` diffs two runs.
 
-Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25.
+Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks.
 
 The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, paraphrased questions for Stages 3–4, near-duplicate threads for Stage 6, and answerable/unanswerable pairs for Stage 8. Thirty to sixty questions is a practical baseline, not a statistical guarantee.
 

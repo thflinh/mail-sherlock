@@ -18,6 +18,11 @@ def fake_encode(texts: list[str]) -> np.ndarray:
     return out / np.where(norms == 0, 1, norms)
 
 
+def fake_count_tokens(text: str) -> int:
+    """Roughly what a WordPiece tokenizer counts: words and punctuation marks."""
+    return len(re.findall(r"\w+|[^\w\s]", text))
+
+
 @pytest.fixture(autouse=True)
 def no_embedding_model(monkeypatch):
     import chunk_index
@@ -25,3 +30,5 @@ def no_embedding_model(monkeypatch):
 
     for module in (main, embeddings, chunk_index):
         monkeypatch.setattr(module, "encode", fake_encode)
+    for module in (embeddings, chunk_index):
+        monkeypatch.setattr(module, "count_tokens", fake_count_tokens)

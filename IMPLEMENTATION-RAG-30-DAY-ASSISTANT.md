@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1, Stage 0, and Stage 1 done. Stage 2 next.
+Status: Milestone 1 and Stages 0–2 done. Stage 3 next.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -86,15 +86,19 @@ Acceptance: fixtures pass; full bodies stored. Email-level scores may not move u
 
 Now: real mail has no chunks. Seed data gets fixed 480-character windows, capped at 80 chunks, stopping at the first blank window (`chunk_index._split_body_chunks`).
 
-- [ ] Split bodies into structural blocks: paragraphs, list items, table rows, quoted sections.
-- [ ] Pack blocks up to the embedding model's token limit, measured with its own tokenizer, reserving room for special tokens and the context header. Start around 160 content tokens with up to 24 overlap; tune with fixtures.
-- [ ] Split oversized blocks at sentences, then tokens.
-- [ ] Each chunk keeps start/end offsets into the canonical body and its section type (body, quote, signature).
-- [ ] Context header: prepend subject, sender, and date to the embedded text, not to the stored span. Compare with and without.
-- [ ] Remove the 80-chunk cap and the whitespace stop; process large emails in batches.
-- [ ] Build chunks during real sync, not only for seed data.
-- [ ] Deterministic chunk IDs: email ID + ordinal + chunker version.
-- [ ] Compare on the chunk-level check: fixed windows, structural, structural + header.
+- [x] Split bodies into structural blocks: sections, then paragraphs (`chunk_index.split_body`).
+- [x] Pack blocks up to the embedding model's token limit, measured with its own tokenizer (`embeddings.count_tokens`), reserving room for special tokens and the context header. 160 content tokens; 24-token overlap only where a paragraph had to be split (paragraph boundaries need none).
+- [x] Split oversized paragraphs at lines, then sentences, then words, then characters for a single huge "word".
+- [x] Each chunk keeps start/end offsets into the canonical body and its section type (body, quote, signature); stored `text` is the exact slice.
+- [x] Context header: prepend subject, sender, and date to the embedded text, not to the stored span.
+- [x] Remove the 80-chunk cap and the whitespace stop; encode in batches of 256.
+- [x] Build chunks during real sync (bulk and incremental) and in `scripts/backfill_bodies.py`, not only for seed data.
+- [x] Deterministic chunk IDs: email ID + chunker version + ordinal.
+- [x] Compare on the chunk-level check: fixed windows, structural, structural + header.
+
+The answer path already preferred stored chunks (`merged_chunk_body_for_query`), so synced mail now answers from its top chunks; overlapping spans are trimmed when merged. Re-chunking still deletes and reinserts an email's chunks, and a failed encode fails the sync; Stage 3 adds indexing status and safe replacement.
+
+Result (`evals/results/2026-11-25-stage2-chunking.json` vs Stage 1): facts in top chunks 24 → 25 of 25 (q31, past the old 80-chunk cap); pass rate and ranking unchanged, as expected before Stage 5 searches chunks. Structural chunks with and without the header score the same (`2026-11-25-stage2-structural-no-header.json`): the fact chunk ranks first in its email for 24/25 facts either way. Within one email every chunk shares the header, so it can't change their order; its value is across emails, so Stage 5 measures it again. The fact check is now saturated; Stage 5 should judge chunks by cross-email rank instead.
 
 Acceptance: offsets round-trip to the body; no chunk exceeds the token limit; long emails are fully covered; comparison committed.
 
@@ -220,7 +224,7 @@ Before inviting real testers: record the Gemini data-sharing decision, verify OA
 - [x] Milestone 1: scope, filters, references, timestamp backfill, evaluation baseline.
 - [x] Stage 0: ranking metrics, chunk-level check, comparison report.
 - [x] Stage 1: full parsed bodies stored.
-- [ ] Stage 2: structural chunks for synced mail.
+- [x] Stage 2: structural chunks for synced mail.
 - [ ] Stage 3: chunk embeddings reused and repairable; model comparison.
 - [ ] Stage 5: hybrid chunk retrieval with rank fusion.
 - [ ] Stage 4: measured query rewriting techniques.

@@ -3,9 +3,9 @@
 Sync used to keep only the first 2,000 characters and then drop the body before saving, and
 it skips IDs it already has, so older records would never get one. For each connected account
 this finds stored emails inside the 30-day window without a `content_hash`, fetches each from
-Gmail once, and saves the parsed body, its sections, the hash, attachment names, and a body
-embedding computed from the parsed text. Mail outside the window is left alone: nothing can
-read it. Safe to re-run; it only touches emails still missing a body.
+Gmail once, and saves the parsed body, its sections, the hash, attachment names, a body
+embedding computed from the parsed text, and the body's chunks. Mail outside the window is
+left alone: nothing can read it. Safe to re-run; it only touches emails still missing a body.
 
 Run from backend/ (uses MONGODB_URI and the account tokens stored in the database):
     python -m scripts.backfill_bodies --dry-run
@@ -18,6 +18,7 @@ import argparse
 import asyncio
 
 import main as app
+from chunk_index import rebuild_chunks_for_emails
 from db import close_db, connect_db, get_db
 from email_scope import eligible_filter
 from embeddings import add_embeddings_inplace
@@ -63,6 +64,7 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
         update = {key: doc[key] for key in (*BODY_FIELDS, "emb_body")}
         await db["emails"].update_one({"id": doc["id"], "owner_session": row["session_id"]}, {"$set": update})
         report["backfilled"] += 1
+    await rebuild_chunks_for_emails(db, [{**doc, "owner_session": row["session_id"]} for doc in docs])
     return report
 
 
