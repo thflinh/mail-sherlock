@@ -1,7 +1,8 @@
-"""Strangers can't touch other users' data or spend Gemini quota, and signing out ends the session."""
+"""Strangers can't touch other users' data or spend Gemini quota."""
 
 import asyncio
 import json
+from unittest import mock
 
 import agent_search
 import pytest
@@ -17,9 +18,9 @@ ALICE, CAROL = "alice@example.com", "carol@example.com"
 def db(monkeypatch):
     """Two connected users, with seeding off as it is in production."""
     db = AsyncMongoMockClient()["test"]
-    accounts = [{"email": ALICE, "session_id": "alice", "token_json": "{}"},
-                {"email": CAROL, "session_id": "carol", "token_json": "{}"}]
-    asyncio.run(db["settings"].insert_one({"_id": main.ACCOUNTS_DOC_ID, "accounts": accounts}))
+    accounts = [{"email": ALICE, "owner_session": "alice", "token_json": "{}"},
+                {"email": CAROL, "owner_session": "carol", "token_json": "{}"}]
+    asyncio.run(db["gmail_accounts"].insert_many(accounts))
     monkeypatch.setattr(main, "get_db", lambda: db)
     monkeypatch.setattr(main, "ALLOW_SEED", False)
     return db
@@ -44,8 +45,7 @@ def gemini_calls(monkeypatch):
 
 
 def connected(db) -> list[str]:
-    doc = asyncio.run(db["settings"].find_one({"_id": main.ACCOUNTS_DOC_ID})) or {}
-    return [a["email"] for a in doc.get("accounts", [])]
+    return sorted(asyncio.run(db["gmail_accounts"].distinct("email")))
 
 
 def chat(browser, question: str) -> list[dict]:
@@ -60,27 +60,6 @@ def test_logout_without_a_session_changes_nothing(db):
     # Another site's form can post here, and the browser won't send the cookie with it. Clearing
     # the cookie anyway would let that site sign the user out.
     assert "set-cookie" not in response.headers
-
-
-def test_logout_disconnects_only_the_caller_and_ends_their_session(db):
-    browser = TestClient(main.app)
-    private_chat = {"messages": [{"role": "user", "content": "private question"}]}
-    browser.post("/events", json={"title": "Doctor visit", "date": "2026-12-24"})
-    browser.post("/chat/history", json=private_chat)
-    session_id = browser.cookies[main.OWNER_SESSION_COOKIE]
-    mine = {"email": "dave@example.com", "session_id": session_id, "token_json": "{}"}
-    asyncio.run(db["settings"].update_one({"_id": main.ACCOUNTS_DOC_ID}, {"$push": {"accounts": mine}}))
-    assert browser.get("/status").json()["accounts"] == ["dave@example.com"]
-
-    assert browser.post("/auth/logout").status_code == 200
-    # The page saves a chat when its reply ends, which can be just after signing out.
-    assert browser.post("/chat/history", json=private_chat).status_code == 401
-
-    assert connected(db) == [ALICE, CAROL]
-    assert main.OWNER_SESSION_COOKIE not in browser.cookies
-    assert browser.get("/events").json()["events"] == []
-    assert browser.get("/chat/history").json()["conversations"] == []
-    assert browser.cookies[main.OWNER_SESSION_COOKIE] != session_id
 
 
 def test_seeding_is_refused_unless_allow_seed_is_set(db):
@@ -99,7 +78,13 @@ def test_seeding_leaves_other_users_alone(db, monkeypatch):
 
 
 def test_visitor_without_gmail_never_reaches_gemini(db, gemini_calls):
+    signed_out = TestClient(main.app)
+    assert signed_out.post("/chat", json={"messages": [{"role": "user", "content": "Find it"}]}).status_code == 401
+    assert signed_out.post("/ask", json={"query": "Find it"}).status_code == 401
+
     browser = TestClient(main.app)
+    with mock.patch.object(main, "ALLOW_SEED", True):
+        browser.post("/emails/seed")  # a session without a Google account
     events = chat(browser, "Find the invoice")
     assert "Connect your Gmail" in "".join(e["text"] for e in events if e["type"] == "token")
     assert events[-1]["type"] == "done"

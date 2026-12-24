@@ -1,6 +1,5 @@
 import "./Landing.css";
 import iconUrl from "../assets/icon.png";
-import { authLoginUrl } from "../api/http";
 
 function GoogleIcon() {
   return (
@@ -55,7 +54,7 @@ export default function Landing() {
 
           <button
             className="ls-google-btn"
-            onClick={() => (window.location.href = authLoginUrl())}
+            onClick={() => (window.location.href = "/auth/login")}
             type="button"
           >
             <GoogleIcon />

@@ -46,8 +46,6 @@ async def _legacy_mailbox(monkeypatch):
     db = AsyncMongoMockClient()["test"]
     fakes = await harness.ingest(main, db, EMAILS, datetime.now(UTC))
     await db["emails"].update_many({}, {"$unset": {"message_timestamp": ""}})
-    rows = [{"email": a, "session_id": harness.SESSION_ID, "token_json": "{}"} for a in fakes]
-    await db["settings"].update_one({"_id": main.ACCOUNTS_DOC_ID}, {"$set": {"accounts": rows}})
 
     async def fake_credentials(row):
         return harness.FakeCredentials(row["email"])

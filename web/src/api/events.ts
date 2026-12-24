@@ -1,4 +1,4 @@
-import { authHeaders } from "./http";
+import { apiFetch } from "./http";
 
 export interface CalendarEvent {
   id: string;
@@ -11,7 +11,7 @@ export interface CalendarEvent {
 }
 
 export async function getEvents(): Promise<CalendarEvent[]> {
-  const res = await fetch("/events", { headers: authHeaders() });
+  const res = await apiFetch("/events");
   if (!res.ok) throw new Error(`Failed to load events (${res.status})`);
   const data = (await res.json()) as { events?: CalendarEvent[] };
   return Array.isArray(data.events) ? data.events : [];
@@ -24,9 +24,9 @@ export async function createEvent(input: {
   description?: string;
   source_email_id?: string;
 }): Promise<CalendarEvent> {
-  const res = await fetch("/events", {
+  const res = await apiFetch("/events", {
     method: "POST",
-    headers: { "Content-Type": "application/json", ...authHeaders() },
+    headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(`Failed to create event (${res.status})`);
@@ -35,6 +35,6 @@ export async function createEvent(input: {
 }
 
 export async function deleteEvent(id: string): Promise<void> {
-  const res = await fetch(`/events/${id}`, { method: "DELETE", headers: authHeaders() });
+  const res = await apiFetch(`/events/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`Failed to delete event (${res.status})`);
 }

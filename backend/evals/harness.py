@@ -80,6 +80,7 @@ def import_main(live: bool = False):
     setting them to "" keeps backend/.env's database URI (and, offline, the Gemini key) out.
     """
     os.environ["MONGODB_URI"] = ""
+    os.environ["BACKEND_URL"] = "http://localhost:8000"  # https would make cookies Secure, which tests can't send
     if not live:
         os.environ["GEMINI_API_KEY"] = ""
     return importlib.import_module("main")
@@ -241,10 +242,8 @@ async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeG
 
     # Rows with a token count as connected accounts. The token is a placeholder: fake_google
     # replaces credential parsing, so nothing reaches Google.
-    await db["settings"].update_one(
-        {"_id": main.ACCOUNTS_DOC_ID},
-        {"$set": {"accounts": [{"email": a, "session_id": SESSION_ID, "token_json": "{}"} for a in fakes]}},
-        upsert=True,
+    await db["gmail_accounts"].insert_many(
+        [{"email": a, "owner_session": SESSION_ID, "token_json": "{}"} for a in fakes]
     )
 
     # The app lists only mail from the window. Fixtures older than that stand in for mail that was

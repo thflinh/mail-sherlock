@@ -122,6 +122,7 @@ def test_sync_stores_the_window_and_never_downloads_deleted_mail_again():
     async def scenario():
         db = AsyncMongoMockClient()["test"]
         await main._start_mail_retention(db)
+        await db["gmail_accounts"].insert_one({"email": PRIMARY, "owner_session": "alice", "token_json": "{}"})
         with harness.fake_google(main, {PRIMARY: gmail}):
             return [
                 await main._sync_account_bulk(

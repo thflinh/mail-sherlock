@@ -1,9 +1,13 @@
+import json
 import re
+import secrets
 import zlib
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from evals import harness
+from fastapi.testclient import TestClient
 
 main = harness.import_main(live=False)  # blanks the database URI and Gemini key before import
 
@@ -32,3 +36,54 @@ def no_embedding_model(monkeypatch):
         monkeypatch.setattr(module, "encode", fake_encode)
     for module in (embeddings, chunk_index):
         monkeypatch.setattr(module, "count_tokens", fake_count_tokens)
+
+
+class FakeFlow:
+    """Google's consent screen. The `code` it returns is the address the user picked."""
+
+    redirect_uri = "http://localhost:8000/auth/callback"
+    code_verifier = "verifier"
+
+    @classmethod
+    def from_client_config(cls, _config, scopes, redirect_uri):
+        return cls()
+
+    def authorization_url(self, **_):
+        state = secrets.token_hex(8)
+        return f"https://accounts.google.com/?state={state}", state
+
+    def fetch_token(self, code):
+        self.credentials = SimpleNamespace(account=code, to_json=lambda: json.dumps({"refresh_token": f"{code}-token"}))
+
+
+class FakeProfile:
+    """The one Gmail call the sign-in makes."""
+
+    def __init__(self, address):
+        self._address = address
+
+    def users(self):
+        return self
+
+    def getProfile(self, userId):
+        return self
+
+    def execute(self):
+        return {"emailAddress": self._address}
+
+
+@pytest.fixture
+def sign_in(monkeypatch):
+    """Returns a function that signs a browser in through the real login endpoints, with Google faked."""
+    monkeypatch.setattr(main, "Flow", FakeFlow)
+    monkeypatch.setattr(main, "_load_credentials_config", dict)
+    monkeypatch.setattr(main, "build", lambda *_, credentials, **__: FakeProfile(credentials.account))
+
+    def sign_in(address: str, browser: TestClient | None = None) -> TestClient:
+        browser = browser or TestClient(main.app)
+        google = browser.get("/auth/login", follow_redirects=False).headers["location"]
+        response = browser.get("/auth/callback", params={"code": address, "state": google.split("state=")[1]})
+        assert response.status_code == 200, response.text
+        return browser
+
+    return sign_in

@@ -1121,6 +1121,7 @@
   cursor: pointer;
   font-family: inherit;
   text-decoration: none;
+  white-space: nowrap;
   transition: background 0.13s;
 }
 .db-avatar-item:hover { background: var(--bg); }
@@ -2097,7 +2098,7 @@
   .db-account-pill { display: none; }
   .db-new-conv { display: none; }
   .db-sync-nav-label { display: none; }
-  .db-sync-nav-btn { padding: 5px 9px; gap: 0; }
+  .db-sync-nav-btn { padding: 5px 9px; }
   .db-nav-right { gap: 6px; }
   .db-topbar-h1 { font-size: 15px; }
   .db-topbar-sub { font-size: 11px; }

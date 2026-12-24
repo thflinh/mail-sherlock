@@ -4,7 +4,6 @@ import Landing from "./pages/Landing";
 import Dashboard from "./pages/Dashboard";
 import Privacy from "./pages/Privacy";
 import Terms from "./pages/Terms";
-import { getSession } from "./api/auth";
 
 const GA_ID = "G-997MB7GN9C";
 
@@ -37,14 +36,9 @@ export default function App() {
           if (!cancelled) setPage(hashPage);
           return;
         }
-        const token = localStorage.getItem("mailSherlockAuthToken");
-        const [session, status] = await Promise.all([
-          token ? getSession(token).catch(() => ({ authenticated: false })) : Promise.resolve({ authenticated: false }),
-          fetch("/status", { cache: "no-store" }).then((r) => r.json()).catch(() => ({})),
-        ]);
-        const hasGmailAuth = !!status.gmailAuthEmail || (Array.isArray(status.accounts) && status.accounts.length > 0);
-        const hashWantsDashboard = window.location.hash === "#/dashboard";
-        const shouldUseDashboard = hashWantsDashboard || session.authenticated || hasGmailAuth;
+        const status = await fetch("/status", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        // Without an answer from the server, stay where the address bar says.
+        const shouldUseDashboard = status ? !!status.gmailAuthEmail : window.location.hash === "#/dashboard";
         if (!cancelled) {
           setPage(shouldUseDashboard ? "dashboard" : "landing");
           if (shouldUseDashboard) window.location.hash = "#/dashboard";
@@ -74,15 +68,8 @@ export default function App() {
     sendGtagPageView();
   }, [ready, page]);
 
-  function navigate(to: Page) {
-    window.location.hash = to === "dashboard" ? "#/dashboard" : "";
-    if (to === "dashboard") localStorage.setItem("mailSherlockLastPage", "dashboard");
-    else localStorage.removeItem("mailSherlockLastPage");
-    setPage(to);
-  }
-
   if (!ready) return null;
-  if (page === "dashboard") return <Dashboard navigate={navigate} />;
+  if (page === "dashboard") return <Dashboard />;
   if (page === "privacy") return <Privacy />;
   if (page === "terms") return <Terms />;
   return <Landing />;

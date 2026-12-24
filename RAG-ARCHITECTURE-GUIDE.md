@@ -85,7 +85,7 @@ Bulk and incremental sync use the Gmail API to list message IDs and fetch messag
 }
 ```
 
-`owner_session` is added for ownership scoping. It is different from `accountEmail`: one session can have multiple connected mail accounts.
+`owner_session` is added for ownership scoping: it is the ID of the user the email belongs to, and every query filters on it. `accountEmail` is the mailbox the email came from.
 
 The present normalization path truncates the parsed body to **2,000 characters**. It prefers plain text when walking MIME parts, but does not provide a complete HTML-only multipart fallback. MIME is the structure that lets one email contain plain text, HTML alternatives, nested sections, and attachments.
 

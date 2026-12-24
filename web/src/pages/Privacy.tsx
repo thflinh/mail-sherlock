@@ -75,9 +75,14 @@ export default function Privacy() {
             <p>
               We delete each email and its search index 31 days after it was sent or received. We keep your
               Gmail address, your 20 most recent chats (which can quote your emails), and your calendar events
-              until you delete them or ask us to. Signing out removes our access to your Gmail but does not
-              delete what we already stored. You may revoke Google access at any time from your Google account
-              permissions and request deletion by emailing <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
+              until you delete them.
+            </p>
+            <p>
+              Signing out ends your session in that browser. Gmail stays connected, and we keep what is stored.
+              To disconnect Gmail and delete everything we store about you right away, open the account menu in
+              the app and choose <strong>Disconnect and delete my data</strong>. You can also revoke access in
+              your Google account permissions, or ask us to delete your data by
+              emailing <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
             </p>
 
             <h3>6. Security</h3>

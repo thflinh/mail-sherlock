@@ -152,7 +152,7 @@ BACKEND_URL=https://mailsherlock.space
 ```
 
 - **No quotes around values.** `docker run --env-file` passes quotes through literally.
-- **`BACKEND_URL`** must be the public HTTPS domain. The OAuth redirect is built as `BACKEND_URL + /auth/callback`.
+- **`BACKEND_URL`** must be the public HTTPS domain. The OAuth redirect is built as `BACKEND_URL + /auth/callback`, and `https://` makes the sign-in cookies `Secure`.
 - **`MONGODB_URI`**: Atlas → **Database → Clusters → Connect → Drivers** → copy the `mongodb+srv://` string. Replace `<db_password>` with the *database user's* password (reset it under **Security → Database Access**). URL-encode special characters, or use a letters-and-numbers password.
 - **`GOOGLE_CREDENTIALS_JSON`**: the whole OAuth client JSON on one line.
 
@@ -267,6 +267,17 @@ gh secret set EC2_USER    --env ec2-production --repo thflinh/mail-sherlock --bo
 - [ ] Connect Gmail → Google login → back to the app (`redirect_uri_mismatch` → see Step 15)
 - [ ] Emails sync correctly
 - [ ] AI query returns results
+
+### Step 18 — Move old accounts (once, only if the database was used before December 24, 2026)
+
+Users used to be browsers, and now they are Google accounts. This moves stored chats, events, and mail to the right account, and **permanently deletes** what it can't match. Start with the dry run, which only counts:
+
+```bash
+docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts --dry-run
+docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts
+```
+
+Everyone has to sign in with Google again after this update. The order doesn't matter: people who sign in before you run it get their old data added.
 
 ---
 

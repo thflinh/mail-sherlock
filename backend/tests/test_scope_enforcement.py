@@ -68,7 +68,7 @@ async def _reader_db():
 
 @pytest.mark.parametrize("email_id", ["acme-04", "gym-01", "lease-old", "other-owner", "disconnected", "missing"])
 def test_reader_serves_only_in_scope_email(monkeypatch, email_id):
-    async def resolve_session(_request, _response):
+    async def resolve_session(_request):
         return harness.SESSION_ID
 
     monkeypatch.setattr(main, "_resolve_session", resolve_session)
@@ -77,7 +77,7 @@ def test_reader_serves_only_in_scope_email(monkeypatch, email_id):
         db, fakes = await _reader_db()
         monkeypatch.setattr(main, "get_db", lambda: db)
         with harness.fake_google(main, fakes):
-            return await main.get_email(email_id, None, None)
+            return await main.get_email(email_id, None)
 
     if email_id == "acme-04":
         assert asyncio.run(scenario())["id"] == "acme-04"
@@ -103,8 +103,8 @@ def test_search_reads_past_the_first_1000_emails(monkeypatch):
     async def scenario():
         db = AsyncMongoMockClient()["test"]
         await db["emails"].insert_many(docs)
-        await db["settings"].insert_one({"_id": main.ACCOUNTS_DOC_ID, "accounts": [
-            {"email": PRIMARY, "session_id": harness.SESSION_ID, "token_json": "{}"}]})
+        await db["gmail_accounts"].insert_one(
+            {"email": PRIMARY, "owner_session": harness.SESSION_ID, "token_json": "{}"})
         monkeypatch.setattr(main, "get_db", lambda: db)
         return await main._semantic_search(query, harness.SESSION_ID, intent=agent_search._fallback(query))
 
@@ -113,10 +113,10 @@ def test_search_reads_past_the_first_1000_emails(monkeypatch):
 
 
 def test_seeded_mock_emails_land_inside_the_window(monkeypatch):
-    async def resolve_session(_request, _response):
+    async def resolve_session(_request):
         return harness.SESSION_ID
 
-    monkeypatch.setattr(main, "_resolve_session", resolve_session)
+    monkeypatch.setattr(main, "_resolve_session_optional", resolve_session)
     monkeypatch.setattr(main, "ALLOW_SEED", True)
 
     async def scenario():

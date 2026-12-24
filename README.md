@@ -73,15 +73,9 @@ API base: **http://localhost:8000**
 3. Download the client JSON → save as **`backend/credentials.json`**.  
 4. **Enable the Gmail API** for that Google Cloud project (APIs & Library → Gmail API → Enable).  
 5. Start the backend on port **8000** (`python main.py` or `uvicorn ...`).  
-6. In a browser, open **`http://localhost:8000/auth/login`** (use `localhost`, not `127.0.0.1`, so it matches Google’s redirect URI). Sign in and allow access. You should see JSON like `{"status":"authenticated",...}` and `backend/token.json` will appear.  
+6. In a browser, open **`http://localhost:8000/auth/login`** (use `localhost`, not `127.0.0.1`, so it matches Google’s redirect URI). Sign in and allow access. You should see “Gmail connected!” and then the dashboard.  
 7. **Do not** restart the server between clicking “login” and finishing Google’s page if you use `--reload` in dev—the in-memory OAuth `state` can be lost on reload.  
-8. Pull messages into MongoDB (PowerShell):
-
-   ```powershell
-   Invoke-RestMethod -Uri "http://127.0.0.1:8000/emails/sync" -Method POST
-   ```
-
-   Expect `synced` with a number (up to **200** messages per account, from the last 30 days). MongoDB deletes stored mail 31 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
+8. Click **Sync** on the dashboard to pull messages into MongoDB (up to **200** messages per account, from the last 30 days). MongoDB deletes stored mail 31 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
 
 If sync returns **401**, do step 6 again. If **login** returns **500** about missing credentials, add `credentials.json`. If Google shows **redirect_uri_mismatch**, fix the URI in Cloud Console to match step 2 exactly.
 
@@ -139,11 +133,12 @@ After **Gmail sync**, search responses include **`gmailAuthEmail`** (the address
 
 ### Multi-user privacy on a shared backend
 
-If you deploy one backend for multiple people (for example on EC2), mail-sherlock now isolates data by a per-browser session cookie:
+If you deploy one backend for multiple people (for example on EC2), each Google account is a separate user:
 
-- OAuth token storage is scoped to the session.
-- Synced emails are tagged with the session owner and only searchable by that session.
-- `gmailAuthEmail` is returned from the current session only.
+- Signing in with Google decides whose data opens, so the same account sees the same data in every browser.
+- Emails, chunks, chats, and events are stored under that user's ID and only searchable by them.
+- The browser gets a random session token that expires after 30 days. Signing out ends that browser's session. Gmail stays connected.
+- **Disconnect and delete my data** in the account menu revokes the Gmail access and deletes everything stored for the user.
 
 This prevents one user from seeing another user’s connected Gmail address or indexed email results.
 

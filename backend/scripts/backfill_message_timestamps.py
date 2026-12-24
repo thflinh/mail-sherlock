@@ -64,7 +64,7 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
 
     stored = await db["emails"].find(
         # {field: None} matches both a missing field and an explicit null.
-        {"owner_session": row["session_id"], "accountEmail": account, "message_timestamp": None},
+        {"owner_session": row["owner_session"], "accountEmail": account, "message_timestamp": None},
         {"id": 1, "_id": 0},
     ).to_list(length=None)
     to_fetch = [d["id"] for d in stored if d["id"] in listed]
@@ -83,7 +83,7 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
             report["failed"] += 1
             continue
         await db["emails"].update_one(
-            {"id": email_id, "owner_session": row["session_id"]},
+            {"id": email_id, "owner_session": row["owner_session"]},
             {"$set": {"message_timestamp": timestamp}},
         )
         report["backfilled"] += 1
@@ -91,11 +91,7 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
 
 
 async def backfill(db, *, dry_run: bool) -> dict:
-    doc = await db["settings"].find_one({"_id": app.ACCOUNTS_DOC_ID}) or {}
-    rows = [
-        r for r in doc.get("accounts") or []
-        if isinstance(r, dict) and r.get("token_json") and r.get("session_id") and (r.get("email") or "").strip()
-    ]
+    rows = await db["gmail_accounts"].find({"token_json": {"$ne": None}}).to_list(length=None)
     reports = [await _backfill_account(db, r, dry_run=dry_run) for r in rows]
     remaining = await db["emails"].count_documents({"message_timestamp": None})
     return {"accounts": reports, "remaining_without_timestamp": remaining}

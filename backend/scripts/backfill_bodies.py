@@ -36,12 +36,12 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
               "error": None}
 
     # {field: None} matches both a missing field and an explicit null.
-    scope = {**eligible_filter(row["session_id"], [account]), "accountEmail": account}
+    scope = {**eligible_filter(row["owner_session"], [account]), "accountEmail": account}
     query = {**scope, "content_hash": None}
     ids = [d["id"] for d in await db["emails"].find(query, {"id": 1, "_id": 0}).to_list(length=None)]
     # Chunks without a timestamp count as missing: the app deletes them when it starts.
     chunked = await db["email_chunks"].distinct(
-        "email_id", {"ingest_key": row["session_id"], "message_timestamp": {"$ne": None}})
+        "email_id", {"ingest_key": row["owner_session"], "message_timestamp": {"$ne": None}})
     unchunked = await db["emails"].find(
         {**scope, "body": {"$nin": [None, ""]}, "id": {"$nin": chunked}}, {"_id": 0, "emb_subject": 0, "emb_body": 0}
     ).to_list(length=None)
@@ -74,18 +74,14 @@ async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
     add_embeddings_inplace(docs)  # emb_body was computed from the old, unparsed text
     for doc in docs:
         update = {key: doc[key] for key in (*BODY_FIELDS, "emb_body")}
-        await db["emails"].update_one({"id": doc["id"], "owner_session": row["session_id"]}, {"$set": update})
+        await db["emails"].update_one({"id": doc["id"], "owner_session": row["owner_session"]}, {"$set": update})
         report["backfilled"] += 1
-    await rebuild_chunks_for_emails(db, [{**doc, "owner_session": row["session_id"]} for doc in docs])
+    await rebuild_chunks_for_emails(db, [{**doc, "owner_session": row["owner_session"]} for doc in docs])
     return report
 
 
 async def backfill(db, *, dry_run: bool) -> dict:
-    doc = await db["settings"].find_one({"_id": app.ACCOUNTS_DOC_ID}) or {}
-    rows = [
-        r for r in doc.get("accounts") or []
-        if isinstance(r, dict) and r.get("token_json") and r.get("session_id") and (r.get("email") or "").strip()
-    ]
+    rows = await db["gmail_accounts"].find({"token_json": {"$ne": None}}).to_list(length=None)
     return {"accounts": [await _backfill_account(db, r, dry_run=dry_run) for r in rows]}
 
 

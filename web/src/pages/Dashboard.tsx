@@ -1,15 +1,10 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
-import type { Page } from "../App";
 import iconUrl from "../assets/icon.png";
 import type { AgentMode, EmailDetail, EmailResult } from "../types";
 import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
-import { logoutSession } from "../api/auth";
-import { authHeaders } from "../api/http";
-
-interface Props {
-  navigate: (to: Page) => void;
-}
+import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
+import { apiFetch, leaveDashboard } from "../api/http";
 
 type Suggestion = { label: string; query: string };
 type SidebarTab = "history" | "calendar";
@@ -100,7 +95,7 @@ function eventColor(source: CalendarEvent["source"]) {
   return source === "from_email" ? "#9B72CF" : "#185FA5";
 }
 
-export default function Dashboard({ navigate }: Props) {
+export default function Dashboard() {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [typing, setTyping] = useState(false);
@@ -116,6 +111,7 @@ export default function Dashboard({ navigate }: Props) {
   const historyLoadedRef = useRef(false);
 
   const [gmailEmail, setGmailEmail] = useState<string | null>(null);
+  const signedInAsRef = useRef<string | null>(null);
   const [emailCount, setEmailCount] = useState(0);
   const [statusLoaded, setStatusLoaded] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -154,14 +150,21 @@ export default function Dashboard({ navigate }: Props) {
     emailCount?: number;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
+    // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
+    // old user's chats, or save them to the new user's history.
+    if (!primary || (signedInAsRef.current && signedInAsRef.current !== primary)) {
+      leaveDashboard();
+      return;
+    }
+    signedInAsRef.current = primary;
+    localStorage.setItem(SIGNED_IN_AS_KEY, primary);
     setGmailEmail(primary);
     setEmailCount(d.emailCount ?? 0);
   }
 
   useEffect(() => {
-    fetch("/status", { cache: "no-store", headers: authHeaders() })
-      .then((r) => r.json())
-      .then((d) => applyStatusPayload(d))
+    fetch("/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json().then(applyStatusPayload) : undefined))
       .catch(() => {})
       .finally(() => setStatusLoaded(true));
   }, []);
@@ -169,13 +172,20 @@ export default function Dashboard({ navigate }: Props) {
   useEffect(() => {
     function onVisibility() {
       if (document.visibilityState !== "visible") return;
-      fetch("/status", { cache: "no-store", headers: authHeaders() })
-        .then((r) => r.json())
-        .then((d) => applyStatusPayload(d))
+      fetch("/status", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json().then(applyStatusPayload) : undefined))
         .catch(() => {});
     }
+    // Fires when another tab changes who is signed in, even if this one stays visible.
+    function onStorage(e: StorageEvent) {
+      if (e.key === SIGNED_IN_AS_KEY && e.newValue !== signedInAsRef.current) leaveDashboard();
+    }
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   async function loadCalendarEvents() {
@@ -220,7 +230,7 @@ export default function Dashboard({ navigate }: Props) {
       suggestions: undefined,
       time: nowTime(),
     };
-    fetch("/chat/history", { headers: authHeaders() })
+    apiFetch("/chat/history")
       .then((r) => r.json())
       .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
         const saved = d.messages ?? [];
@@ -250,9 +260,9 @@ export default function Dashboard({ navigate }: Props) {
   useEffect(() => {
     const firstUser = messages.find((m) => m.role === "user");
     if (!repliesDone || !firstUser) return;
-    fetch("/chat/history", {
+    apiFetch("/chat/history", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...authHeaders() },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         conv_id: activeConvId,
         messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, context: m.context })),
@@ -301,7 +311,7 @@ export default function Dashboard({ navigate }: Props) {
       return;
     }
     setReaderLoading(true);
-    fetch(`/email/${openEmailId}`, { headers: authHeaders() })
+    apiFetch(`/email/${openEmailId}`)
       .then((r) => {
         if (!r.ok) throw new Error(`Server error ${r.status}`);
         return r.json();
@@ -338,19 +348,19 @@ export default function Dashboard({ navigate }: Props) {
     setSyncNeedsReauth(false);
     setSyncDone(false);
     try {
-      const res = await fetch("/emails/sync", { method: "POST", headers: authHeaders() });
+      const res = await apiFetch("/emails/sync", { method: "POST" });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
-        if (res.status === 401) {
-          setSyncNeedsReauth(true);
-          return;
-        }
         throw new Error(d.detail ?? `Server error ${res.status}`);
       }
       const d = await res.json();
       setEmailCount(d.total ?? d.synced ?? 0);
       if (d.gmailAddress) setGmailEmail(d.gmailAddress);
       else if (Array.isArray(d.accounts) && d.accounts[0]) setGmailEmail(d.accounts[0]);
+      if (d.reconnect?.length) {
+        setSyncNeedsReauth(true);
+        return;
+      }
       setSyncDone(true);
       setLastSyncedAt(new Date());
     } catch (err) {
@@ -389,9 +399,9 @@ export default function Dashboard({ navigate }: Props) {
     ]);
 
     try {
-      const res = await fetch("/chat", {
+      const res = await apiFetch("/chat", {
         method: "POST",
-        headers: { "Content-Type": "application/json", ...authHeaders() },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: historyForApi,
           top_k: 5,
@@ -588,10 +598,25 @@ export default function Dashboard({ navigate }: Props) {
 
   async function handleDeleteConversation(convId: string) {
     try {
-      await fetch(`/chat/history/${convId}`, { method: "DELETE", headers: authHeaders() });
+      await apiFetch(`/chat/history/${convId}`, { method: "DELETE" });
     } catch { /* keep UI stable */ }
     setConversationList((prev) => prev.filter((c) => c.id !== convId));
     if (activeConvId === convId) clearChat();
+  }
+
+  async function handleSignOut() {
+    setAvatarOpen(false);
+    await signOut().catch(() => window.alert("Couldn't sign you out. Check your connection and try again."));
+  }
+
+  async function handleDeleteMyData() {
+    setAvatarOpen(false);
+    const question =
+      `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
+      "This deletes your synced emails, chats, and calendar events from Mail Sherlock, and signs you out everywhere. " +
+      "Your emails in Gmail are not affected. This can't be undone.";
+    if (!window.confirm(question)) return;
+    await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
   }
 
   async function handleDeleteEvent(eventId: string) {
@@ -610,6 +635,7 @@ export default function Dashboard({ navigate }: Props) {
     : null;
   const topbarLine = (() => {
     if (!primaryEmail) return "Connect Gmail to get started";
+    if (syncNeedsReauth) return "Google access expired · Reconnect Gmail to sync new mail";
     if (emailCount === 0 && !syncDone)
       return `${primaryEmail} · Sync your inbox to index emails`;
     const parts = [`${emailCount.toLocaleString()} emails indexed`];
@@ -670,7 +696,17 @@ export default function Dashboard({ navigate }: Props) {
               <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
             </svg>
           </button>
-          {primaryEmail && (
+          {primaryEmail && syncNeedsReauth && (
+            <button
+              type="button"
+              className="db-sync-nav-btn is-err"
+              onClick={() => (window.location.href = "/auth/login")}
+            >
+              <span className="db-sync-nav-err">!</span>
+              Reconnect Gmail
+            </button>
+          )}
+          {primaryEmail && !syncNeedsReauth && (
             <button
               type="button"
               className={`db-sync-nav-btn${syncing ? " is-syncing" : syncDone ? " is-done" : syncError ? " is-err" : ""}`}
@@ -737,16 +773,7 @@ export default function Dashboard({ navigate }: Props) {
                 <button
                   type="button"
                   className="db-avatar-item db-avatar-signout"
-                  onClick={async () => {
-                    setAvatarOpen(false);
-                    const token = localStorage.getItem("mailSherlockAuthToken");
-                    if (token) await logoutSession(token).catch(() => {});
-                    await fetch("/auth/logout", { method: "POST" }).catch(() => {});
-                    localStorage.removeItem("mailSherlockAuthToken");
-                    navigate("landing");
-                    // Drop this user's data from memory, and stop any reply that is still streaming.
-                    window.location.reload();
-                  }}
+                  onClick={handleSignOut}
                 >
                   <span className="db-avatar-item-icon">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -755,6 +782,14 @@ export default function Dashboard({ navigate }: Props) {
                     </svg>
                   </span>
                   Sign out
+                </button>
+                <button type="button" className="db-avatar-item db-avatar-signout" onClick={handleDeleteMyData}>
+                  <span className="db-avatar-item-icon">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path d="M2.5 3.8h9M5.5 3.8V2.4h3v1.4M3.6 3.8l.5 7.8h5.8l.5-7.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </span>
+                  Disconnect and delete my data
                 </button>
               </div>
             )}
@@ -896,7 +931,7 @@ export default function Dashboard({ navigate }: Props) {
                           chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
                           return;
                         }
-                        fetch(`/chat/history/${conv.id}`, { headers: authHeaders() })
+                        apiFetch(`/chat/history/${conv.id}`)
                           .then((r) => r.json())
                           .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[] }) => {
                             const saved = d.messages ?? [];
@@ -1220,7 +1255,8 @@ export default function Dashboard({ navigate }: Props) {
                     )}
                     {!syncing && syncNeedsReauth && (
                       <span className="db-onboard-status-row is-err">
-                        Session expired — sign out and sign in again.
+                        Google access expired.
+                        <button className="db-onboard-retry" onClick={() => (window.location.href = "/auth/login")}>Reconnect Gmail</button>
                       </span>
                     )}
                     {!syncing && emailCount === 0 && !syncDone && !syncError && !syncNeedsReauth && (

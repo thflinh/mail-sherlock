@@ -11,8 +11,10 @@ import numpy as np
 import os
 import uuid
 from pathlib import Path
+from urllib.parse import urlencode
 import secrets
 from google_auth_oauthlib.flow import Flow
+from google.auth.exceptions import RefreshError, TransportError
 from google.oauth2.credentials import Credentials
 from google.auth.transport.requests import Request as GoogleRequest
 from googleapiclient.discovery import build
@@ -25,8 +27,8 @@ import logging
 import time
 import threading
 from datetime import date, datetime, timedelta, timezone
-from pymongo import UpdateOne
-from pymongo.errors import PyMongoError
+from pymongo import ReturnDocument, UpdateOne
+from pymongo.errors import DuplicateKeyError, PyMongoError
 from rank_bm25 import BM25Okapi
 
 from db import connect_db, close_db, get_db
@@ -59,17 +61,20 @@ logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 CREDENTIALS_FILE = Path(__file__).parent / "credentials.json"  # local dev fallback
-TOKEN_FILE = Path(__file__).parent / "token.json"               # local dev fallback
 
-SETTINGS_DOC_ID = "oauth"
-TOKEN_DOC_ID = "oauth_token"
-ACCOUNTS_DOC_ID = "gmail_accounts"
 LANDING_FILE = Path(__file__).parent / "static" / "index.html"
 OAUTH_SUCCESS_FILE = Path(__file__).parent / "static" / "oauth_success.html"
 OAUTH_ERROR_FILE = Path(__file__).parent / "static" / "oauth_error.html"
 
+# A user is a Google account: its document in `gmail_accounts` holds the owner ID that all their data
+# is stored under (`owner_session`, `ingest_key`, and the _id in `chat_history`). The cookie holds a
+# random token, and `sessions` says which owner it belongs to and until when. In this file,
+# `session_id` always means the owner ID, never the token.
 OWNER_SESSION_COOKIE = os.getenv("OWNER_SESSION_COOKIE", "ms_owner_session")
-SESSION_COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(60 * 60 * 24 * 400)))
+SESSION_COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(60 * 60 * 24 * 30)))
+LOGIN_STATE_COOKIE = "ms_login_state"
+LOGIN_TIME_LIMIT = timedelta(minutes=10)
+BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
 # Local development only: turns on /emails/seed and lets search run without a connected Gmail.
 ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 # Sync lists only mail the app can read. Anything older would be deleted soon after it was stored
@@ -77,75 +82,49 @@ ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 SYNC_QUERY = f"newer_than:{WINDOW.days}d"
 
 
-def _token_doc_id(session_id: str) -> str:
-    """Mongo settings._id for OAuth token JSON scoped to a browser session."""
-    sid = (session_id or "").strip()
-    if not sid:
-        return TOKEN_DOC_ID
-    return f"{TOKEN_DOC_ID}:{sid}"
-
-
-def _new_session_id() -> str:
+def _random_id() -> str:
     return secrets.token_urlsafe(32)
 
 
-def _session_id_from_request(request: Request) -> Optional[str]:
-    raw = request.cookies.get(OWNER_SESSION_COOKIE)
-    if raw and str(raw).strip():
-        return str(raw).strip()
-    return None
-
-
-def _attach_session_cookie(request: Request, response: Response, session_id: str) -> None:
-    secure = request.url.scheme == "https"
+def _set_cookie(response: Response, name: str, value: str, max_age: int) -> None:
+    # `secure` follows the public address: behind nginx, every request arrives here as plain http.
     response.set_cookie(
-        key=OWNER_SESSION_COOKIE,
-        value=session_id,
-        max_age=SESSION_COOKIE_MAX_AGE,
+        key=name,
+        value=value,
+        max_age=max_age,
         httponly=True,
         samesite="lax",
         path="/",
-        secure=secure,
+        secure=BACKEND_URL.startswith("https://"),
     )
 
 
-def _require_session_id(request: Request, response: Response) -> str:
-    """Stable per-browser scope for email rows; mint id and Set-Cookie when missing."""
-    existing = _session_id_from_request(request)
-    if existing:
-        return existing
-    sid = _new_session_id()
-    _attach_session_cookie(request, response, sid)
-    return sid
-
-
-async def _get_session_id_from_bearer(request: Request) -> Optional[str]:
-    """Resolve Bearer auth token → user_id for per-user Gmail/email scoping."""
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("Bearer "):
-        return None
-    token = auth[7:].strip()
-    if not token:
-        return None
-    db = get_db()
-    sess = await db["auth_sessions"].find_one({"_id": token})
-    return sess.get("user_id") if sess else None
-
-
-async def _resolve_session(request: Request, response: Response) -> str:
-    """Return user_id from Bearer token if present, else fall back to cookie session."""
-    uid = await _get_session_id_from_bearer(request)
-    if uid:
-        return uid
-    return _require_session_id(request, response)
+async def _start_session(db, response: Response, session_id: str) -> None:
+    """Sign this browser in as the owner `session_id`."""
+    token = _random_id()
+    await db["sessions"].insert_one({
+        "_id": token,
+        "owner_session": session_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(seconds=SESSION_COOKIE_MAX_AGE),
+    })
+    _set_cookie(response, OWNER_SESSION_COOKIE, token, SESSION_COOKIE_MAX_AGE)
 
 
 async def _resolve_session_optional(request: Request) -> Optional[str]:
-    """Like _resolve_session but does not mint a new cookie."""
-    uid = await _get_session_id_from_bearer(request)
-    if uid:
-        return uid
-    return _session_id_from_request(request)
+    """The signed-in user's owner ID, or None."""
+    token = request.cookies.get(OWNER_SESSION_COOKIE)
+    if not token:
+        return None
+    session = await get_db()["sessions"].find_one({"_id": token, "expires_at": {"$gt": datetime.now(timezone.utc)}})
+    return session["owner_session"] if session else None
+
+
+async def _resolve_session(request: Request) -> str:
+    """The signed-in user's owner ID. The page goes back to the landing page on any 401."""
+    session_id = await _resolve_session_optional(request)
+    if not session_id:
+        raise HTTPException(status_code=401, detail="Sign in with Google first.")
+    return session_id
 
 
 def _gmail_list_query_after_epoch(last_sync_at: Optional[int]) -> str:
@@ -179,89 +158,10 @@ def _load_credentials_config() -> dict:
     )
 
 
-async def _load_token(db, session_id: str) -> Optional[Credentials]:
-    """Load OAuth token from MongoDB, falling back to local token.json for dev."""
-    doc = await db["settings"].find_one({"_id": _token_doc_id(session_id)})
-    if doc and doc.get("token_json"):
-        return Credentials.from_authorized_user_info(json.loads(doc["token_json"]), SCOPES)
-    if TOKEN_FILE.exists():
-        return Credentials.from_authorized_user_file(str(TOKEN_FILE), SCOPES)
-    return None
-
-
-async def _save_token(db, session_id: str, creds: Credentials) -> None:
-    """Persist OAuth token to MongoDB so it survives server restarts."""
-    await db["settings"].update_one(
-        {"_id": _token_doc_id(session_id)},
-        {"$set": {"token_json": creds.to_json()}},
-        upsert=True,
-    )
-
-
-async def _ensure_accounts_migrated(db) -> None:
-    """One-time: legacy single token + oauth doc → gmail_accounts[]; tag legacy emails."""
-    doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-    if doc and isinstance(doc.get("accounts"), list) and len(doc["accounts"]) > 0:
-        return
-
-    tok_doc = await db["settings"].find_one({"_id": TOKEN_DOC_ID})
-    oauth_doc = await db["settings"].find_one({"_id": SETTINGS_DOC_ID}) or {}
-    token_json = (tok_doc or {}).get("token_json")
-    if not token_json and TOKEN_FILE.exists():
-        token_json = TOKEN_FILE.read_text()
-    if not token_json:
-        return
-
-    creds = Credentials.from_authorized_user_info(json.loads(token_json), SCOPES)
-    email = (oauth_doc.get("gmail_address") or "").strip()
-    if not email:
-        try:
-            if creds.expired and creds.refresh_token:
-                creds.refresh(GoogleRequest())
-            svc = build("gmail", "v1", credentials=creds)
-            prof = svc.users().getProfile(userId="me").execute()
-            email = (prof.get("emailAddress") or "").strip()
-        except Exception:
-            pass
-    if not email:
-        logger.warning("Migration: could not resolve Gmail address; user should reconnect.")
-        return
-
-    last_sync = oauth_doc.get("last_sync_at")
-    await db["settings"].update_one(
-        {"_id": ACCOUNTS_DOC_ID},
-        {
-            "$set": {
-                "accounts": [
-                    {
-                        "email": email,
-                        "token_json": creds.to_json(),
-                        "last_sync_at": last_sync,
-                    }
-                ]
-            }
-        },
-        upsert=True,
-    )
-    try:
-        await db["emails"].update_many(
-            {"accountEmail": {"$exists": False}},
-            {"$set": {"accountEmail": email}},
-        )
-    except PyMongoError:
-        pass
-
-
 async def _get_gmail_account_rows(db, session_id: Optional[str] = None) -> list[dict]:
-    await _ensure_accounts_migrated(db)
-    doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-    rows = doc.get("accounts") if doc else None
-    if not isinstance(rows, list):
-        return []
-    valid = [r for r in rows if isinstance(r, dict) and r.get("token_json")]
     if not session_id:
         return []
-    return [r for r in valid if r.get("session_id") == session_id]
+    return await db["gmail_accounts"].find({"owner_session": session_id}).sort("_id", 1).to_list(length=None)
 
 
 async def _list_connected_emails(db, session_id: Optional[str] = None) -> list[str]:
@@ -274,32 +174,23 @@ async def _list_connected_emails(db, session_id: Optional[str] = None) -> list[s
     return out
 
 
-async def _upsert_gmail_account(db, email: str, creds: Credentials, session_id: Optional[str] = None) -> None:
-    email = (email or "").strip()
-    if not email:
-        raise ValueError("missing email")
-    await _ensure_accounts_migrated(db)
-    doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-    rows = list(doc.get("accounts") or []) if doc else []
-    if not isinstance(rows, list):
-        rows = []
-    replaced = False
-    new_rows = []
-    for r in rows:
-        row_email = (r.get("email") or "").strip()
-        row_session = r.get("session_id")
-        if isinstance(r, dict) and row_email == email and row_session == session_id:
-            new_rows.append({**r, "email": email, "token_json": creds.to_json(), "session_id": session_id})
-            replaced = True
-        else:
-            new_rows.append(r)
-    if not replaced:
-        new_rows.append({"email": email, "token_json": creds.to_json(), "last_sync_at": None, "session_id": session_id})
-    await db["settings"].update_one(
-        {"_id": ACCOUNTS_DOC_ID},
-        {"$set": {"accounts": new_rows}},
-        upsert=True,
-    )
+async def _connect_gmail_account(db, email: str, creds: Credentials) -> str:
+    """Save the connection and return its owner ID, which is new the first time this address signs in."""
+
+    async def save() -> dict:
+        return await db["gmail_accounts"].find_one_and_update(
+            {"email": email},
+            {"$set": {"token_json": creds.to_json()}, "$setOnInsert": {"owner_session": _random_id()}},
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+
+    try:
+        account = await save()
+    except DuplicateKeyError:
+        # The first sign-in in another browser created the account at the same moment. Now it exists.
+        account = await save()
+    return account["owner_session"]
 
 
 async def _credentials_from_row(row: dict) -> Optional[Credentials]:
@@ -310,20 +201,29 @@ async def _credentials_from_row(row: dict) -> Optional[Credentials]:
 
 
 async def _persist_refreshed_credentials(db, email: str, creds: Credentials) -> None:
-    doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-    rows = list((doc or {}).get("accounts") or [])
-    email = email.strip()
-    new_rows = []
-    for r in rows:
-        if isinstance(r, dict) and (r.get("email") or "").strip() == email:
-            new_rows.append({**r, "token_json": creds.to_json()})
-        else:
-            new_rows.append(r)
-    await db["settings"].update_one(
-        {"_id": ACCOUNTS_DOC_ID},
-        {"$set": {"accounts": new_rows}},
-        upsert=True,
-    )
+    await db["gmail_accounts"].update_one({"email": email.strip()}, {"$set": {"token_json": creds.to_json()}})
+
+
+def _revoke_google_access(row: dict) -> None:
+    """Take the app off the user's Google permissions. Our copy of the token is deleted either way."""
+    token = json.loads(row["token_json"])
+    try:
+        response = GoogleRequest()(
+            url="https://oauth2.googleapis.com/revoke",
+            method="POST",
+            headers={"content-type": "application/x-www-form-urlencoded"},
+            body=urlencode({"token": token.get("refresh_token") or token.get("token") or ""}),
+            timeout=10,
+        )
+        if response.status != 200:
+            logger.warning("Google did not revoke access: %s", response.status)
+    except TransportError as exc:
+        logger.warning("Could not reach Google to revoke access: %s", exc)
+
+
+async def _delete_mail(db, session_id: str) -> None:
+    await db["email_chunks"].delete_many({"ingest_key": session_id})
+    await db["emails"].delete_many({"owner_session": session_id})
 
 
 async def _fetch_body_from_gmail(
@@ -380,18 +280,6 @@ def _oauth_error_html(message: str, status_code: int = 400) -> HTMLResponse:
     return HTMLResponse(content=body, status_code=status_code)
 
 
-async def _get_stored_gmail_address(db) -> Optional[str]:
-    """Primary connected Gmail (first account) for backward-compatible API fields."""
-    emails = await _list_connected_emails(db)
-    if emails:
-        return emails[0]
-    doc = await db["settings"].find_one({"_id": SETTINGS_DOC_ID})
-    if not doc:
-        return None
-    addr = doc.get("gmail_address")
-    return addr.strip() if isinstance(addr, str) and addr.strip() else None
-
-
 def _has_attachment(payload: dict) -> bool:
     """Return True if the Gmail message payload contains at least one file attachment."""
     for part in payload.get("parts") or []:
@@ -430,20 +318,12 @@ def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
     }
 
 
-async def _set_account_last_sync(db, account_email: str, ts: int) -> None:
-    doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-    rows = list((doc or {}).get("accounts") or [])
-    new_rows = []
-    for r in rows:
-        if isinstance(r, dict) and (r.get("email") or "").strip() == account_email.strip():
-            new_rows.append({**r, "last_sync_at": ts})
-        else:
-            new_rows.append(r)
-    await db["settings"].update_one(
-        {"_id": ACCOUNTS_DOC_ID},
-        {"$set": {"accounts": new_rows}},
-        upsert=True,
+async def _set_account_last_sync(db, account_email: str, ts: int, owner_session: Optional[str]) -> bool:
+    """False if the account isn't connected anymore."""
+    result = await db["gmail_accounts"].update_one(
+        {"email": account_email, "owner_session": owner_session}, {"$set": {"last_sync_at": ts}}
     )
+    return result.matched_count > 0
 
 
 async def _incremental_sync_account(db, account_email: str, creds: Credentials, owner_session: Optional[str] = None) -> int:
@@ -474,7 +354,7 @@ async def _incremental_sync_account(db, account_email: str, creds: Credentials, 
         messages = response.get("messages", [])
 
         if not messages:
-            await _set_account_last_sync(db, account_email, int(time.time()))
+            await _set_account_last_sync(db, account_email, int(time.time()), owner_session)
             return 0
 
         def _fetch_raw(msg_id: str) -> dict:
@@ -505,7 +385,7 @@ async def _incremental_sync_account(db, account_email: str, creds: Credentials, 
             await db["emails"].bulk_write(ops, ordered=False)
             await rebuild_chunks_for_emails(db, emails)
 
-        await _set_account_last_sync(db, account_email, int(time.time()))
+        await _set_account_last_sync(db, account_email, int(time.time()), owner_session)
         logger.info("Auto-sync [%s]: upserted %d new email(s).", account_email, len(emails))
         return len(emails)
     except Exception as exc:
@@ -543,12 +423,18 @@ async def _background_sync_loop():
         await asyncio.sleep(10 * 60)  # 10 minutes
 
 
-async def _ensure_oauth_flow_indexes(db) -> None:
+async def _ensure_sign_in_indexes(db) -> None:
     try:
-        # Auto-delete flow docs 10 minutes after expires_at
+        # MongoDB deletes logins that were never finished, and sessions, once they expire
         await db["oauth_flows"].create_index("expires_at", expireAfterSeconds=0)
+        await db["sessions"].create_index("expires_at", expireAfterSeconds=0)
+        # One owner per Google address, even if its first two sign-ins happen at the same time
+        await db["gmail_accounts"].create_index("email", unique=True)
+        await db["gmail_accounts"].create_index("owner_session")
+        if await db["settings"].find_one({"_id": "gmail_accounts"}):
+            logger.warning("Accounts from before December 2026 found. Run once: python -m scripts.migrate_accounts")
     except PyMongoError as exc:
-        logger.warning("oauth_flows TTL index failed: %s", exc)
+        logger.warning("sign-in index setup failed: %s", exc)
 
 
 async def _start_mail_retention(db) -> None:
@@ -581,7 +467,7 @@ async def lifespan(app: FastAPI):
     await connect_db()
     db = get_db()
     await ensure_chunk_indexes(db)
-    await _ensure_oauth_flow_indexes(db)
+    await _ensure_sign_in_indexes(db)
     await _start_mail_retention(db)
     try:
         await db["emails"].create_index("owner_session")
@@ -612,25 +498,6 @@ app.add_middleware(
 _STATIC_DIR = Path(__file__).parent / "static"
 if (_STATIC_DIR / "assets").exists():
     app.mount("/assets", StaticFiles(directory=str(_STATIC_DIR / "assets")), name="assets")
-
-
-class EmailSignupRequest(BaseModel):
-    name: str
-    email: str
-    password: str
-
-
-class EmailLoginRequest(BaseModel):
-    email: str
-    password: str
-
-
-def _hash_password(password: str) -> str:
-    return hashlib.sha256(password.encode("utf-8")).hexdigest()
-
-
-def _new_session_token() -> str:
-    return secrets.token_urlsafe(32)
 
 
 @app.get("/ready")
@@ -671,181 +538,69 @@ def landing_page():
 
 @app.post("/auth/logout")
 async def auth_logout(request: Request, response: Response):
-    """Remove the current user's OAuth tokens and Gmail accounts, and end their session.
-
-    Only removes rows belonging to the current session — other users are unaffected.
-    Does NOT delete indexed emails, chats, or events. The next sign-in gets a new session ID,
-    so it can't open them.
-    """
-    session_id = await _resolve_session_optional(request)
-    if not session_id:
+    """End this browser's session. Gmail stays connected and nothing is deleted (see delete_account)."""
+    token = request.cookies.get(OWNER_SESSION_COOKIE)
+    if not token:
         # Leave the cookie alone: a form on another site can post here without sending it, and
         # clearing it would sign the user out.
         return {"ok": True}
-    db = get_db()
-
-    # One atomic update, so signing out can't overwrite another user's change to the shared array
-    await db["settings"].update_one(
-        {"_id": ACCOUNTS_DOC_ID},
-        {"$pull": {"accounts": {"session_id": session_id}}},
-    )
-    await db["settings"].delete_one({"_id": _token_doc_id(session_id)})
-    await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
+    await get_db()["sessions"].delete_one({"_id": token})
     response.delete_cookie(OWNER_SESSION_COOKIE)
-
-    if TOKEN_FILE.exists():
-        try:
-            TOKEN_FILE.unlink()
-        except OSError:
-            pass
     return {"ok": True}
 
 
-@app.post("/auth/signup")
-async def auth_signup(payload: EmailSignupRequest):
+@app.delete("/auth/account")
+async def delete_account(request: Request, response: Response):
+    """Disconnect Gmail, delete everything stored for this user, and sign them out in every browser."""
+    session_id = await _resolve_session(request)
     db = get_db()
-    name = payload.name.strip()
-    email = payload.email.strip().lower()
-    password = payload.password
-    if not name:
-        raise HTTPException(status_code=400, detail="Name is required.")
-    if not email:
-        raise HTTPException(status_code=400, detail="Email is required.")
-    if len(password) < 8:
-        raise HTTPException(status_code=400, detail="Password must be at least 8 characters.")
-
-    existing = await db["users_auth"].find_one({"email": email})
-    if existing:
-        raise HTTPException(status_code=409, detail="Email already registered.")
-
-    user_id = str(uuid.uuid4())
-    await db["users_auth"].insert_one(
-        {
-            "_id": user_id,
-            "name": name,
-            "email": email,
-            "password_hash": _hash_password(password),
-            "created_at": datetime.utcnow().isoformat(),
-        }
-    )
-    token = _new_session_token()
-    await db["auth_sessions"].insert_one(
-        {
-            "_id": token,
-            "user_id": user_id,
-            "email": email,
-            "created_at": datetime.utcnow().isoformat(),
-        }
-    )
-    return {
-        "ok": True,
-        "token": token,
-        "user": {"id": user_id, "name": name, "email": email},
-    }
-
-
-@app.post("/auth/login/email")
-async def auth_login_email(payload: EmailLoginRequest):
-    db = get_db()
-    email = payload.email.strip().lower()
-    password = payload.password
-    if not email or not password:
-        raise HTTPException(status_code=400, detail="Email and password are required.")
-
-    user = await db["users_auth"].find_one({"email": email})
-    if not user or user.get("password_hash") != _hash_password(password):
-        raise HTTPException(status_code=401, detail="Invalid email or password.")
-
-    token = _new_session_token()
-    await db["auth_sessions"].insert_one(
-        {
-            "_id": token,
-            "user_id": user["_id"],
-            "email": email,
-            "created_at": datetime.utcnow().isoformat(),
-        }
-    )
-    return {
-        "ok": True,
-        "token": token,
-        "user": {"id": user["_id"], "name": user.get("name", ""), "email": email},
-    }
-
-
-@app.get("/auth/session")
-async def auth_session(token: Optional[str] = None):
-    if not token:
-        return {"authenticated": False}
-    db = get_db()
-    sess = await db["auth_sessions"].find_one({"_id": token})
-    if not sess:
-        return {"authenticated": False}
-    user = await db["users_auth"].find_one({"_id": sess.get("user_id")}) if sess.get("user_id") else None
-    return {
-        "authenticated": True,
-        "user": {
-            "id": sess.get("user_id"),
-            "email": sess.get("email"),
-            "name": (user or {}).get("name", ""),
-        },
-    }
-
-
-@app.post("/auth/session/logout")
-async def auth_session_logout(body: dict):
-    token = (body.get("token") or "").strip()
-    if not token:
-        return {"ok": True}
-    db = get_db()
-    await db["auth_sessions"].delete_one({"_id": token})
+    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    # The account goes first: a sync that is still running sees that and deletes what it stored.
+    await db["gmail_accounts"].delete_many({"owner_session": session_id})
+    for row in rows:
+        await asyncio.get_running_loop().run_in_executor(None, _revoke_google_access, row)
+    await _delete_mail(db, session_id)
+    await db["events"].delete_many({"owner_session": session_id})
+    await db["chat_history"].delete_one({"_id": session_id})
+    await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
+    await db["session_accounts"].delete_one({"_id": session_id})
+    # Sessions go last, so the user can try again if anything above fails.
+    await db["sessions"].delete_many({"owner_session": session_id})
+    response.delete_cookie(OWNER_SESSION_COOKIE)
     return {"ok": True}
 
 
 @app.get("/auth/login")
-async def auth_login(request: Request, token: Optional[str] = None):
+async def auth_login():
     """Redirects the user to Google's OAuth consent screen."""
     try:
         config = _load_credentials_config()
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
-    # Prefer user_id derived from the app auth token (so Gmail is scoped per account,
-    # not per browser cookie — two users on the same browser each get their own emails).
-    session_id = None
-    if token:
-        db = get_db()
-        sess = await db["auth_sessions"].find_one({"_id": token})
-        if sess:
-            session_id = sess.get("user_id")
-    if not session_id:
-        existing = _session_id_from_request(request)
-        session_id = existing or _new_session_id()
     flow = Flow.from_client_config(
         config,
         scopes=SCOPES,
-        redirect_uri=os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/") + "/auth/callback",
+        redirect_uri=BACKEND_URL + "/auth/callback",
     )
-    # select_account: lets users pick a *different* Google identity when adding another mailbox
-    # (otherwise Google often re-approves the same session and only one account is stored).
+    # select_account: the Google account picked here decides whose data opens, so always ask.
     auth_url, state = flow.authorization_url(
         prompt="select_account consent",
         access_type="offline",
     )
     # Persist code_verifier so PKCE token exchange works after flow reconstruction.
     code_verifier = getattr(flow, "code_verifier", None)
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+    expires_at = datetime.now(timezone.utc) + LOGIN_TIME_LIMIT
     await get_db()["oauth_flows"].insert_one({
         "_id": state,
-        "session_id": session_id,
         "client_config": config,
         "redirect_uri": flow.redirect_uri,
         "code_verifier": code_verifier,
         "expires_at": expires_at,
     })
     resp = RedirectResponse(auth_url)
-    # Always stamp the cookie with the resolved session_id so /auth/callback can verify it.
-    # When using token auth, session_id is user_id; the cookie carries it through the redirect.
-    if _session_id_from_request(request) != session_id:
-        _attach_session_cookie(request, resp, session_id)
+    # /auth/callback accepts the login only from this browser. Otherwise someone could send a victim
+    # their own callback link, and the victim would use the app inside the sender's account.
+    _set_cookie(resp, LOGIN_STATE_COOKIE, state, int(LOGIN_TIME_LIMIT.total_seconds()))
     return resp
 
 
@@ -874,9 +629,7 @@ async def auth_callback(
     )
     if saved.get("code_verifier"):
         flow.code_verifier = saved["code_verifier"]
-    flow_session_id = saved.get("session_id") or ""
-    cookie_session_id = _session_id_from_request(request)
-    if not cookie_session_id or cookie_session_id != flow_session_id:
+    if request.cookies.get(LOGIN_STATE_COOKIE) != state:
         return _oauth_error_html(
             "Session mismatch. This sign-in link belongs to a different browser session. "
             "Go to /auth/login and try again.",
@@ -893,7 +646,7 @@ async def auth_callback(
         addr = (profile.get("emailAddress") or "").strip()
         if not addr:
             return _oauth_error_html("Could not read your Gmail address from Google.", status_code=500)
-        await _upsert_gmail_account(get_db(), addr, creds, session_id=flow_session_id)
+        session_id = await _connect_gmail_account(get_db(), addr, creds)
     except Exception as e:
         logger.error("Failed to save OAuth token: %s", e)
         return _oauth_error_html(f"Authenticated but could not save credentials: {e}", status_code=500)
@@ -911,7 +664,11 @@ async def auth_callback(
             "<p><a href='/#/dashboard' style='color:#9b72cf'>Go to Dashboard →</a></p>"
             "</div></body></html>"
         )
-    return HTMLResponse(content=body, status_code=200)
+    resp = HTMLResponse(content=body, status_code=200)
+    # Always a new token, and the browser's previous session, maybe another user's, ends here.
+    await get_db()["sessions"].delete_one({"_id": request.cookies.get(OWNER_SESSION_COOKIE)})
+    await _start_session(get_db(), resp, session_id)
+    return resp
 
 
 class QueryRequest(BaseModel):
@@ -1054,8 +811,8 @@ class EventCreate(BaseModel):
 
 
 @app.post("/events")
-async def create_event(event: EventCreate, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def create_event(event: EventCreate, request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     doc = {
         "_id": str(uuid.uuid4()),
@@ -1076,8 +833,8 @@ async def create_event(event: EventCreate, request: Request, response: Response)
 
 
 @app.get("/events")
-async def get_events(request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def get_events(request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     rows = await db["events"].find(
         {"owner_session": session_id},
@@ -1101,8 +858,8 @@ async def get_events(request: Request, response: Response):
 
 
 @app.delete("/events/{event_id}")
-async def delete_event(event_id: str, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def delete_event(event_id: str, request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     await db["events"].delete_one({"_id": event_id, "owner_session": session_id})
     return {"ok": True}
@@ -1289,8 +1046,8 @@ async def _augment_email_body_for_llm(
 
 
 @app.post("/ask")
-async def ask(req: QueryRequest, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def ask(req: QueryRequest, request: Request):
+    session_id = await _resolve_session(request)
     return await _semantic_search(req.query, session_id, top_k=req.top_k)
 
 
@@ -1546,8 +1303,8 @@ async def _chat_events(req: ChatRequest, session_id: str):
 
 
 @app.post("/chat")
-async def chat(req: ChatRequest, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def chat(req: ChatRequest, request: Request):
+    session_id = await _resolve_session(request)
     return StreamingResponse(
         _chat_stream(req, session_id),
         media_type="text/event-stream",
@@ -1556,9 +1313,9 @@ async def chat(req: ChatRequest, request: Request, response: Response):
 
 
 @app.get("/email/{email_id}")
-async def get_email(email_id: str, request: Request, response: Response):
+async def get_email(email_id: str, request: Request):
     """Fetch full email content for the in-app reading panel."""
-    session_id = await _resolve_session(request, response)
+    session_id = await _resolve_session(request)
     db = get_db()
     accounts = await _list_connected_emails(db, session_id=session_id)
     # The only caller of get_email_for_reader, so this check scopes the reader too. An expired
@@ -1638,8 +1395,8 @@ async def switch_account(request: Request, response: Response, body: dict):
 
 
 @app.get("/chat/history")
-async def get_chat_history(request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def get_chat_history(request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     doc = await db["chat_history"].find_one({"_id": session_id})
     if not doc:
@@ -1656,8 +1413,8 @@ async def get_chat_history(request: Request, response: Response):
 
 
 @app.get("/chat/history/{conv_id}")
-async def get_chat_history_by_id(conv_id: str, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def get_chat_history_by_id(conv_id: str, request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     doc = await db["chat_history"].find_one({"_id": session_id})
     convs = (doc or {}).get("conversations") or []
@@ -1669,11 +1426,7 @@ async def get_chat_history_by_id(conv_id: str, request: Request, response: Respo
 
 @app.post("/chat/history")
 async def save_chat_history(request: Request, body: dict):
-    # Never start a session here: a reply that ends after sign-out would save the old user's chat
-    # into it, and the next person on this browser would see it.
-    session_id = await _resolve_session_optional(request)
-    if not session_id:
-        raise HTTPException(status_code=401, detail="Signed out. This chat was not saved.")
+    session_id = await _resolve_session(request)
     conv_id = body.get("conv_id")
     messages = body.get("messages") or []
     db = get_db()
@@ -1720,8 +1473,8 @@ async def save_chat_history(request: Request, body: dict):
 
 
 @app.delete("/chat/history/{conv_id}")
-async def delete_conversation(conv_id: str, request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def delete_conversation(conv_id: str, request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     await db["chat_history"].update_one(
         {"_id": session_id},
@@ -1731,8 +1484,8 @@ async def delete_conversation(conv_id: str, request: Request, response: Response
 
 
 @app.delete("/chat/history")
-async def clear_chat_history(request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
+async def clear_chat_history(request: Request):
+    session_id = await _resolve_session(request)
     db = get_db()
     await db["chat_history"].delete_one({"_id": session_id})
     return {"ok": True}
@@ -1780,23 +1533,13 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
     so only emails since last_sync_at are fetched. For manual syncs (incremental=False),
     the most recent IDs inside the 30-day window are listed and already-indexed ones are
     skipped via the existing_ids check, filling gaps in the index.
+
+    Raises RefreshError when Google no longer accepts the stored access.
     """
     account_email = account_email.strip()
     if not creds.valid:
-        if creds.expired and creds.refresh_token:
-            try:
-                creds.refresh(GoogleRequest())
-                await _persist_refreshed_credentials(db, account_email, creds)
-            except Exception as e:
-                raise HTTPException(
-                    status_code=401,
-                    detail=f"Session expired for {account_email} — reconnect at /auth/login. ({e})",
-                ) from e
-        else:
-            raise HTTPException(
-                status_code=401,
-                detail=f"Session invalid for {account_email} — reconnect at /auth/login.",
-            )
+        creds.refresh(GoogleRequest())
+        await _persist_refreshed_credentials(db, account_email, creds)
 
     q = SYNC_QUERY
     if incremental:
@@ -1881,7 +1624,8 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
             ops = [UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True) for e in emails]
             await db["emails"].bulk_write(ops, ordered=False)
             await rebuild_chunks_for_emails(db, emails)
-        await _set_account_last_sync(db, account_email, int(time.time()))
+        if not await _set_account_last_sync(db, account_email, int(time.time()), owner_session):
+            await _delete_mail(db, owner_session)  # the user deleted their data during this sync
     except PyMongoError as e:
         raise HTTPException(
             status_code=503,
@@ -1892,9 +1636,9 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
 
 
 @app.post("/emails/sync")
-async def sync_emails(request: Request, response: Response):
+async def sync_emails(request: Request):
     """Fetch new emails from Gmail for every connected account and upsert into MongoDB."""
-    session_id = await _resolve_session(request, response)
+    session_id = await _resolve_session(request)
     db = get_db()
     rows = await _get_gmail_account_rows(db, session_id=session_id)
     if not rows:
@@ -1923,8 +1667,13 @@ async def sync_emails(request: Request, response: Response):
 
     synced_total = 0
     per_account: dict[str, int] = {}
+    reconnect: list[str] = []
     for email, result in zip(account_emails, results):
-        if isinstance(result, Exception):
+        if isinstance(result, RefreshError) and not result.retryable:
+            # Access was revoked, or it expired. Only signing in again brings it back.
+            logger.info("Sync: %s has to reconnect Gmail: %s", email, result)
+            reconnect.append(email)
+        elif isinstance(result, Exception):
             last_error = str(result.detail) if isinstance(result, HTTPException) else str(result)
             logger.warning("Sync failed for %s: %s", email, last_error)
         else:
@@ -1943,6 +1692,7 @@ async def sync_emails(request: Request, response: Response):
         "total": total,
         "gmailAddress": primary,
         "accounts": accounts,
+        "reconnect": reconnect,
     }
 
 
@@ -1952,7 +1702,10 @@ async def seed_emails(request: Request, response: Response):
     if not ALLOW_SEED:
         raise HTTPException(status_code=403, detail="Seeding is off. Set ALLOW_SEED=1 to allow it.")
     db = get_db()
-    session_id = await _resolve_session(request, response)
+    session_id = await _resolve_session_optional(request)
+    if not session_id:
+        session_id = _random_id()
+        await _start_session(db, response, session_id)
     path = Path(__file__).parent / "emails.json"
     emails = json.loads(path.read_text())
     # The mock dates are from 2024. Move them so the newest is today, keeping their spacing,

@@ -1,0 +1,349 @@
+"""A user is a Google account: any browser that signs in with it sees its data, and only its data."""
+
+import asyncio
+import json
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+import pytest
+from evals import harness
+from fastapi.testclient import TestClient
+from google.auth.exceptions import RefreshError, TransportError
+from mongomock_motor import AsyncMongoMockClient
+from pymongo.errors import DuplicateKeyError
+
+main = harness.import_main()
+ALICE, BOB = "alice@example.com", "bob@example.com"
+COOKIE = main.OWNER_SESSION_COOKIE
+CHAT = {"conv_id": "c1", "messages": [{"role": "user", "content": "private question"}]}
+
+
+@pytest.fixture
+def db(monkeypatch):
+    db = AsyncMongoMockClient()["test"]
+    asyncio.run(main._ensure_sign_in_indexes(db))
+    monkeypatch.setattr(main, "get_db", lambda: db)
+    monkeypatch.setattr(main, "ALLOW_SEED", False)
+    return db
+
+
+def add_data(browser):
+    browser.post("/events", json={"title": "Doctor visit", "date": "2026-12-24"})
+    browser.post("/chat/history", json=CHAT)
+
+
+def visible(browser) -> tuple[list, list, list]:
+    return (
+        browser.get("/status").json()["accounts"],
+        [e["title"] for e in browser.get("/events").json().get("events", [])],
+        [c["id"] for c in browser.get("/chat/history").json().get("conversations", [])],
+    )
+
+
+def owner_of(db, address: str) -> str:
+    return asyncio.run(db["gmail_accounts"].find_one({"email": address}))["owner_session"]
+
+
+def gmail_with(address: str, **changes) -> harness.FakeGmail:
+    """A mailbox with three recent emails."""
+    now = datetime.now(UTC)
+    emails = [e for e in harness.load_emails() if e["age_days"] <= 7][:3]
+    gmail = harness.FakeGmail([harness.to_gmail_message({**e, "account": address}, now) for e in emails])
+    for name, method in changes.items():
+        setattr(gmail, name, method)
+    return gmail
+
+
+# ── Signing in and out ────────────────────────────────────────────────────────
+
+
+def test_one_google_account_sees_the_same_data_in_two_browsers(db, sign_in):
+    laptop, phone = sign_in(ALICE), sign_in(ALICE)
+    add_data(laptop)
+    assert visible(phone) == visible(laptop) == ([ALICE], ["Doctor visit"], ["c1"])
+    assert laptop.cookies[COOKIE] != phone.cookies[COOKIE]
+
+
+def test_the_next_person_on_a_browser_sees_only_their_own_data(db, sign_in):
+    """Even if the last one never signed out."""
+    browser = sign_in(ALICE)
+    add_data(browser)
+    alices_cookie = browser.cookies[COOKIE]
+    sign_in(BOB, browser)
+    assert visible(browser) == ([BOB], [], [])
+    assert TestClient(main.app, cookies={COOKIE: alices_cookie}).get("/events").status_code == 401
+
+
+def test_signing_out_ends_this_session_only_and_keeps_the_data(db, sign_in):
+    laptop, phone = sign_in(ALICE), sign_in(ALICE)
+    add_data(laptop)
+    copied_cookie = laptop.cookies[COOKIE]
+    assert laptop.post("/auth/logout").status_code == 200
+
+    assert COOKIE not in laptop.cookies
+    assert visible(laptop) == ([], [], [])
+    # The page saves a chat when its reply ends, which can be just after signing out.
+    assert laptop.post("/chat/history", json=CHAT).status_code == 401
+    assert TestClient(main.app, cookies={COOKIE: copied_cookie}).get("/events").status_code == 401
+    assert visible(phone) == ([ALICE], ["Doctor visit"], ["c1"])
+    assert visible(sign_in(ALICE, laptop)) == visible(phone)
+
+
+def test_sessions_expire(sign_in, monkeypatch):
+    # No indexes here, because MongoDB can take a minute to delete an expired session.
+    db = AsyncMongoMockClient()["test"]
+    monkeypatch.setattr(main, "get_db", lambda: db)
+    browser = sign_in(ALICE)
+    session = asyncio.run(db["sessions"].find_one({}))
+    lasts = session["expires_at"].replace(tzinfo=UTC) - datetime.now(UTC)
+    assert timedelta(days=29) < lasts <= timedelta(days=30)
+    past = {"$set": {"expires_at": datetime.now(UTC) - timedelta(seconds=1)}}
+    asyncio.run(db["sessions"].update_one({}, past))
+    assert browser.get("/events").status_code == 401
+    assert browser.get("/status").json()["accounts"] == []
+
+
+def test_an_owner_id_is_not_a_way_in(db, sign_in):
+    """It used to be: before Phase 4 the cookie was the owner ID itself."""
+    sign_in(ALICE)
+    old_browser = TestClient(main.app, cookies={COOKIE: owner_of(db, ALICE)})
+    assert old_browser.get("/events").status_code == 401
+
+
+@pytest.mark.parametrize(("method", "path", "body"), [
+    ("GET", "/events", None),
+    ("POST", "/events", {"title": "x", "date": "2026-12-24"}),
+    ("DELETE", "/events/1", None),
+    ("POST", "/ask", {"query": "x"}),
+    ("POST", "/chat", {"messages": [{"role": "user", "content": "x"}]}),
+    ("GET", "/email/1", None),
+    ("GET", "/chat/history", None),
+    ("GET", "/chat/history/1", None),
+    ("POST", "/chat/history", CHAT),
+    ("DELETE", "/chat/history/1", None),
+    ("DELETE", "/chat/history", None),
+    ("POST", "/emails/sync", None),
+    ("DELETE", "/auth/account", None),
+])
+def test_signed_out_browsers_get_401_and_no_session(db, method, path, body):
+    response = TestClient(main.app).request(method, path, json=body)
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+
+
+def test_a_login_only_works_in_the_browser_that_started_it(db, sign_in):
+    """Otherwise a link could sign a victim in to the attacker's account."""
+    attacker, victim = TestClient(main.app), TestClient(main.app)
+    google = attacker.get("/auth/login", follow_redirects=False).headers["location"]
+    response = victim.get("/auth/callback", params={"code": BOB, "state": google.split("state=")[1]})
+    assert response.status_code == 401 and COOKIE not in victim.cookies
+    assert asyncio.run(db["gmail_accounts"].count_documents({})) == 0
+
+
+@pytest.mark.parametrize(("address", "secure"), [("https://mail.example.com", True), ("http://localhost:8000", False)])
+def test_cookies_are_secure_when_the_public_address_is_https(db, sign_in, monkeypatch, address, secure):
+    """Behind nginx the app itself is always called over plain http, as it is here."""
+    monkeypatch.setattr(main, "BACKEND_URL", address)
+    login = TestClient(main.app).get("/auth/login", follow_redirects=False)
+    state = login.headers["location"].split("state=")[1]
+    callback = TestClient(main.app, cookies={main.LOGIN_STATE_COOKIE: state}).get(
+        "/auth/callback", params={"code": ALICE, "state": state})
+    for response in (login, callback):
+        assert ("Secure" in response.headers["set-cookie"]) == secure
+        assert "HttpOnly" in response.headers["set-cookie"]
+
+
+@pytest.mark.parametrize("path", ["/auth/signup", "/auth/login/email", "/auth/session/logout"])
+def test_password_login_is_gone(db, path):
+    body = {"name": "x", "email": ALICE, "password": "12345678", "token": "x"}
+    assert TestClient(main.app).post(path, json=body).status_code in (404, 405)
+
+
+# ── Many users at once ────────────────────────────────────────────────────────
+
+
+class SlowDB:
+    """Lets other tasks run between any two database calls, as a remote database does."""
+
+    def __init__(self, target):
+        self._target = target
+
+    def __getitem__(self, name):
+        return SlowDB(self._target[name])
+
+    def __getattr__(self, name):
+        method = getattr(self._target, name)
+
+        async def slow(*args, **kwargs):
+            await asyncio.sleep(0.001)
+            result = await method(*args, **kwargs)
+            await asyncio.sleep(0.001)
+            return result
+
+        return slow
+
+
+def test_connections_made_at_the_same_time_all_survive(db):
+    """They used to share one document that every sign-in and sync rewrote in full."""
+    creds = main.Credentials(token="new")
+    users = [f"user{i}@example.com" for i in range(5)]
+
+    async def scenario():
+        slow = SlowDB(db)
+        owner = await main._connect_gmail_account(slow, ALICE, creds)
+        await asyncio.gather(
+            *(main._connect_gmail_account(slow, u, creds) for u in users),
+            main._set_account_last_sync(slow, ALICE, 123, owner),
+            main._persist_refreshed_credentials(slow, ALICE, main.Credentials(token="refreshed")),
+        )
+        return await db["gmail_accounts"].find({}).to_list(length=None)
+
+    accounts = {a["email"]: a for a in asyncio.run(scenario())}
+    assert accounts.keys() == {ALICE, *users}
+    assert len({a["owner_session"] for a in accounts.values()}) == 6
+    assert accounts[ALICE]["last_sync_at"] == 123
+    assert json.loads(accounts[ALICE]["token_json"])["token"] == "refreshed"
+
+
+def test_two_first_sign_ins_at_the_same_moment_share_one_owner(db):
+    """MongoDB can report a duplicate to the slower one instead of updating the new account."""
+    accounts, owners = db["gmail_accounts"], []
+
+    class Losing:
+        async def find_one_and_update(self, *args, **kwargs):
+            if not owners:
+                owners.append((await accounts.find_one_and_update(*args, **kwargs))["owner_session"])
+                raise DuplicateKeyError("duplicate email")
+            return await accounts.find_one_and_update(*args, **kwargs)
+
+    owner = asyncio.run(main._connect_gmail_account({"gmail_accounts": Losing()}, ALICE, main.Credentials(token="x")))
+    assert [owner] == owners
+
+
+def test_an_address_cannot_get_two_owners(db):
+    async def insert_twice():
+        for owner in ("a", "b"):
+            await db["gmail_accounts"].insert_one({"email": ALICE, "owner_session": owner})
+
+    with pytest.raises(DuplicateKeyError):
+        asyncio.run(insert_twice())
+
+
+# ── Expired Google access ─────────────────────────────────────────────────────
+
+
+def sync(browser, address, gmail, *, refresh_error=None, monkeypatch=None):
+    with harness.fake_google(main, {address: gmail}):
+        if refresh_error:
+            class Expired(harness.FakeCredentials):
+                valid, expired = False, True
+
+                def refresh(self, _request):
+                    raise refresh_error
+
+            async def expired_credentials(row):
+                return Expired(row["email"])
+
+            monkeypatch.setattr(main, "_credentials_from_row", expired_credentials)
+        return browser.post("/emails/sync")
+
+
+def test_expired_access_asks_the_user_to_reconnect(db, sign_in, monkeypatch):
+    browser = sign_in(ALICE)
+    expired = RefreshError("invalid_grant: Token has been expired or revoked.")
+    with monkeypatch.context() as patch:
+        response = sync(browser, ALICE, gmail_with(ALICE), refresh_error=expired, monkeypatch=patch)
+    assert response.status_code == 200
+    assert response.json()["reconnect"] == [ALICE] and response.json()["synced"] == 0
+
+    sign_in(ALICE, browser)
+    response = sync(browser, ALICE, gmail_with(ALICE)).json()
+    assert response["reconnect"] == [] and response["synced"] == 3
+
+
+@pytest.mark.parametrize("call", ["list", "get"])
+def test_access_revoked_before_the_token_expired_also_asks(db, sign_in, call):
+    """Google's client then refreshes in the middle of a Gmail call, and that fails."""
+
+    def revoked(**_):
+        raise RefreshError("invalid_grant")
+
+    response = sync(sign_in(ALICE), ALICE, gmail_with(ALICE, **{call: revoked}))
+    assert response.json()["reconnect"] == [ALICE]
+
+
+@pytest.mark.parametrize("error", [TransportError("no network"), RefreshError("try later", retryable=True)])
+def test_a_temporary_google_problem_does_not(db, sign_in, monkeypatch, error):
+    response = sync(sign_in(ALICE), ALICE, gmail_with(ALICE), refresh_error=error, monkeypatch=monkeypatch)
+    assert response.status_code == 502
+
+
+# ── Deleting everything ───────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def revoked(monkeypatch):
+    """Google's revoke endpoint. Collects what is sent to it."""
+    calls = []
+
+    class Google:
+        def __call__(self, url, method, headers, body, timeout):
+            calls.append((method, url, body))
+            if "bob" in body:
+                raise TransportError("no network")
+            return SimpleNamespace(status=200)
+
+    monkeypatch.setattr(main, "GoogleRequest", Google)
+    return calls
+
+
+def everything(db) -> str:
+    async def dump():
+        return {n: await db[n].find({}).to_list(length=None) for n in await db.list_collection_names()}
+
+    return str(asyncio.run(dump()))
+
+
+def test_delete_my_data_removes_every_trace_of_one_user(db, sign_in, revoked):
+    laptop, phone, bob = sign_in(ALICE), sign_in(ALICE), sign_in(BOB)
+    for browser, address in ((laptop, ALICE), (bob, BOB)):
+        add_data(browser)
+        assert sync(browser, address, gmail_with(address)).json()["synced"] == 3
+    laptop.post("/accounts/switch", json={"email": ALICE})
+    asyncio.run(main._start_mail_retention(db))  # stores the link between owner and address
+    alice_id, bobs = owner_of(db, ALICE), visible(bob)
+    assert everything(db).count(alice_id) > 10
+
+    assert laptop.delete("/auth/account").json() == {"ok": True}
+
+    left = everything(db)
+    assert alice_id not in left and ALICE not in left
+    assert COOKIE not in laptop.cookies
+    assert phone.get("/events").status_code == 401
+    assert revoked == [("POST", "https://oauth2.googleapis.com/revoke", "token=alice%40example.com-token")]
+    assert visible(bob) == bobs and bob.get("/status").json()["emailCount"] == 3
+    assert asyncio.run(db["email_chunks"].count_documents({"ingest_key": owner_of(db, BOB)})) > 0
+    # Signing in again starts from nothing.
+    assert visible(sign_in(ALICE, laptop)) == ([ALICE], [], [])
+
+
+def test_delete_my_data_works_when_google_is_unreachable(db, sign_in, revoked):
+    browser = sign_in(BOB)
+    add_data(browser)
+    assert browser.delete("/auth/account").status_code == 200
+    assert len(revoked) == 1
+    assert BOB not in everything(db)
+
+
+def test_a_sync_that_is_still_running_leaves_nothing_behind(db, sign_in, revoked, monkeypatch):
+    browser, other_tab = sign_in(ALICE), sign_in(ALICE)
+    owner, rebuild = owner_of(db, ALICE), main.rebuild_chunks_for_emails
+
+    async def delete_during_the_sync(db_, emails):
+        await asyncio.to_thread(other_tab.delete, "/auth/account")
+        await main._connect_gmail_account(db_, ALICE, main.Credentials(token="x"))  # and they signed in again
+        await rebuild(db_, emails)
+
+    monkeypatch.setattr(main, "rebuild_chunks_for_emails", delete_during_the_sync)
+    assert sync(browser, ALICE, gmail_with(ALICE)).status_code == 200
+    assert owner not in everything(db)
