@@ -44,7 +44,7 @@ def test_chat_results_never_carry_bodies():
         await harness.ingest(main, db, EMAILS, datetime.now(UTC))
         out = []
         for mode in ("find", "summarize"):  # summarize loads bodies for its prompt
-            async def understand(query_text, history=None, mode=mode):
+            async def understand(query_text, history=None, today=None, mode=mode):
                 return {**agent_search._fallback(query_text), "mode": mode}
 
             req = main.ChatRequest(messages=[{"role": "user", "content": "my Acme Robotics emails"}], top_k=5)

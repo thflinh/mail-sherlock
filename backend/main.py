@@ -24,7 +24,7 @@ import hashlib
 import logging
 import time
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pymongo import UpdateOne
 from pymongo.errors import PyMongoError
 from rank_bm25 import BM25Okapi
@@ -49,6 +49,7 @@ from agent import (
     extract_prompt,
     chitchat_prompt,
 )
+from gemini import today_line
 from reader import get_email_for_reader
 from labels import assign_labels_bulk
 from chunk_index import ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
@@ -933,8 +934,8 @@ class FilterOptions(BaseModel):
 class ConversationContext(BaseModel):
     """Client-owned snapshot of which search results a follow-up refers to."""
 
-    result_ids: list[str] = Field(default_factory=list)
-    active_email_id: Optional[str] = None
+    result_ids: list[str] = Field(default_factory=list)  # the list the user last saw
+    active_email_id: Optional[str] = None  # the one email the last reply was about, if there was one
     mode: str = "find"
     search_key: Optional[str] = None
 
@@ -947,6 +948,7 @@ class ChatRequest(BaseModel):
     filters: Optional[FilterOptions] = None
     active_email_id: Optional[str] = None
     context: Optional[ConversationContext] = None
+    today: Optional[date] = None  # in the user's time zone
 
 
 def _conversation_search_key(top_k: int, filters: dict | None) -> str:
@@ -958,9 +960,9 @@ def _conversation_search_key(top_k: int, filters: dict | None) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:24]
 
 
-_VALID_CONTEXT_REFS = frozenset({"first", "second", "third", "last", "active"})
 # Refs that name a position in the last result list, as opposed to "the open one" or no ref.
-_ORDINAL_REFS = frozenset({"first", "second", "third", "last"})
+_ORDINAL_REFS = {"first": 0, "second": 1, "third": 2, "last": -1}
+_VALID_CONTEXT_REFS = frozenset({*_ORDINAL_REFS, "all", "active"})
 
 
 def _normalize_context_ref(raw) -> Optional[str]:
@@ -974,28 +976,10 @@ def _normalize_context_ref(raw) -> Optional[str]:
     return None
 
 
-def _resolve_context_ref_to_email_id(ctx: ConversationContext, ref: Optional[str]) -> Optional[str]:
-    ids = [str(x) for x in ctx.result_ids if x]
-    if not ids:
-        return None
-    if ref is None:
-        aid = (ctx.active_email_id or "").strip()
-        if aid and aid in ids:
-            return aid
-        return ids[0]
-    if ref == "first":
-        return ids[0]
-    # An ordinal past the end of the list has no answer; the caller asks which email is meant.
-    if ref == "second":
-        return ids[1] if len(ids) > 1 else None
-    if ref == "third":
-        return ids[2] if len(ids) > 2 else None
-    if ref == "last":
-        return ids[-1]
-    if ref == "active":
-        aid = (ctx.active_email_id or "").strip()
-        return aid if aid and aid in ids else ids[0]
-    return ids[0]
+def _resolve_ordinal(ids: list[str], ref: str) -> Optional[str]:
+    """None past the end of the list: there is no answer, so the caller asks which email is meant."""
+    position = _ORDINAL_REFS[ref]
+    return ids[position] if len(ids) > max(position, 0) else None
 
 
 def _context_matches_request(ctx: ConversationContext, top_k: int, filters: dict | None) -> bool:
@@ -1006,27 +990,17 @@ def _context_matches_request(ctx: ConversationContext, top_k: int, filters: dict
 
 def _build_chat_context_dict(
     mode: str,
-    results: list[dict],
+    result_ids: list[str],
     active_email_id: Optional[str],
     top_k: int,
     filters: dict | None,
 ) -> dict:
-    ids: list[str] = []
-    for r in results:
-        eid = r.get("id")
-        if eid and str(eid) not in ids:
-            ids.append(str(eid))
-    key = _conversation_search_key(top_k, filters)
-    active = (active_email_id or "").strip() or None
-    if active and active not in ids and ids:
-        active = ids[0]
-    elif not active and ids:
-        active = ids[0]
+    """What the page sends back with the next message (see ConversationContext)."""
     return {
-        "result_ids": ids,
-        "active_email_id": active,
+        "result_ids": result_ids,
+        "active_email_id": active_email_id,
         "mode": mode,
-        "search_key": key,
+        "search_key": _conversation_search_key(top_k, filters),
     }
 
 
@@ -1156,7 +1130,9 @@ async def _semantic_search(
     history: list[dict] | None = None,
     filters: dict | None = None,
     intent: dict | None = None,
+    within: list[str] | None = None,
 ) -> dict:
+    """`within` limits the search to these email IDs."""
     db = get_db()
     connected_accounts = await _list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
@@ -1194,6 +1170,8 @@ async def _semantic_search(
             has_attachment=bool(chips.get("has_attachment")),
             newer_than=_DATE_HINTS.get(intent.get("date_hint")),
         )
+        if within is not None:
+            scope["id"] = {"$in": within}
         try:
             # Bodies stay out of ranking for now: search scores subject, snippet, and the stored
             # body embedding. Answer paths load the body of the email they use.
@@ -1324,12 +1302,23 @@ def _results_for_client(docs: list[dict]) -> list[dict]:
     return [{k: v for k, v in d.items() if k not in _STRIP_FIELDS} for d in docs[:5]]
 
 
+def _sse(data: dict) -> str:
+    return f"data: {json.dumps(data)}\n\n"
+
+
 async def _chat_stream(req: ChatRequest, session_id: str):
-    """SSE generator: meta event → token events → done event."""
+    """SSE generator: meta event → token events → done event, or an error event at any point."""
+    try:
+        async for event in _chat_events(req, session_id):
+            yield event
+    except Exception:
+        # The response has already started, so this can't become an HTTP error.
+        logger.exception("chat reply failed")
+        yield _sse({"type": "error",
+                    "detail": "Sorry, something went wrong and I couldn't finish this reply. Please try again."})
 
-    def _sse(data: dict) -> str:
-        return f"data: {json.dumps(data)}\n\n"
 
+async def _chat_events(req: ChatRequest, session_id: str):
     query_text = _latest_user_message(req.messages)
     if not query_text:
         yield _sse({"type": "error", "detail": "Add at least one user message with text."})
@@ -1354,11 +1343,11 @@ async def _chat_stream(req: ChatRequest, session_id: str):
         yield _sse({"type": "token", "text": "Connect your Gmail account first, then I can search your emails."})
         yield _sse({"type": "done"})
         return
-    intent = await understand_query_async(query_text, history=history)
+    intent = await understand_query_async(query_text, history=history, today=req.today)
 
     if intent.get("needs_clarification"):
         ctx_out = req.context.model_dump() if prior_ok else None
-        clarify_q = intent.get("clarifying_question", "Could you give me more details?")
+        clarify_q = intent.get("clarifying_question") or "Could you give me more details?"
         yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
                     "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
                     "accounts": connected_accounts, "context": ctx_out})
@@ -1384,56 +1373,51 @@ async def _chat_stream(req: ChatRequest, session_id: str):
                     "clarification": None, "gmailAuthEmail": gmail_auth_email,
                     "accounts": connected_accounts, "context": ctx_out})
         system, user_p, max_tok = chitchat_prompt(query_text)
-        async for chunk in agent_stream_call(system, user_p, max_tok):
+        async for chunk in agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok):
             yield _sse({"type": "token", "text": chunk})
         yield _sse({"type": "done"})
         return
 
-    # Search phase
-    if mode in ("find", "summarize"):
-        sr = await _semantic_search(query_text, session_id, req.top_k,
-                                    history=history, filters=filters, intent=intent)
-        candidates = list(sr.get("results") or [])
-        gmail_auth_email = sr.get("gmailAuthEmail", gmail_auth_email)
-        connected_accounts = list(sr.get("accounts") or connected_accounts)
-    elif mode in ("answer", "extract"):
-        prior_path = bool(uses_prior and prior_ok and req.context is not None)
-        if prior_path:
-            if context_ref in _ORDINAL_REFS:
-                # "The second one" names a result explicitly, so it beats the email open in the reader.
-                tid = _resolve_context_ref_to_email_id(req.context, context_ref)
-            else:
-                tid = (req.active_email_id or "").strip() or None
-                if not tid:
-                    tid = _resolve_context_ref_to_email_id(req.context, context_ref)
-            if tid:
-                preloaded_email = await _fetch_email_doc(db, session_id, tid, connected_accounts)
-            if context_ref in _ORDINAL_REFS and not preloaded_email:
-                # Never answer from a different email than the one the user pointed at.
-                n = len(req.context.result_ids)
-                clarify_q = (
-                    f"I only showed {n} email{'' if n == 1 else 's'} last time. Which one do you mean?"
-                    if tid is None
-                    else "I can't open that email anymore. Sherlock only covers the last 30 days of your connected accounts."
-                )
-                yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
-                            "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
-                            "accounts": connected_accounts, "context": req.context.model_dump()})
-                yield _sse({"type": "token", "text": clarify_q})
-                yield _sse({"type": "done"})
-                return
-            id_slice = list(req.context.result_ids)[: req.top_k]
-            candidates = await _fetch_emails_by_ids_ordered(db, session_id, id_slice, connected_accounts, score=0.0)
-            if not preloaded_email:
-                prior_path = False
-        if not prior_path:
-            sr = await _semantic_search(query_text, session_id, req.top_k,
-                                        history=history, filters=filters, intent=intent)
-            candidates = list(sr.get("results") or [])
-            gmail_auth_email = sr.get("gmailAuthEmail", gmail_auth_email)
-            connected_accounts = list(sr.get("accounts") or connected_accounts)
-            preloaded_email = None
-    else:
+    # Only find shows a list, so other replies keep the one ordinals already count in.
+    shown_ids = list(req.context.result_ids)[: req.top_k] if prior_ok else []
+    summarize_shown = False
+
+    # Follow-up: which of the emails already discussed does the user mean?
+    if uses_prior and prior_ok and mode in ("answer", "extract", "summarize"):
+        tid: Optional[str] = None
+        if context_ref in _ORDINAL_REFS:
+            # "The second one" names a result explicitly, so it beats the email open in the reader.
+            tid = _resolve_ordinal(shown_ids, context_ref)
+        elif mode == "summarize" and context_ref == "all":
+            candidates = await _fetch_emails_by_ids_ordered(db, session_id, shown_ids, connected_accounts)
+            summarize_shown = bool(candidates)
+        else:
+            tid = (req.active_email_id or "").strip() or req.context.active_email_id
+            if not tid:
+                # After a list, "the onsite one" describes one of the emails in it.
+                sr = await _semantic_search(query_text, session_id, req.top_k,
+                                            filters=filters, intent=intent, within=shown_ids)
+                candidates = list(sr.get("results") or [])
+                tid = candidates[0]["id"] if candidates else None
+        if tid:
+            preloaded_email = await _fetch_email_doc(db, session_id, tid, connected_accounts)
+        if context_ref in _ORDINAL_REFS and not preloaded_email:
+            # Never answer from a different email than the one the user pointed at.
+            n = len(shown_ids)
+            clarify_q = (
+                f"I only showed {n} email{'' if n == 1 else 's'} last time. Which one do you mean?"
+                if tid is None
+                else "I can't open that email anymore. Sherlock only covers the last 30 days of your connected accounts."
+            )
+            yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
+                        "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
+                        "accounts": connected_accounts, "context": req.context.model_dump()})
+            yield _sse({"type": "token", "text": clarify_q})
+            yield _sse({"type": "done"})
+            return
+
+    # Everything else is a new search.
+    if not preloaded_email and not summarize_shown:
         sr = await _semantic_search(query_text, session_id, req.top_k,
                                     history=history, filters=filters, intent=intent)
         candidates = list(sr.get("results") or [])
@@ -1459,7 +1443,7 @@ async def _chat_stream(req: ChatRequest, session_id: str):
             if not email_doc:
                 email_doc = candidates[0]
         if not email_doc:
-            ctx_dict = _build_chat_context_dict(mode, [], None, req.top_k, filters)
+            ctx_dict = _build_chat_context_dict(mode, shown_ids, None, req.top_k, filters)
             yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
@@ -1475,19 +1459,15 @@ async def _chat_stream(req: ChatRequest, session_id: str):
         log_rag_passage_context("answer", str(email_doc.get("id")), pmeta,
                                 top_retrieval_score=top_score, chunk_meta=cmeta)
         system, user_p, max_tok = answer_prompt(query_text, email_llm)
-        active_id = email_doc.get("id")
-        if uses_prior and prior_ok and req.context is not None:
-            ctx_dict = {"result_ids": list(req.context.result_ids), "active_email_id": active_id,
-                        "mode": "answer", "search_key": _conversation_search_key(req.top_k, filters)}
-        else:
-            ctx_dict = _build_chat_context_dict("answer", candidates, active_id, req.top_k, filters)
+        # The email the reply comes from goes first: the page builds its suggestions from it.
+        results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
+        ctx_dict = _build_chat_context_dict("answer", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
 
     elif mode == "summarize":
-        if (req.active_email_id or "").strip():
-            doc = await _fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
-            emails_to_summarize = [doc] if doc else candidates[:5]
-        else:
-            emails_to_summarize = candidates[:5]
+        one = preloaded_email
+        if not one and not summarize_shown and (req.active_email_id or "").strip():
+            one = await _fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
+        emails_to_summarize = [one] if one else candidates[:5]
         enriched = []
         for e in emails_to_summarize:
             if not e.get("body"):
@@ -1503,9 +1483,10 @@ async def _chat_stream(req: ChatRequest, session_id: str):
         logger.info("rag_context mode=summarize email_count=%s max_raw_body_len=%s",
                     len(emails_to_summarize), max_raw)
         system, user_p, max_tok = summarize_prompt(emails_to_summarize, query_text)
-        active_id = emails_to_summarize[0].get("id") if emails_to_summarize else None
         results_for_meta = emails_to_summarize
-        ctx_dict = _build_chat_context_dict("summarize", candidates, active_id, req.top_k, filters)
+        ids = [e["id"] for e in emails_to_summarize]
+        ctx_dict = _build_chat_context_dict("summarize", shown_ids or ids, ids[0] if len(ids) == 1 else None,
+                                            req.top_k, filters)
 
     elif mode == "extract":
         extract_field = intent.get("extract_field") or "information"
@@ -1520,7 +1501,7 @@ async def _chat_stream(req: ChatRequest, session_id: str):
             if not email_doc:
                 email_doc = candidates[0]
         if not email_doc:
-            ctx_dict = _build_chat_context_dict(mode, [], None, req.top_k, filters)
+            ctx_dict = _build_chat_context_dict(mode, shown_ids, None, req.top_k, filters)
             yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
@@ -1537,12 +1518,9 @@ async def _chat_stream(req: ChatRequest, session_id: str):
         log_rag_passage_context("extract", str(email_doc.get("id")), pmeta,
                                 top_retrieval_score=top_score, chunk_meta=cmeta)
         system, user_p, max_tok = extract_prompt(extract_field, email_llm)
-        active_id = email_doc.get("id")
-        if uses_prior and prior_ok and req.context is not None:
-            ctx_dict = {"result_ids": list(req.context.result_ids), "active_email_id": active_id,
-                        "mode": "extract", "search_key": _conversation_search_key(req.top_k, filters)}
-        else:
-            ctx_dict = _build_chat_context_dict("extract", candidates, active_id, req.top_k, filters)
+        # The email the reply comes from goes first: the page builds its suggestions from it.
+        results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
+        ctx_dict = _build_chat_context_dict("extract", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
 
     else:  # find (default)
         if not candidates:
@@ -1553,8 +1531,7 @@ async def _chat_stream(req: ChatRequest, session_id: str):
             yield _sse({"type": "token", "text": "I couldn't find any emails matching that description. Try rephrasing or adding more details."})
             yield _sse({"type": "done"})
             return
-        first_id = candidates[0].get("id") if candidates else None
-        ctx_dict = _build_chat_context_dict("find", candidates, first_id, req.top_k, filters)
+        ctx_dict = _build_chat_context_dict("find", [c["id"] for c in candidates], None, req.top_k, filters)
         system, user_p, max_tok = find_prompt(query_text, candidates)
 
     # Send meta (results + context) before text starts streaming
@@ -1562,7 +1539,7 @@ async def _chat_stream(req: ChatRequest, session_id: str):
                 "intent": intent, "clarification": None, "gmailAuthEmail": gmail_auth_email,
                 "accounts": connected_accounts, "context": ctx_dict})
 
-    async for chunk in agent_stream_call(system, user_p, max_tok):
+    async for chunk in agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok):
         yield _sse({"type": "token", "text": chunk})
 
     yield _sse({"type": "done"})
@@ -1688,24 +1665,6 @@ async def get_chat_history_by_id(conv_id: str, request: Request, response: Respo
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return {"messages": conv["messages"]}
-
-
-@app.post("/chat/history/new")
-async def new_chat_conversation(request: Request, response: Response):
-    session_id = await _resolve_session(request, response)
-    db = get_db()
-    conv_id = str(uuid.uuid4())
-    now = datetime.utcnow().isoformat()
-    new_conv = {"id": conv_id, "title": "", "messages": [], "updated_at": now}
-    await db["chat_history"].update_one(
-        {"_id": session_id},
-        {
-            "$push": {"conversations": {"$each": [new_conv], "$slice": -20}},
-            "$set": {"active_conv_id": conv_id},
-        },
-        upsert=True,
-    )
-    return {"conv_id": conv_id}
 
 
 @app.post("/chat/history")

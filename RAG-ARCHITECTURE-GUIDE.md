@@ -43,7 +43,7 @@ flowchart TD
 
 Important: the chunk store is currently populated by mock seeding, not by the Gmail sync paths. The diagram therefore does not connect Gmail sync to `email_chunks`. There is also a partition mismatch that prevents normal answer/extract calls from finding those chunks reliably; section 9 explains it.
 
-Chitchat and clarification take shorter routes and do not run retrieval. Some answer/extract follow-ups reuse earlier result IDs instead of doing a new search.
+Chitchat and clarification take shorter routes and do not run retrieval. Answer, extract, and summarize follow-ups reuse the emails already shown instead of doing a new search.
 
 ## 3. Where to read the code
 
@@ -112,7 +112,7 @@ The complete body can be fetched later from Gmail for a selected email. That hel
 
 ## 5. Query understanding: translating a user message into a search
 
-`understand_query_async` sends the latest question and prior chat text to Gemini. Its configured model is `gemini-2.5-flash`.
+`understand_query_async` sends the latest question and prior chat text to Gemini. Every Gemini call uses the model set in `gemini.py`.
 
 It asks for JSON describing the user's intent. For example:
 
@@ -212,7 +212,7 @@ The reranker can rearrange the shortlist but cannot recover emails outside it. I
 
 ## 7. Conversation state: deciding which email the user means
 
-The frontend sends chat messages, filters, an optional open email ID, and a context snapshot. The context contains previous result IDs, an active email ID, mode, and a key derived from filter settings and `top_k`.
+The frontend sends chat messages, filters, an optional open email ID, and a context snapshot. The context contains the IDs of the last list shown, the one email the last reply was about (if there was one), mode, and a key derived from filter settings and `top_k`. The server creates it in each `meta` event, and the page sends the latest one back unchanged.
 
 There are three different kinds of context:
 
@@ -222,15 +222,21 @@ There are three different kinds of context:
 
 They are not interchangeable. A previous assistant statement is not proof of what an email says.
 
-For answer/extract follow-ups, the backend can fetch prior result IDs instead of searching again. However, `active_email_id` currently overrides explicit ordinal references. “Explain the second email” can target the open first email.
+For answer, extract, and summarize follow-ups, the backend picks the email in this order:
 
-Find and summarize normally run a fresh search even when prior context is mentioned. Broad conversational behavior therefore varies by mode.
+1. “The second one” counts in the last list shown. If that position doesn't exist, the app asks instead of guessing.
+2. “Summarize them” uses the whole list.
+3. Otherwise, the email open in the reader.
+4. Otherwise, the email the last reply was about.
+5. Otherwise, the words describe one of the emails shown (“the onsite one”), so the backend searches within that list only.
+
+Find always runs a fresh search.
 
 Although several synchronous agent functions accept a `conversation` argument, their generation prompts do not actually include that history. The streaming answer prompts likewise receive a question and email, not the full conversation. History-aware intent parsing does not automatically make generation history-aware.
 
 ## 8. Generation: what each mode actually does
 
-The streaming `/chat` route calls the prompt builders in `agent.py`, followed by `stream_call`. Its configured generation model is `gemini-2.5-flash-lite`.
+The streaming `/chat` route calls the prompt builders in `agent.py`, followed by `stream_call`. Each prompt also gets today's date in the user's time zone, so “due tomorrow” can be worked out.
 
 | Mode | Evidence used | Behavior |
 | --- | --- | --- |
@@ -259,7 +265,7 @@ A model has a limited input window, and sending entire long emails increases cos
 
 `extract_relevant_passage` slides a character window through text and counts query-word substring matches. It is a cheap lexical heuristic, not embedding search.
 
-`body_for_llm` returns short messages whole. For longer messages, it normally combines a relevant primary window with a tail section intended to retain signatures or contact details. Answer/extract fallback uses a 5,200-character cap; summary prompt construction uses a 2,400-character cap per email.
+`body_for_llm` returns short messages whole. For longer messages, it normally combines a relevant primary window with a tail section intended to retain signatures or contact details. Answer/extract fallback uses a 5,200-character cap; a summary shares 24,000 characters among its emails, and what short emails don't use goes to longer ones.
 
 A generic request such as “summarize this” provides little useful vocabulary for lexical window selection. Consequently, selecting one matching window can omit important facts elsewhere in the message.
 
@@ -290,9 +296,11 @@ The normal Gmail answer path therefore relies on fetching the selected email bod
 thinking -> meta -> token -> token -> ... -> done
 ```
 
+If anything fails, an `error` event ends the reply instead, and the page shows its message.
+
 `meta` includes mode, result cards, intent, and conversation context. `token` carries generated text fragments. The frontend displays progress and updates the response as fragments arrive.
 
-Streaming improves perceived responsiveness; it does not improve retrieval accuracy. It also introduces failure cases: a provider can fail after emitting part of a response. The current fallback can append a fresh synchronous response after partial streamed text, and a missing provider can lead to completion without useful generated text.
+Streaming improves perceived responsiveness; it does not improve retrieval accuracy. It also introduces failure cases: a provider can fail after emitting part of a response. `stream_call` therefore retries once, but only while nothing has been sent, because a retry after that would answer twice.
 
 `async` allows the server to await network work without holding up unrelated requests. CPU-heavy embedding calls inside asynchronous request code can still block the event loop; writing `async def` does not automatically move computation to another thread.
 

@@ -2,26 +2,20 @@
 
 import json
 import logging
-import os
 import re
+from datetime import date
 
-import google.genai as genai
-
+from gemini import MODEL, today_line
+from gemini import client as _client
 from passage_select import extract_relevant_passage
 
 logger = logging.getLogger(__name__)
 
-_api_key = os.environ.get("GEMINI_API_KEY", "")
-if not _api_key:
+if not _client:
     logger.warning(
         "GEMINI_API_KEY is not set — Gemini query understanding is disabled. "
         "Set the env var to enable smarter search."
     )
-
-_client = genai.Client(api_key=_api_key) if _api_key else None
-
-# gemini-2.5-flash: better reliability for structured JSON extraction than flash-lite
-_MODEL = "gemini-2.5-flash"
 
 # ── Query understanding ────────────────────────────────────────────────────────
 
@@ -50,7 +44,7 @@ Schema:
   "search_focus": "<subject | body | sender | any>",
   "extract_field": "<deadline | amount | address | phone | date | name | null>",
   "uses_prior_context": <true | false>,
-  "context_ref": "<first | second | third | last | active | null>"
+  "context_ref": "<first | second | third | last | all | active | null>"
 }
 
 mode rules:
@@ -75,6 +69,7 @@ uses_prior_context:
 context_ref (only meaningful when uses_prior_context is true; otherwise null):
 - "first" / "second" / "third" — ordinal position in the last result list (1-based ranking the user sees).
 - "last" — the last email in that list.
+- "all" — every email in that list ("summarize them", "do any of these mention…").
 - "active" — the email the user has open in the reader (if unclear from text, still set uses_prior_context true and context_ref "active").
 - null — no specific ordinal: same email as before, top result, or the one that best fits the follow-up (e.g. "the AWS one" among prior hits).
 
@@ -137,7 +132,7 @@ def understand_query(user_query: str, history: list[dict] | None = None) -> dict
 
     try:
         response = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=contents,
             config={
                 "temperature": 0,
@@ -171,7 +166,9 @@ def understand_query(user_query: str, history: list[dict] | None = None) -> dict
         return _fallback(user_query)
 
 
-async def understand_query_async(user_query: str, history: list[dict] | None = None) -> dict:
+async def understand_query_async(
+    user_query: str, history: list[dict] | None = None, today: date | None = None
+) -> dict:
     """Async version of understand_query — uses aio client to avoid blocking the event loop."""
     if not _client:
         return _fallback(user_query)
@@ -185,12 +182,12 @@ async def understand_query_async(user_query: str, history: list[dict] | None = N
 
     try:
         response = await _client.aio.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=contents,
             config={
-                "temperature": 0,
-                "max_output_tokens": 512,
-                "system_instruction": _UNDERSTAND_SYSTEM,
+                "max_output_tokens": 2048,
+                "response_mime_type": "application/json",
+                "system_instruction": f"{_UNDERSTAND_SYSTEM}\n\n{today_line(today)}",
             },
         )
         raw = (response.text or "").strip()
@@ -265,7 +262,7 @@ def rerank(user_query: str, candidates: list[dict], top_k: int = 5, keywords: li
 
     try:
         response = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=prompt,
             config={
                 "temperature": 0,
@@ -321,11 +318,11 @@ async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5, 
 
     try:
         response = await _client.aio.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=prompt,
             config={
-                "temperature": 0,
-                "max_output_tokens": 1024,
+                "max_output_tokens": 2048,
+                "response_mime_type": "application/json",
                 "system_instruction": _RERANK_SYSTEM,
             },
         )
@@ -374,7 +371,7 @@ def synthesize_answer(query: str, results: list[dict]) -> str:
 
     try:
         response = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=prompt,
             config={"temperature": 0, "max_output_tokens": 512},
         )

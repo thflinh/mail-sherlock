@@ -545,12 +545,6 @@
   height: 5px;
   border-radius: 50%;
 }
-.db-rc-score {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--primary);
-  margin-left: auto;
-}
 
 /* ── Suggestion pills ──────────────────────────── */
 .db-suggestions {
@@ -1396,6 +1390,8 @@
   font-size: 13px;
   color: var(--muted2);
   min-width: 480px;
+  padding: 0 24px;
+  text-align: center;
 }
 
 /* Dashboard layout refresh */

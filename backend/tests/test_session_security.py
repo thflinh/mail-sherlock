@@ -30,7 +30,7 @@ def gemini_calls(monkeypatch):
     """Record every question sent to Gemini instead of sending it."""
     calls = []
 
-    async def understand(question, history=None):
+    async def understand(question, history=None, today=None):
         calls.append(question)
         return agent_search._fallback(question)
 

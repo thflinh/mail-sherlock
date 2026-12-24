@@ -22,8 +22,14 @@ type Message = {
   suggestions?: Suggestion[];
   mode?: AgentMode;
   activeEmailId?: string;
+  // Which emails this reply was about. The server's own format: the page only sends it back.
+  context?: unknown;
   time: string;
 };
+
+function newConvId(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
 
 function initials(from: string): string {
   const name = from.split("@")[0].replace(/[._-]/g, " ");
@@ -117,7 +123,8 @@ export default function Dashboard({ navigate }: Props) {
   const [syncNeedsReauth, setSyncNeedsReauth] = useState(false);
   const [syncDone, setSyncDone] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const [activeConvId, setActiveConvId] = useState<string | null>(null);
+  const [activeConvId, setActiveConvId] = useState(newConvId);
+  const [repliesDone, setRepliesDone] = useState(0);
   const [conversationList, setConversationList] = useState<{ id: string; title: string; updated_at: string }[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("history");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -215,9 +222,9 @@ export default function Dashboard({ navigate }: Props) {
     };
     fetch("/chat/history", { headers: authHeaders() })
       .then((r) => r.json())
-      .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
+      .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
         const saved = d.messages ?? [];
-        setActiveConvId(d.conv_id ?? null);
+        if (d.conv_id) setActiveConvId(d.conv_id);
         setConversationList(d.conversations ?? []);
         if (saved.length === 0) {
           setMessages([greeting]);
@@ -230,12 +237,34 @@ export default function Dashboard({ navigate }: Props) {
               time: m.time ?? "",
               results: m.results,
               mode: m.mode,
+              context: m.context,
             })),
           );
         }
       })
       .catch(() => setMessages([greeting]));
   }, [statusLoaded, primaryEmail]);
+
+  // Save the conversation after each finished reply. A chat nobody has written in is never saved:
+  // only the newest 20 are kept, so empty ones would push out real ones.
+  useEffect(() => {
+    const firstUser = messages.find((m) => m.role === "user");
+    if (!repliesDone || !firstUser) return;
+    fetch("/chat/history", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...authHeaders() },
+      body: JSON.stringify({
+        conv_id: activeConvId,
+        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, context: m.context })),
+      }),
+    }).then((r) => {
+      if (!r.ok) return;
+      const saved = { id: activeConvId, title: firstUser.content.slice(0, 60), updated_at: new Date().toISOString() };
+      setConversationList((prev) =>
+        prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev],
+      );
+    }).catch(() => {});
+  }, [repliesDone]);
 
   function scrollToBottom() {
     setTimeout(() => {
@@ -273,7 +302,10 @@ export default function Dashboard({ navigate }: Props) {
     }
     setReaderLoading(true);
     fetch(`/email/${openEmailId}`, { headers: authHeaders() })
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`Server error ${r.status}`);
+        return r.json();
+      })
       .then((d: EmailDetail) => setReaderEmail(d))
       .catch(() => setReaderEmail(null))
       .finally(() => setReaderLoading(false));
@@ -364,6 +396,9 @@ export default function Dashboard({ navigate }: Props) {
           messages: historyForApi,
           top_k: 5,
           active_email_id: currentEmailId ?? undefined,
+          // Lets "the second one" mean an email from the last results.
+          context: [...messages].reverse().find((m) => m.context)?.context,
+          today: toLocalDateStr(new Date()),
         }),
       });
       if (!res.ok) throw new Error(`Server error ${res.status}`);
@@ -404,7 +439,6 @@ export default function Dashboard({ navigate }: Props) {
                 subject: String(row.subject ?? ""),
                 snippet: String(row.snippet ?? ""),
                 date: row.date != null ? String(row.date) : undefined,
-                score: row.score != null ? Math.round(Number(row.score) * 100) : undefined,
                 account: acct || undefined,
                 tags: row.tags,
                 initials: initials(sender),
@@ -421,7 +455,7 @@ export default function Dashboard({ navigate }: Props) {
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
-                  ? { ...m, mode: metaMode, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
+                  ? { ...m, mode: metaMode, context: payload.context ?? undefined, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
                   : m,
               ),
             );
@@ -435,6 +469,8 @@ export default function Dashboard({ navigate }: Props) {
               ),
             );
             scrollToBottom();
+          } else if (payload.type === "error") {
+            throw new Error(String(payload.detail));
           } else if (payload.type === "done") {
             const count = metaResults.length;
             let suggestions: Suggestion[];
@@ -484,44 +520,19 @@ export default function Dashboard({ navigate }: Props) {
                 { label: "New search", query: "" },
               ];
             }
-            setMessages((prev) => {
-              const next = prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined } : m));
-              // Persist conversation after each completed exchange
-              const savedConvId = activeConvId;
-              fetch("/chat/history", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", ...authHeaders() },
-                body: JSON.stringify({
-                  conv_id: savedConvId,
-                  messages: next.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode })),
-                }),
-              }).then((r) => r.json()).then((res: { ok?: boolean; conv_id?: string }) => {
-                if (res.ok) {
-                  const returnedId = res.conv_id ?? savedConvId;
-                  if (returnedId && !savedConvId) setActiveConvId(returnedId);
-                  const firstUser = next.find((m) => m.role === "user");
-                  const title = firstUser ? firstUser.content.slice(0, 60) : "";
-                  setConversationList((prev) => {
-                    const idToUse = returnedId ?? savedConvId;
-                    if (!idToUse) return prev;
-                    const exists = prev.find((c) => c.id === idToUse);
-                    if (exists) {
-                      return prev.map((c) => c.id === idToUse ? { ...c, title: title || c.title, updated_at: new Date().toISOString() } : c);
-                    }
-                    return [{ id: idToUse, title, updated_at: new Date().toISOString() }, ...prev];
-                  });
-                }
-              }).catch(() => {});
-              return next;
-            });
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined } : m)),
+            );
+            setRepliesDone((n) => n + 1);
           }
         }
       }
     } catch (err) {
+      const detail = err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setMessages((prev) =>
         prev.map((m) =>
           m.id === aiMsgId
-            ? { ...m, content: err instanceof Error ? err.message : "Something went wrong. Please try again." }
+            ? { ...m, content: m.content && m.content !== "..." ? `${m.content}… ${detail}` : detail }
             : m,
         ),
       );
@@ -534,15 +545,7 @@ export default function Dashboard({ navigate }: Props) {
   function clearChat(forEmail?: string) {
     const email = forEmail ?? primaryEmail;
     const name = email ? email.split("@")[0].split(".")[0] : null;
-    fetch("/chat/history/new", { method: "POST", headers: authHeaders() })
-      .then((r) => r.json())
-      .then((res: { conv_id?: string }) => {
-        if (res.conv_id) {
-          setActiveConvId(res.conv_id);
-          setConversationList((prev) => [{ id: res.conv_id!, title: "", updated_at: new Date().toISOString() }, ...prev]);
-        }
-      })
-      .catch(() => {});
+    setActiveConvId(newConvId());
     setMessages([
       {
         id: ++msgIdRef.current,
@@ -895,7 +898,7 @@ export default function Dashboard({ navigate }: Props) {
                         }
                         fetch(`/chat/history/${conv.id}`, { headers: authHeaders() })
                           .then((r) => r.json())
-                          .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode }[] }) => {
+                          .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[] }) => {
                             const saved = d.messages ?? [];
                             setActiveConvId(conv.id);
                             setMessages(saved.map((m) => ({
@@ -905,6 +908,7 @@ export default function Dashboard({ navigate }: Props) {
                               time: m.time ?? "",
                               results: m.results,
                               mode: m.mode,
+                              context: m.context,
                             })));
                             setTimeout(() => chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" }), 50);
                             setMobileDrawerOpen(false);
@@ -968,7 +972,6 @@ export default function Dashboard({ navigate }: Props) {
                     return (
                     <div className="db-rc-list">
                       {resultsToShow.map((r) => {
-                        const score = r.score ?? 0;
                         const smartLabels = r.smartLabels ?? [];
                         const isOpen = openEmailId === r.id;
                         return (
@@ -995,7 +998,6 @@ export default function Dashboard({ navigate }: Props) {
                               {r.hasAttachment && (
                                 <span className="db-rc-attach">📎</span>
                               )}
-                              {score > 0 && <span className="db-rc-score">{score}% match</span>}
                               <span className="db-rc-open-hint">{isOpen ? "Reading ↑" : "Read →"}</span>
                             </div>
                           </div>
@@ -1164,7 +1166,7 @@ export default function Dashboard({ navigate }: Props) {
               </div>
             </>
           ) : openEmailId ? (
-            <div className="db-reader-empty">Could not load email.</div>
+            <div className="db-reader-empty">Could not load this email. Sherlock only covers the last 30 days.</div>
           ) : null}
         </aside>
       </div>

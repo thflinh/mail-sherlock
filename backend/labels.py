@@ -7,15 +7,12 @@ Gemini fallback for emails where no rule matches and a body is available.
 from __future__ import annotations
 
 import logging
-import os
 
-import google.genai as genai
+from gemini import MODEL
+from gemini import client as _client
 
 logger = logging.getLogger(__name__)
 
-_api_key = os.environ.get("GEMINI_API_KEY", "")
-_client = genai.Client(api_key=_api_key) if _api_key else None
-_MODEL = "gemini-2.5-flash-lite"
 
 # ── Rule-based matching ───────────────────────────────────────────────────────
 
@@ -83,7 +80,7 @@ def _gemini_classify(email: dict) -> list[str]:
     )
     try:
         resp = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=user_prompt,
             config={
                 "temperature": 0,
@@ -156,9 +153,13 @@ def _gemini_classify_batch(emails: list[dict]) -> list[list[str]]:
 
     try:
         resp = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=prompt,
-            config={"temperature": 0, "max_output_tokens": 1024, "system_instruction": _CLASSIFY_SYSTEM},
+            config={
+                "max_output_tokens": 4096,
+                "response_mime_type": "application/json",
+                "system_instruction": _CLASSIFY_SYSTEM,
+            },
         )
         import json
         import re

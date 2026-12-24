@@ -12,8 +12,13 @@ emails.json       synthetic messages: id, thread, account, age_days, from, subje
                   text or html (html = an HTML-only message), optional to and attachments.
 questions.jsonl   one question per line: id, split (dev|heldout), category, question,
                   expect (found|empty|clarify|unanswerable), relevant_ids, and optional
-                  forbidden_ids, filters, intent, history, context_ids, open_email_id,
-                  expected_facts (exact text quoted from a relevant email).
+                  forbidden_ids, filters, intent, history, position, context_ids,
+                  open_email_id, expected_facts (exact text quoted from a relevant email).
+
+A question with `history` is a follow-up. Its first message runs for real, and the context the app
+returns is sent back with the question, as the page does. `position` says which email in that list
+the question names, so a ranking change moves the expected email with it. `context_ids` replaces
+the first message for lists the app can't return anymore, such as one with an expired email.
 
 Each row records pass/fail on the top TOP_K results, the search ranking to RANK_DEPTH with
 ranking metrics, whether the expected facts reach the top chunks of the right email and the
@@ -22,6 +27,7 @@ prompt sent to Gemini, and per-step latency.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import contextlib
 import html as html_lib
@@ -62,6 +68,9 @@ TOP_K = 5  # results the app shows; pass/fail is judged on these
 RANK_DEPTH = 10  # ranking metrics look this deep
 FACT_CHUNKS = 3  # the fact check looks at this many top chunks
 ANSWER_MODES = {"answer", "extract"}
+# Gemini's free tier allows 15 calls a minute, and a question makes up to 3. Going faster would
+# make the app fall back to simple rules, and the run would score those instead of Gemini.
+LIVE_SECONDS_PER_QUESTION = 12
 
 
 def import_main(live: bool = False):
@@ -373,26 +382,15 @@ def _timed(fn, timings: dict, step: str):
 
 async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail], *, live: bool) -> dict:
     filters = main.FilterOptions(**q["filters"]) if q.get("filters") else None
-    context = None
-    if q.get("context_ids"):
-        # What the browser echoes back from the previous turn's meta event.
-        context = main.ConversationContext(
-            result_ids=q["context_ids"],
-            active_email_id=q["context_ids"][0],
-            search_key=main._conversation_search_key(TOP_K, filters.model_dump() if filters else None),
-        )
-    req = main.ChatRequest(
-        messages=[*q.get("history", []), {"role": "user", "content": q["question"]}],
-        top_k=TOP_K,
-        filters=filters,
-        active_email_id=q.get("open_email_id"),
-        context=context,
-    )
+
+    async def send(messages: list[dict], **request) -> list[dict]:
+        req = main.ChatRequest(messages=messages, top_k=TOP_K, filters=filters, **request)
+        return [json.loads(chunk.removeprefix("data: ")) async for chunk in main._chat_stream(req, SESSION_ID)]
 
     fallback = importlib.import_module("agent_search")._fallback
 
-    async def simulated_understanding(query_text, history=None):
-        return {**fallback(query_text), **q.get("intent", {})}
+    async def simulated_understanding(query_text, history=None, today=None):
+        return {**fallback(query_text), **(q.get("intent", {}) if query_text == q["question"] else {})}
 
     timings: dict[str, float] = {}
     searched: list[list[str]] = []
@@ -412,7 +410,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         prompts.append(user)
         return _skip_generation()
 
-    started = time.perf_counter()
+    history = q.get("history", [])
     with contextlib.ExitStack() as stack:
         stack.enter_context(fake_google(main, fakes))  # answer modes fetch bodies from Gmail
         stack.enter_context(mock.patch.object(main, "get_db", lambda: db))
@@ -422,8 +420,22 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         for name, step in (("understand_query_async", "understand"), ("rerank_async", "rerank")):
             stack.enter_context(mock.patch.object(main, name, _timed(getattr(main, name), timings, step)))
         stack.enter_context(mock.patch.object(main, "_semantic_search", _timed(search_to_rank_depth, timings, "search")))
-        events = [json.loads(chunk.removeprefix("data: ")) async for chunk in main._chat_stream(req, SESSION_ID)]
-    timings["total"] = (time.perf_counter() - started) * 1000
+        context = None
+        if q.get("context_ids"):
+            context = {"result_ids": q["context_ids"],
+                       "search_key": main._conversation_search_key(TOP_K, filters.model_dump() if filters else None)}
+        elif history:
+            context = next(e for e in await send(history[:1]) if e["type"] == "meta")["context"]
+            if q.get("position"):
+                named = context["result_ids"][q["position"] - 1]
+                facts = q.get("expected_facts") if named in q["relevant_ids"] else None
+                q = {**q, "relevant_ids": [named], "expected_facts": facts}
+            for recorded in (timings, searched, prompts):  # measure the question alone
+                recorded.clear()
+        started = time.perf_counter()
+        events = await send([*history, {"role": "user", "content": q["question"]}],
+                            active_email_id=q.get("open_email_id"), context=context)
+        timings["total"] = (time.perf_counter() - started) * 1000
 
     # A follow-up answered from earlier results runs no search, so it has no ranking to score.
     ranking = searched[-1] if searched else None
@@ -453,4 +465,10 @@ async def run_all(main, *, live: bool, now: datetime | None = None) -> list[dict
     ages = {e["id"]: e["age_days"] for e in emails}
     db = AsyncMongoMockClient()["sherlock_eval"]
     fakes = await ingest(main, db, emails, now)
-    return [await run_question(main, db, q, ages, fakes, live=live) for q in load_questions()]
+    rows = []
+    for q in load_questions():
+        started = time.perf_counter()
+        rows.append(await run_question(main, db, q, ages, fakes, live=live))
+        if live:
+            await asyncio.sleep(max(0, LIVE_SECONDS_PER_QUESTION - (time.perf_counter() - started)))
+    return rows

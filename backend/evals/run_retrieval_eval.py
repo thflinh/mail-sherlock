@@ -8,7 +8,8 @@ Run from backend/:
 Offline (default) makes no Gemini calls: each question's `intent` stands in for query
 understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
 --live uses real Gemini query understanding, rerank and labeling with the key in
-backend/.env; it sends only the synthetic fixtures.
+backend/.env; it sends only the synthetic fixtures. It takes about 7 minutes, to stay under the
+free tier's limit. A "failed" warning means Gemini didn't answer and that question isn't a fair test.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
 ran a search, expected facts found in the top chunks of the right email and in the prompt sent

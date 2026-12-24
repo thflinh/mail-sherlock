@@ -7,20 +7,16 @@ Each mode has a dedicated prompt strategy and returns an AgentResponse.
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass, field
 from typing import AsyncGenerator
 
-import google.genai as genai
-
+from gemini import MODEL
+from gemini import client as _client
 from passage_select import body_for_llm
 
 logger = logging.getLogger(__name__)
 
-_api_key = os.environ.get("GEMINI_API_KEY", "")
-_client = genai.Client(api_key=_api_key) if _api_key else None
-
-_MODEL = "gemini-2.5-flash-lite"
+SUMMARY_CHARS = 24_000  # email text in one summary prompt, shared by its emails
 
 
 @dataclass
@@ -36,7 +32,7 @@ def _call(system: str, user: str, max_tokens: int = 1024) -> str:
         return ""
     try:
         resp = _client.models.generate_content(
-            model=_MODEL,
+            model=MODEL,
             contents=user,
             config={
                 "temperature": 0.3,
@@ -244,27 +240,31 @@ def chitchat(
 # ── Streaming support ─────────────────────────────────────────────────────────
 
 async def stream_call(system: str, user: str, max_tokens: int = 1024) -> AsyncGenerator[str, None]:
-    """Async generator: stream Gemini response chunks. Falls back to one-shot on error."""
+    """Async generator: stream Gemini response chunks. Raises if there is no complete reply.
+
+    Retries once, but only while nothing has been sent: a retry after that would answer twice.
+    """
     if not _client:
-        return
-    try:
-        stream = await _client.aio.models.generate_content_stream(
-            model=_MODEL,
-            contents=user,
-            config={
-                "temperature": 0.3,
-                "max_output_tokens": max_tokens,
-                "system_instruction": system,
-            },
-        )
-        async for chunk in stream:
-            if chunk.text:
-                yield chunk.text
-    except Exception as exc:
-        logger.warning("Gemini stream failed (%s) — falling back to sync.", exc)
-        text = _call(system, user, max_tokens)
-        if text:
-            yield text
+        raise RuntimeError("GEMINI_API_KEY is not set")
+    for last_try in (False, True):
+        sent = False
+        try:
+            stream = await _client.aio.models.generate_content_stream(
+                model=MODEL,
+                contents=user,
+                config={"max_output_tokens": max_tokens, "system_instruction": system},
+            )
+            async for chunk in stream:
+                if chunk.text:
+                    sent = True
+                    yield chunk.text
+            if sent:
+                return
+            raise RuntimeError("Gemini sent no text")
+        except Exception as exc:
+            if sent or last_try:
+                raise
+            logger.warning("Gemini stream failed (%s) — retrying.", exc)
 
 
 def find_prompt(query: str, candidates: list[dict]) -> tuple[str, str, int]:
@@ -274,7 +274,7 @@ def find_prompt(query: str, candidates: list[dict]) -> tuple[str, str, int]:
         f"Candidate emails:\n{candidate_text}\n\n"
         f"Write 1-2 sentences summarizing what you found. Be specific and conversational."
     )
-    return _FIND_SYSTEM, user, 256
+    return _FIND_SYSTEM, user, 1024
 
 
 def answer_prompt(question: str, email: dict) -> tuple[str, str, int]:
@@ -286,14 +286,22 @@ def answer_prompt(question: str, email: dict) -> tuple[str, str, int]:
         f"Body:\n{body}\n\n"
         f"Question: {question}"
     )
-    return _ANSWER_SYSTEM, user, 512
+    return _ANSWER_SYSTEM, user, 2048
 
 
 def summarize_prompt(emails: list[dict], user_request: str) -> tuple[str, str, int]:
+    ordered = sorted(emails, key=lambda x: x.get("date", ""))
+    raws = [e.get("body") or e.get("snippet") or "" for e in ordered]
+    # Shortest first, so whatever a short email doesn't use goes to the longer ones.
+    bodies = [""] * len(raws)
+    chars_left = SUMMARY_CHARS
+    for done, i in enumerate(sorted(range(len(raws)), key=lambda i: len(raws[i]))):
+        share = chars_left // (len(raws) - done)
+        # The window leaves room for the end of the email, which body_for_llm adds.
+        bodies[i], _ = body_for_llm(raws[i], user_request, max_chars=share, primary_window=share - 700)
+        chars_left -= len(bodies[i])
     blocks = []
-    for i, e in enumerate(sorted(emails, key=lambda x: x.get("date", ""))):
-        raw = e.get("body") or e.get("snippet") or ""
-        body, _ = body_for_llm(raw, user_request, max_chars=2400)
+    for i, (e, body) in enumerate(zip(ordered, bodies)):
         blocks.append(
             f"--- Email {i+1} ---\n"
             f"From: {e.get('sender','')}\n"
@@ -302,7 +310,7 @@ def summarize_prompt(emails: list[dict], user_request: str) -> tuple[str, str, i
             f"Body: {body}"
         )
     user = "\n\n".join(blocks) + f"\n\nUser's request: {user_request}"
-    return _SUMMARIZE_SYSTEM, user, 768
+    return _SUMMARIZE_SYSTEM, user, 4096
 
 
 def extract_prompt(field_name: str, email: dict) -> tuple[str, str, int]:
@@ -315,8 +323,8 @@ def extract_prompt(field_name: str, email: dict) -> tuple[str, str, int]:
         f"Date: {email.get('date','')}\n"
         f"Body:\n{body}"
     )
-    return _EXTRACT_SYSTEM, user, 256
+    return _EXTRACT_SYSTEM, user, 1024
 
 
 def chitchat_prompt(message: str) -> tuple[str, str, int]:
-    return _CHITCHAT_SYSTEM, message, 256
+    return _CHITCHAT_SYSTEM, message, 1024
