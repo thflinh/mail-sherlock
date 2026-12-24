@@ -176,6 +176,7 @@ def build_chunk_documents(emails: list[dict]) -> list[dict]:
             records.append({
                 "ingest_key": ikey,
                 "email_id": eid,
+                "message_timestamp": doc.get("message_timestamp"),
                 "chunk_id": f"{eid}:{CHUNKER_VERSION}:{ordinal}",
                 "chunk_idx": ordinal,
                 "start": chunk["start"],
@@ -282,12 +283,21 @@ async def merged_chunk_body_for_query(
 
     mat = np.asarray([r["embedding"] for r in clean], dtype=np.float32)
     scores = cosine_similarity(qvec, mat)
-    order = np.argsort(scores)[::-1][:top_chunks]
-    picked = [clean[int(i)] for i in order]
+    sep = "\n\n---\n\n"
+    # Spend the budget on the best chunks first, then put them in reading order. Cutting after
+    # sorting would drop the best chunk when it comes late in a long email.
+    picked: list[dict] = []
+    total = 0
+    for i in np.argsort(scores)[::-1][:top_chunks]:
+        row = clean[int(i)]
+        size = len(sep) + len(row.get("text") or "")
+        if picked and total + size > max_chars:
+            continue
+        picked.append(row)
+        total += size
     picked.sort(key=lambda r: (r.get("start", 0), r.get("chunk_idx", 0)))
 
     parts: list[str] = []
-    total = 0
     covered_to = 0  # body offset already included; overlapping chunks repeat some text
     for r in picked:
         t = r.get("text") or ""
@@ -298,23 +308,13 @@ async def merged_chunk_body_for_query(
             t = t[max(0, covered_to - start):]
             covered_to = end
         t = t.strip()
-        if not t:
-            continue
-        sep = "\n\n---\n\n" if parts else ""
-        if total + len(sep) + len(t) > max_chars:
-            remain = max_chars - total - len(sep)
-            if remain < 80:
-                break
-            t = t[:remain]
-        parts.append(sep + t)
-        total += len(sep) + len(t)
-        if total >= max_chars:
-            break
+        if t:
+            parts.append(t)
 
     if not parts:
         return None, meta
 
-    out = "".join(parts)[:max_chars]
+    out = sep.join(parts)[:max_chars]
     meta["chunks_used"] = len(parts)
     meta["used_chunk_rag"] = True
     return out, meta

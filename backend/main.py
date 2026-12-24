@@ -31,7 +31,7 @@ from rank_bm25 import BM25Okapi
 
 from db import connect_db, close_db, get_db
 from email_parser import parse_message
-from email_scope import eligible_filter
+from email_scope import MAIL_TTL, WINDOW, eligible_filter
 from embeddings import (
     add_embeddings_inplace,
     cosine_similarity,
@@ -71,6 +71,9 @@ OWNER_SESSION_COOKIE = os.getenv("OWNER_SESSION_COOKIE", "ms_owner_session")
 SESSION_COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(60 * 60 * 24 * 400)))
 # Local development only: turns on /emails/seed and lets search run without a connected Gmail.
 ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
+# Sync lists only mail the app can read. Anything older would be deleted soon after it was stored
+# (MAIL_TTL), and every sync would download, embed, and label it again.
+SYNC_QUERY = f"newer_than:{WINDOW.days}d"
 
 
 def _token_doc_id(session_id: str) -> str:
@@ -547,12 +550,38 @@ async def _ensure_oauth_flow_indexes(db) -> None:
         logger.warning("oauth_flows TTL index failed: %s", exc)
 
 
+async def _start_mail_retention(db) -> None:
+    """Have MongoDB delete stored mail and its chunks MAIL_TTL after the mail arrived.
+
+    By then the app has already stopped reading it (see eligible_filter).
+    """
+    try:
+        # After a sign-out, stored mail is all that links a session ID to a Gmail address. Save the
+        # link before the mail goes, so the user's chats and events can still be matched to them.
+        links = await db["emails"].aggregate([
+            {"$match": {"owner_session": {"$ne": None}, "accountEmail": {"$ne": None}}},
+            {"$group": {"_id": "$owner_session", "emails": {"$addToSet": "$accountEmail"}}},
+        ]).to_list(length=None)
+        for link in links:
+            await db["session_accounts"].update_one(
+                {"_id": link["_id"]}, {"$addToSet": {"emails": {"$each": link["emails"]}}}, upsert=True
+            )
+        for name in ("emails", "email_chunks"):
+            # Records saved before this field existed never expire, so delete them here. The next
+            # sync downloads the mail again; scripts.backfill_bodies rebuilds the chunks.
+            await db[name].delete_many({"message_timestamp": None})
+            await db[name].create_index("message_timestamp", expireAfterSeconds=int(MAIL_TTL.total_seconds()))
+    except PyMongoError as exc:
+        logger.warning("mail retention setup failed: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await connect_db()
     db = get_db()
     await ensure_chunk_indexes(db)
     await _ensure_oauth_flow_indexes(db)
+    await _start_mail_retention(db)
     try:
         await db["emails"].create_index("owner_session")
     except PyMongoError as exc:
@@ -1790,8 +1819,8 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
 
     When incremental=True (background auto-sync), the after: date filter is applied
     so only emails since last_sync_at are fetched. For manual syncs (incremental=False),
-    no date filter is used — the 2000 most recent IDs are fetched and already-indexed
-    ones are skipped via the existing_ids check, filling gaps in the index.
+    the most recent IDs inside the 30-day window are listed and already-indexed ones are
+    skipped via the existing_ids check, filling gaps in the index.
     """
     account_email = account_email.strip()
     if not creds.valid:
@@ -1810,7 +1839,7 @@ async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_res
                 detail=f"Session invalid for {account_email} — reconnect at /auth/login.",
             )
 
-    q = ""
+    q = SYNC_QUERY
     if incremental:
         rows = await _get_gmail_account_rows(db)
         for r in rows:

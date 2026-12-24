@@ -34,9 +34,9 @@ def test_two_relevant_emails_one_found():
     assert m["ndcg@10"] == pytest.approx(1 / (1 + 1 / math.log2(3)), abs=1e-3)
 
 
-def _row(qid, passed, rank=None, facts=None):
+def _row(qid, passed, rank=None, facts=None, prompt=None):
     metrics = None if rank is None else {"first_rank": rank or None}
-    return {"id": qid, "passed": passed, "metrics": metrics, "facts_found": facts}
+    return {"id": qid, "passed": passed, "metrics": metrics, "facts_found": facts, "facts_in_prompt": prompt}
 
 
 def test_compare_reports_fixes_regressions_and_rank_moves():
@@ -52,3 +52,11 @@ def test_compare_reports_fixes_regressions_and_rank_moves():
     assert "q3" not in text  # the old run didn't measure rank or facts: not a change
     assert "q4: added" in text and "gone: removed" in text
     assert any(line.startswith("MRR") and "n/a" in line for line in lines)  # old run predates the metric
+
+
+def test_compare_reports_facts_that_now_reach_the_prompt():
+    old = {"summary": {"facts_in_prompt": {"found": 0}}, "questions": [_row("q1", True, facts=[True], prompt=[False])]}
+    new = {"summary": {"facts_in_prompt": {"found": 1}}, "questions": [_row("q1", True, facts=[True], prompt=[True])]}
+    lines = compare_results.compare(old, new)
+    assert "  q1: facts in prompt 0/1 -> 1/1" in lines
+    assert any(line.startswith("facts in prompt") and line.endswith("+1") for line in lines)

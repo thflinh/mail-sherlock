@@ -11,7 +11,8 @@ understanding, and rerank uses the app's no-key fallback. It needs the local Min
 backend/.env; it sends only the synthetic fixtures.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
-ran a search, expected facts found in the top chunks of the right email, and latency.
+ran a search, expected facts found in the top chunks of the right email and in the prompt sent
+to Gemini, and latency.
 Compare two saved runs with `python -m evals.compare_results OLD.json NEW.json`.
 """
 
@@ -47,6 +48,7 @@ def summarize(rows: list[dict]) -> dict:
 
     scored = [r for r in rows if r["hit"] is not None]
     facts = [found for r in rows for found in r.get("facts_found") or []]
+    prompt_facts = [found for r in rows for found in r.get("facts_in_prompt") or []]
     return {
         "passed": sum(bool(r["passed"]) for r in rows),
         "total": len(rows),
@@ -55,6 +57,7 @@ def summarize(rows: list[dict]) -> dict:
         "by_category": tally("category"),
         "ranking": {"all": mean_ranking(rows), "by_split": grouped_ranking("split"), "by_category": grouped_ranking("category")},
         "facts_in_top_chunks": {"found": sum(facts), "total": len(facts)},
+        "facts_in_prompt": {"found": sum(prompt_facts), "total": len(prompt_facts)},
         "latency_ms": latency(rows),
         "questions_with_out_of_window_mail": sum(bool(r["out_of_window"]) for r in rows),
         "errors": sum(bool(r.get("error")) for r in rows),
@@ -105,14 +108,18 @@ def main() -> None:
     rows = asyncio.run(harness.run_all(app, live=args.live))
     summary = summarize(rows)
 
-    print(f"\n{'question':<36} {'split':<8} {'category':<13} {'result':<7} {'rank':<5} {'facts':<6} detail")
+    def fraction(found: list[bool] | None) -> str:
+        return "" if found is None else f"{sum(found)}/{len(found)}"
+
+    print(f"\n{'question':<36} {'split':<8} {'category':<13} {'result':<7} {'rank':<5} {'facts':<6} {'prompt':<7} detail")
     for r in rows:
         rank = "" if r["metrics"] is None else (r["metrics"]["first_rank"] or "-")
-        facts = "" if r["facts_found"] is None else f"{sum(r['facts_found'])}/{len(r['facts_found'])}"
+        facts, prompt = fraction(r["facts_found"]), fraction(r["facts_in_prompt"])
         result = "PASS" if r["passed"] else "FAIL"
-        print(f"{r['id']:<36} {r['split']:<8} {r['category']:<13} {result:<7} {rank!s:<5} {facts:<6} {r['detail']}")
+        print(f"{r['id']:<36} {r['split']:<8} {r['category']:<13} {result:<7} {rank!s:<5} {facts:<6} {prompt:<7} {r['detail']}")
     print("\nrank: position of the first relevant email in the top 10 ('-' = not there); "
-          "facts: expected facts in the top 3 chunks of the right email")
+          "facts: expected facts in the top 3 chunks of the right email; "
+          "prompt: expected facts in the text sent to Gemini")
     splits = "  ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_split"].items())
     print(f"\nPassed {summary['passed']}/{summary['total']}  ({splits})")
     print("By category: " + ", ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_category"].items()))
@@ -125,6 +132,8 @@ def main() -> None:
         print(_format_ranking(split, m))
     facts = summary["facts_in_top_chunks"]
     print(f"Expected facts in the top {harness.FACT_CHUNKS} chunks of the right email: {facts['found']}/{facts['total']}")
+    facts = summary["facts_in_prompt"]
+    print(f"Expected facts in the prompt sent to Gemini: {facts['found']}/{facts['total']}")
     print("Latency ms (p50/p95): " + "  ".join(
         f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
     ) + "  (search includes rerank)")

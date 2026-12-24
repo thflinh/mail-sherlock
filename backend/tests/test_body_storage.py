@@ -88,6 +88,28 @@ def test_dry_run_counts_window_mail_and_writes_nothing(monkeypatch):
     assert stored == 0
 
 
+def test_backfill_rebuilds_missing_chunks_without_gmail(monkeypatch):
+    """Chunks saved without a timestamp are deleted at startup, and nothing else rebuilds them."""
+
+    def no_gmail(*_args, **_kwargs):
+        raise AssertionError("the body is already stored")
+
+    async def scenario():
+        db = AsyncMongoMockClient()["test"]
+        await harness.ingest(main, db, EMAILS, datetime.now(UTC))
+        expected = set(await db["email_chunks"].distinct("email_id")) & IN_WINDOW
+        await db["email_chunks"].delete_many({"email_id": "acme-04"})
+        await db["email_chunks"].update_many({"email_id": "acme-01"}, {"$unset": {"message_timestamp": ""}})
+        monkeypatch.setattr(main, "build", no_gmail)
+        dry, real, again = [await backfill.backfill(db, dry_run=dry) for dry in (True, False, False)]
+        stamped = set(await db["email_chunks"].distinct("email_id", {"message_timestamp": {"$ne": None}}))
+        return expected, dry, real, again, stamped & IN_WINDOW
+
+    expected, dry, real, again, stamped = asyncio.run(scenario())
+    assert [_total(r, "to_chunk") for r in (dry, real, again)] == [2, 2, 0]
+    assert stamped == expected and {"acme-01", "acme-04"} <= stamped
+
+
 def test_backfill_stores_bodies_for_window_mail_only(monkeypatch):
     now = datetime.now(UTC)
 

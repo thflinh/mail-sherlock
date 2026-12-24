@@ -40,5 +40,14 @@ def test_rows_carry_ranking_facts_and_latency():
         assert r["latency_ms"]["total"] > 0
     with_facts = [r for r in rows if r["facts_found"] is not None]
     assert with_facts and all(len(r["facts_found"]) for r in with_facts)
+    assert all(len(r["facts_in_prompt"]) == len(r["facts_found"]) for r in with_facts)
+    assert next(r for r in rows if r["id"] == "q25-followup-open-email")["facts_in_prompt"] == [True]
     # A follow-up answered from the previous results runs no search.
     assert next(r for r in rows if r["id"] == "q25-followup-open-email")["ranking"] is None
+
+
+def test_facts_in_prompt_checks_only_the_text_sent_to_gemini():
+    q = {"expect": "found", "expected_facts": ["$145 per term", "Room 12"]}
+    assert harness.facts_in_prompt(q, ["Body:\nPottery is  $145 PER\nterm.\n\nQuestion: price?"]) == [True, False]
+    assert harness.facts_in_prompt(q, []) == [False, False]  # nothing was sent, so nothing can be answered
+    assert harness.facts_in_prompt({"expect": "empty", "expected_facts": ["x"]}, ["x"]) is None

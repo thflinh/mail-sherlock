@@ -4,8 +4,9 @@ Sync used to keep only the first 2,000 characters and then drop the body before 
 it skips IDs it already has, so older records would never get one. For each connected account
 this finds stored emails inside the 30-day window without a `content_hash`, fetches each from
 Gmail once, and saves the parsed body, its sections, the hash, attachment names, a body
-embedding computed from the parsed text, and the body's chunks. Mail outside the window is
-left alone: nothing can read it. Safe to re-run; it only touches emails still missing a body.
+embedding computed from the parsed text, and the body's chunks. Emails that have a body but no
+chunks get them from the stored body, without Gmail. Mail outside the window is left alone:
+nothing can read it. Safe to re-run; it only touches emails still missing a body or chunks.
 
 Run from backend/ (uses MONGODB_URI and the account tokens stored in the database):
     python -m scripts.backfill_bodies --dry-run
@@ -31,13 +32,24 @@ BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names")
 
 async def _backfill_account(db, row: dict, *, dry_run: bool) -> dict:
     account = row["email"].strip()
-    report = {"account": account, "to_fetch": 0, "backfilled": 0, "not_found": 0, "failed": 0, "error": None}
+    report = {"account": account, "to_fetch": 0, "to_chunk": 0, "backfilled": 0, "not_found": 0, "failed": 0,
+              "error": None}
 
     # {field: None} matches both a missing field and an explicit null.
-    query = {**eligible_filter(row["session_id"], [account]), "accountEmail": account, "content_hash": None}
+    scope = {**eligible_filter(row["session_id"], [account]), "accountEmail": account}
+    query = {**scope, "content_hash": None}
     ids = [d["id"] for d in await db["emails"].find(query, {"id": 1, "_id": 0}).to_list(length=None)]
-    report["to_fetch"] = len(ids)
-    if dry_run or not ids:
+    # Chunks without a timestamp count as missing: the app deletes them when it starts.
+    chunked = await db["email_chunks"].distinct(
+        "email_id", {"ingest_key": row["session_id"], "message_timestamp": {"$ne": None}})
+    unchunked = await db["emails"].find(
+        {**scope, "body": {"$nin": [None, ""]}, "id": {"$nin": chunked}}, {"_id": 0, "emb_subject": 0, "emb_body": 0}
+    ).to_list(length=None)
+    report.update(to_fetch=len(ids), to_chunk=len(unchunked))
+    if dry_run:
+        return report
+    await rebuild_chunks_for_emails(db, unchunked)
+    if not ids:
         return report
 
     creds = await app._credentials_from_row(row)
@@ -83,7 +95,9 @@ def _print_report(result: dict, dry_run: bool) -> None:
             print(f"{r['account']}: {r['error']}")
             continue
         done = "" if dry_run else f"; backfilled {r['backfilled']}; {r['not_found']} not found; {r['failed']} failed"
-        print(f"{r['account']}: {r['to_fetch']} emails in the window without a stored body{done}")
+        built = "" if dry_run else ", now built"
+        print(f"{r['account']}: {r['to_fetch']} emails in the window without a stored body{done}; "
+              f"{r['to_chunk']} with a body but no chunks{built}")
 
 
 async def _run(dry_run: bool) -> dict:

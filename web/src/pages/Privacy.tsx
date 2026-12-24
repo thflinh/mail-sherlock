@@ -28,7 +28,7 @@ export default function Privacy() {
         <div className="ls-card ls-doc-card">
           <p className="ls-card-eyebrow">Legal</p>
           <p className="ls-card-title">Privacy Policy</p>
-          <p className="ls-card-sub">Effective date: April 24, 2026</p>
+          <p className="ls-card-sub">Effective date: December 23, 2026</p>
 
           <div className="ls-doc-content">
             <h3>1. Who we are</h3>
@@ -37,11 +37,17 @@ export default function Privacy() {
               want to request data deletion, contact us at <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
             </p>
 
-            <h3>2. Google data we access</h3>
+            <h3>2. Google data we access and store</h3>
             <p>
               Mail Sherlock requests Google scope <code>https://www.googleapis.com/auth/gmail.readonly</code>.
               This allows read-only access to your Gmail messages and metadata so the app can provide inbox
               search, summarization, and extraction features.
+            </p>
+            <p>
+              When you sync, we store your emails from the last 30 days in our database: sender, subject,
+              date, text, read status, labels, and attachment names. We do not store the attachments
+              themselves. We also store a search index built from that text, your Gmail address, and the
+              access token Google gives us.
             </p>
 
             <h3>3. How data is used</h3>
@@ -49,18 +55,28 @@ export default function Privacy() {
               We use Gmail-derived data only to provide user-requested product features and operate the
               service. Mail Sherlock does not send, delete, or modify your Gmail messages.
             </p>
+            <p>
+              Google's Gemini API processes some of this data for us. When you ask a question, we send it the
+              question, the recent messages in that chat, and the relevant parts of your emails. When you
+              sync, we send it the sender, subject, and a short preview of some emails so it can label them.
+              Google handles this data under
+              the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a>.
+            </p>
 
             <h3>4. Sharing and advertising</h3>
             <p>
               We do not sell Google user data and we do not use Google user data for advertising. We only
-              share data with service providers that help operate the app under confidentiality obligations,
-              or when required by law.
+              share data with service providers that help operate the app, including the Gemini API, or when
+              required by law. We use Google Analytics to count page visits. It does not receive your emails
+              or questions.
             </p>
 
             <h3>5. Retention and deletion</h3>
             <p>
-              We retain data only as long as needed to provide the service, maintain security, and comply
-              with legal obligations. You may revoke Google access at any time from your Google account
+              We delete each email and its search index 31 days after it was sent or received. We keep your
+              Gmail address, your 20 most recent chats (which can quote your emails), and your calendar events
+              until you delete them or ask us to. Signing out removes our access to your Gmail but does not
+              delete what we already stored. You may revoke Google access at any time from your Google account
               permissions and request deletion by emailing <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
             </p>
 

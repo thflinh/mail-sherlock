@@ -20,6 +20,7 @@ SUMMARY_ROWS = [
     ("MRR", ("ranking", "all", "mrr")),
     ("nDCG@10", ("ranking", "all", "ndcg@10")),
     ("facts in top chunks", ("facts_in_top_chunks", "found")),
+    ("facts in prompt", ("facts_in_prompt", "found")),
     ("latency p50 ms", ("latency_ms", "total", "p50")),
 ]
 
@@ -54,9 +55,13 @@ def _rank(row: dict) -> str:
     return str(metrics["first_rank"] or "-")
 
 
-def _facts(row: dict) -> str:
-    found = row.get("facts_found")
+def _facts(row: dict, key: str = "facts_found") -> str:
+    found = row.get(key)
     return "n/a" if found is None else f"{sum(found)}/{len(found)}"
+
+
+def _prompt_facts(row: dict) -> str:
+    return _facts(row, "facts_in_prompt")
 
 
 def compare(old: dict, new: dict) -> list[str]:
@@ -84,7 +89,7 @@ def compare(old: dict, new: dict) -> list[str]:
         if a["passed"] != b["passed"]:
             parts.append("fixed" if b["passed"] else "REGRESSED")
         # n/a on either side means one run didn't measure it, which isn't a change.
-        for label, show in (("rank", _rank), ("facts", _facts)):
+        for label, show in (("rank", _rank), ("facts", _facts), ("facts in prompt", _prompt_facts)):
             before, after = show(a), show(b)
             if before != after and "n/a" not in (before, after):
                 parts.append(f"{label} {before} -> {after}")

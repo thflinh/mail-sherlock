@@ -100,6 +100,8 @@ The answer path already preferred stored chunks (`merged_chunk_body_for_query`),
 
 Result (`evals/results/2026-11-25-stage2-chunking.json` vs Stage 1): facts in top chunks 24 → 25 of 25 (q31, past the old 80-chunk cap); pass rate and ranking unchanged, as expected before Stage 5 searches chunks. Structural chunks with and without the header score the same (`2026-11-25-stage2-structural-no-header.json`): the fact chunk ranks first in its email for 24/25 facts either way. Within one email every chunk shares the header, so it can't change their order; its value is across emails, so Stage 5 measures it again. The fact check is now saturated; Stage 5 should judge chunks by cross-email rank instead.
 
+Follow-up, 2026-12-23 (`evals/results/2026-12-23-chunk-budget.json`): the top-3 check looks at chunks, not at what Gemini receives, so it couldn't see this bug. `merged_chunk_body_for_query` put the chosen chunks in reading order and then cut at 5,200 characters, which dropped the best chunk when it came late in a long email. It now spends the budget on the best chunks first. The new "facts in prompt" metric checks the text sent to Gemini: 15 → 16 of 25. Given the right email it's 23 → 25 of 25, so the other nine misses are ranking, which is Stage 5. The saved latency is higher than Stage 2's only because the machine was busier: run side by side, the old and new code take the same time.
+
 Acceptance: offsets round-trip to the body; no chunk exceeds the token limit; long emails are fully covered; comparison committed.
 
 ## 6. Stage 3 — Embedding and indexing
@@ -211,8 +213,8 @@ Acceptance: answers cite eligible supporting evidence or abstain; answer metrics
 
 Not part of the RAG stages. The previous detailed specs are in git history: `git show 8689c5b:IMPLEMENTATION-RAG-30-DAY-ASSISTANT.md`.
 
-- **Page-open reconciliation:** full window listing, unread updates with one extra listing, removal of deleted or trashed mail, per-account `asyncio.Lock`, progress UI. Sync still fetches the 2,000 most recent messages regardless of the window; reads are scoped, so this is safe but wasteful.
-- **Retention:** TTL indexes, cleanup of dependent turns and caches, deletion of records still lacking `message_timestamp`.
+- **Page-open reconciliation:** full window listing, unread updates with one extra listing, removal of deleted or trashed mail, per-account `asyncio.Lock`, progress UI. Sync lists only mail inside the window, but stops at the newest 200 messages per account.
+- **Retention:** cleanup of dependent turns and caches. Mail and chunks already expire 31 days after the mail arrived (`_start_mail_retention` in `main.py`).
 - **Server-owned conversations:** the request sends `conv_id`; the server stores turns with their source IDs and builds prompt history itself.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists with coverage checks.
 - **Operations:** AWS/Atlas cost, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups, `/status` count, `/emails/seed` wiping every user's accounts.

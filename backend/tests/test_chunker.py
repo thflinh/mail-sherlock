@@ -100,6 +100,35 @@ def test_chunk_ids_are_deterministic():
     assert [r["chunk_idx"] for r in first] == list(range(len(first)))
 
 
+def _merged(body: str, query: str, **limits) -> str:
+    doc = {"id": "e1", "owner_session": "s", "subject": "x", "body": body}
+
+    async def scenario():
+        db = AsyncMongoMockClient()["test"]
+        await chunk_index.rebuild_chunks_for_emails(db, [doc])
+        return await chunk_index.merged_chunk_body_for_query(db, doc, query, **limits)
+
+    return asyncio.run(scenario())[0]
+
+
+def test_the_best_chunk_is_kept_when_the_budget_is_tight():
+    def paragraph(i: int, start: str) -> str:
+        return f"{start} " + " ".join(f"n{i}w{j}" for j in range(140))
+
+    # One chunk of about 900 characters each, with the answer last. Two of the nine fit.
+    answer = paragraph(8, "The invoice total due is $145.")
+    body = "\n\n".join([*(paragraph(i, f"Note {i} about the invoice.") for i in range(8)), answer])
+    text = _merged(body, "invoice total due", max_chars=2500)
+    assert answer in text
+    assert len(text) <= 2500
+    kept = text.split("\n\n---\n\n")
+    assert len(kept) > 1 and [body.index(k) for k in kept] == sorted(body.index(k) for k in kept)
+
+
+def test_a_chunk_longer_than_the_budget_is_cut_not_dropped():
+    assert _merged("x" * 9000, "x", max_chars=5200) == "x" * 5200  # one huge word is one token
+
+
 def test_sync_stores_chunks_for_every_email_with_a_body():
     async def scenario():
         db = AsyncMongoMockClient()["test"]

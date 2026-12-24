@@ -16,8 +16,8 @@ questions.jsonl   one question per line: id, split (dev|heldout), category, ques
                   expected_facts (exact text quoted from a relevant email).
 
 Each row records pass/fail on the top TOP_K results, the search ranking to RANK_DEPTH with
-ranking metrics, whether the expected facts reach the top chunks of the right email, and
-per-step latency.
+ranking metrics, whether the expected facts reach the top chunks of the right email and the
+prompt sent to Gemini, and per-step latency.
 """
 
 from __future__ import annotations
@@ -238,7 +238,9 @@ async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeG
         upsert=True,
     )
 
-    with fake_google(main, fakes):
+    # The app lists only mail from the window. Fixtures older than that stand in for mail that was
+    # synced in time and has aged since, so list everything here.
+    with fake_google(main, fakes), mock.patch.object(main, "SYNC_QUERY", ""):
         for account in fakes:
             await main._sync_account_bulk(
                 db, account, FakeCredentials(account), max_results=200, owner_session=SESSION_ID
@@ -343,6 +345,19 @@ def facts_in_top_chunks(main, q: dict, fakes: dict[str, FakeGmail]) -> list[bool
     return [any(_normalize(fact) in text for text in top) for fact in facts]
 
 
+def facts_in_prompt(q: dict, prompts: list[str]) -> list[bool] | None:
+    """For each expected fact: did the text sent to Gemini for the reply contain it?
+
+    Unlike facts_in_top_chunks, this includes picking the right email and fitting its text into
+    the prompt. A fact that isn't there can't be answered, whatever the model does.
+    """
+    facts = q.get("expected_facts")
+    if q["expect"] != "found" or not facts:
+        return None
+    text = _normalize(" ".join(prompts))
+    return [_normalize(fact) in text for fact in facts]
+
+
 def _timed(fn, timings: dict, step: str):
     """Wrap an async function so its run time (ms) is added to timings[step]."""
 
@@ -391,11 +406,17 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         searched.append([r["id"] for r in results])
         return {**result, "results": results[:top_k]}
 
+    prompts: list[str] = []
+
+    def record_prompt(_system, user, _max_tokens):
+        prompts.append(user)
+        return _skip_generation()
+
     started = time.perf_counter()
     with contextlib.ExitStack() as stack:
         stack.enter_context(fake_google(main, fakes))  # answer modes fetch bodies from Gmail
         stack.enter_context(mock.patch.object(main, "get_db", lambda: db))
-        stack.enter_context(mock.patch.object(main, "agent_stream_call", _skip_generation))
+        stack.enter_context(mock.patch.object(main, "agent_stream_call", record_prompt))
         if not live:
             stack.enter_context(mock.patch.object(main, "understand_query_async", simulated_understanding))
         for name, step in (("understand_query_async", "understand"), ("rerank_async", "rerank")):
@@ -411,6 +432,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         "ranking": ranking,
         "metrics": ranking_metrics(ranking, q["relevant_ids"]) if ranking is not None and q["expect"] == "found" else None,
         "facts_found": facts_in_top_chunks(main, q, fakes),
+        "facts_in_prompt": facts_in_prompt(q, prompts),
         "latency_ms": {step: round(ms, 1) for step, ms in timings.items()},
     }
     meta = next((e for e in events if e.get("type") == "meta"), None)

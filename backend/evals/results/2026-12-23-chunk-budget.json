@@ -1,0 +1,1811 @@
+{
+  "run_at": "2026-12-24T02:33:21+00:00",
+  "mode": "offline",
+  "git_commit": "8ff1f3a",
+  "top_k": 5,
+  "rank_depth": 10,
+  "fact_chunks": 3,
+  "summary": {
+    "passed": 26,
+    "total": 35,
+    "relevant_found": {
+      "hits": 20,
+      "total": 29
+    },
+    "by_split": {
+      "dev": {
+        "passed": 17,
+        "total": 22
+      },
+      "heldout": {
+        "passed": 9,
+        "total": 13
+      }
+    },
+    "by_category": {
+      "exact_fact": {
+        "passed": 6,
+        "total": 7
+      },
+      "identifier": {
+        "passed": 3,
+        "total": 3
+      },
+      "deep_body": {
+        "passed": 1,
+        "total": 4
+      },
+      "html_only": {
+        "passed": 2,
+        "total": 2
+      },
+      "filter": {
+        "passed": 4,
+        "total": 5
+      },
+      "conversation": {
+        "passed": 0,
+        "total": 2
+      },
+      "follow_up": {
+        "passed": 4,
+        "total": 4
+      },
+      "no_answer": {
+        "passed": 1,
+        "total": 1
+      },
+      "window": {
+        "passed": 3,
+        "total": 4
+      },
+      "long_email": {
+        "passed": 1,
+        "total": 2
+      },
+      "quoted_reply": {
+        "passed": 1,
+        "total": 1
+      }
+    },
+    "ranking": {
+      "all": {
+        "n": 26,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.788,
+        "ndcg@10": 0.842
+      },
+      "by_split": {
+        "dev": {
+          "n": 17,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.804,
+          "ndcg@10": 0.853
+        },
+        "heldout": {
+          "n": 9,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.759,
+          "ndcg@10": 0.821
+        }
+      },
+      "by_category": {
+        "exact_fact": {
+          "n": 7,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.893,
+          "ndcg@10": 0.919
+        },
+        "identifier": {
+          "n": 3,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 1.0,
+          "ndcg@10": 1.0
+        },
+        "deep_body": {
+          "n": 4,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.521,
+          "ndcg@10": 0.64
+        },
+        "html_only": {
+          "n": 2,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 1.0,
+          "ndcg@10": 1.0
+        },
+        "filter": {
+          "n": 3,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.778,
+          "ndcg@10": 0.833
+        },
+        "conversation": {
+          "n": 2,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.5,
+          "ndcg@10": 0.631
+        },
+        "follow_up": {
+          "n": 0,
+          "recall@5": null,
+          "recall@10": null,
+          "mrr": null,
+          "ndcg@10": null
+        },
+        "no_answer": {
+          "n": 0,
+          "recall@5": null,
+          "recall@10": null,
+          "mrr": null,
+          "ndcg@10": null
+        },
+        "window": {
+          "n": 2,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.666,
+          "ndcg@10": 0.75
+        },
+        "long_email": {
+          "n": 2,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 0.75,
+          "ndcg@10": 0.816
+        },
+        "quoted_reply": {
+          "n": 1,
+          "recall@5": 1.0,
+          "recall@10": 1.0,
+          "mrr": 1.0,
+          "ndcg@10": 1.0
+        }
+      }
+    },
+    "facts_in_top_chunks": {
+      "found": 25,
+      "total": 25
+    },
+    "facts_in_prompt": {
+      "found": 16,
+      "total": 25
+    },
+    "latency_ms": {
+      "rerank": {
+        "p50": 0.0,
+        "p95": 0.0
+      },
+      "search": {
+        "p50": 50.0,
+        "p95": 57.5
+      },
+      "total": {
+        "p50": 71.4,
+        "p95": 98.9
+      },
+      "understand": {
+        "p50": 0.0,
+        "p95": 0.1
+      }
+    },
+    "questions_with_out_of_window_mail": 0,
+    "errors": 0
+  },
+  "questions": [
+    {
+      "id": "q01-acme-interview-time",
+      "split": "dev",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "acme-05",
+        "acme-02",
+        "acme-03",
+        "acme-04",
+        "news-01",
+        "acme-01",
+        "jordan-01",
+        "dental-01",
+        "order-04",
+        "jobs-alert"
+      ],
+      "metrics": {
+        "first_rank": 4,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.25,
+        "ndcg@10": 0.431
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 1.1,
+        "rerank": 0.0,
+        "search": 55.0,
+        "total": 76.9
+      },
+      "mode": "extract",
+      "returned": [
+        "acme-05",
+        "acme-02",
+        "acme-03",
+        "acme-04",
+        "news-01"
+      ],
+      "used": "acme-05",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['acme-04'], got ['acme-05']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q02-boots-tracking",
+      "split": "dev",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "order-01",
+        "order-02",
+        "promo-01",
+        "parking-01",
+        "jordan-01",
+        "order-05",
+        "security-01",
+        "order-04",
+        "harbor-01",
+        "digest-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 52.7,
+        "total": 77.0
+      },
+      "mode": "extract",
+      "returned": [
+        "order-01",
+        "order-02",
+        "promo-01",
+        "parking-01",
+        "jordan-01"
+      ],
+      "used": "order-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q03-refund-amount",
+      "split": "dev",
+      "category": "identifier",
+      "expect": "found",
+      "ranking": [
+        "order-02",
+        "order-01",
+        "order-04",
+        "order-05",
+        "harbor-01",
+        "finaid-01",
+        "promo-01",
+        "priya-01",
+        "bf-01",
+        "bf-03"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 50.0,
+        "total": 75.0
+      },
+      "mode": "extract",
+      "returned": [
+        "order-02",
+        "order-01",
+        "order-04",
+        "order-05",
+        "harbor-01"
+      ],
+      "used": "order-02",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q04-pixelbay-code",
+      "split": "dev",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "security-01",
+        "finaid-01",
+        "jordan-01",
+        "order-04",
+        "order-05",
+        "order-02",
+        "order-01",
+        "digest-01",
+        "sub-01",
+        "acme-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 152.1,
+        "total": 198.4
+      },
+      "mode": "extract",
+      "returned": [
+        "security-01",
+        "finaid-01",
+        "jordan-01",
+        "order-04",
+        "order-05"
+      ],
+      "used": "security-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q05-flight-code",
+      "split": "heldout",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "travel-01",
+        "security-01",
+        "order-04",
+        "order-05",
+        "order-02",
+        "acme-04",
+        "promo-01",
+        "bf-01",
+        "jordan-01",
+        "acme-05"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 51.3,
+        "total": 76.0
+      },
+      "mode": "extract",
+      "returned": [
+        "travel-01",
+        "security-01",
+        "order-04",
+        "order-05",
+        "order-02"
+      ],
+      "used": "travel-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q06-bluefin-salary",
+      "split": "heldout",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "bf-01",
+        "bf-02",
+        "bf-03",
+        "jobs-alert",
+        "acme-04",
+        "cobalt-01",
+        "news-01",
+        "harbor-01",
+        "travel-01",
+        "acme-02"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 48.3,
+        "total": 71.6
+      },
+      "mode": "extract",
+      "returned": [
+        "bf-01",
+        "bf-02",
+        "bf-03",
+        "jobs-alert",
+        "acme-04"
+      ],
+      "used": "bf-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q07-ta-office-hours",
+      "split": "dev",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "ta-01",
+        "building-01",
+        "digest-01",
+        "dental-01",
+        "acme-04",
+        "jobs-alert",
+        "acme-03",
+        "acme-05",
+        "reg-01",
+        "handbook-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true,
+        true
+      ],
+      "facts_in_prompt": [
+        true,
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 54.6,
+        "total": 98.9
+      },
+      "mode": "answer",
+      "returned": [
+        "ta-01",
+        "building-01",
+        "digest-01",
+        "dental-01",
+        "acme-04"
+      ],
+      "used": "ta-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q08-study-group",
+      "split": "dev",
+      "category": "exact_fact",
+      "expect": "found",
+      "ranking": [
+        "calendar-01",
+        "digest-01",
+        "acme-05",
+        "grading-01",
+        "cobalt-01",
+        "acme-02",
+        "acme-01",
+        "ta-01",
+        "nw-01",
+        "reg-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 52.9,
+        "total": 54.3
+      },
+      "mode": "find",
+      "returned": [
+        "calendar-01",
+        "digest-01",
+        "acme-05",
+        "grading-01",
+        "cobalt-01"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q09-order-number",
+      "split": "dev",
+      "category": "identifier",
+      "expect": "found",
+      "ranking": [
+        "order-02",
+        "order-01",
+        "order-05",
+        "order-04",
+        "acme-01",
+        "travel-01",
+        "bank-01",
+        "security-01",
+        "calendar-01",
+        "grading-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 51.7,
+        "total": 53.0
+      },
+      "mode": "find",
+      "returned": [
+        "order-02",
+        "order-01",
+        "order-05",
+        "order-04",
+        "acme-01"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q10-requisition-id",
+      "split": "dev",
+      "category": "identifier",
+      "expect": "found",
+      "ranking": [
+        "acme-01",
+        "order-05",
+        "order-04",
+        "parking-01",
+        "order-02",
+        "calendar-01",
+        "harbor-01",
+        "acme-03",
+        "building-01",
+        "order-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 49.0,
+        "total": 50.2
+      },
+      "mode": "find",
+      "returned": [
+        "acme-01",
+        "order-05",
+        "order-04",
+        "parking-01",
+        "order-02"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q11-cobalt-reference",
+      "split": "dev",
+      "category": "deep_body",
+      "expect": "found",
+      "ranking": [
+        "nw-01",
+        "finaid-01",
+        "jobs-alert",
+        "cobalt-01",
+        "handbook-01",
+        "nw-02",
+        "parking-01",
+        "acme-01",
+        "maya-02",
+        "security-01"
+      ],
+      "metrics": {
+        "first_rank": 4,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.25,
+        "ndcg@10": 0.431
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 49.8,
+        "total": 74.0
+      },
+      "mode": "extract",
+      "returned": [
+        "nw-01",
+        "finaid-01",
+        "jobs-alert",
+        "cobalt-01",
+        "handbook-01"
+      ],
+      "used": "nw-01",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['cobalt-01'], got ['nw-01']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q12-water-shutoff",
+      "split": "heldout",
+      "category": "deep_body",
+      "expect": "found",
+      "ranking": [
+        "ta-01",
+        "building-01",
+        "reg-01",
+        "digest-01",
+        "sub-01",
+        "parking-01",
+        "acme-04",
+        "maya-01",
+        "handbook-01",
+        "promo-01"
+      ],
+      "metrics": {
+        "first_rank": 2,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.5,
+        "ndcg@10": 0.631
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 46.4,
+        "total": 67.6
+      },
+      "mode": "extract",
+      "returned": [
+        "ta-01",
+        "building-01",
+        "reg-01",
+        "digest-01",
+        "sub-01"
+      ],
+      "used": "ta-01",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['building-01'], got ['ta-01']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q13-acme-reimbursement",
+      "split": "dev",
+      "category": "deep_body",
+      "expect": "found",
+      "ranking": [
+        "news-01",
+        "bf-03",
+        "acme-05",
+        "acme-01",
+        "bf-01",
+        "acme-02",
+        "order-02",
+        "acme-03",
+        "bf-02",
+        "parking-01"
+      ],
+      "metrics": {
+        "first_rank": 3,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.333,
+        "ndcg@10": 0.5
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 51.5,
+        "total": 81.3
+      },
+      "mode": "extract",
+      "returned": [
+        "news-01",
+        "bf-03",
+        "acme-05",
+        "acme-01",
+        "bf-01"
+      ],
+      "used": "news-01",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['acme-05'], got ['news-01']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q14-harbor-subscription",
+      "split": "heldout",
+      "category": "html_only",
+      "expect": "found",
+      "ranking": [
+        "harbor-01",
+        "sub-01",
+        "bf-01",
+        "bf-02",
+        "bf-03",
+        "promo-01",
+        "rec-01",
+        "priya-01",
+        "maya-01",
+        "ta-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 50.9,
+        "total": 79.7
+      },
+      "mode": "extract",
+      "returned": [
+        "harbor-01",
+        "sub-01",
+        "bf-01",
+        "bf-02",
+        "bf-03"
+      ],
+      "used": "harbor-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q15-unread-jordan",
+      "split": "dev",
+      "category": "filter",
+      "expect": "found",
+      "ranking": [
+        "jordan-01",
+        "sub-01",
+        "security-01",
+        "order-05",
+        "calendar-01",
+        "promo-01",
+        "bf-03",
+        "news-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 30.7,
+        "total": 33.6
+      },
+      "mode": "find",
+      "returned": [
+        "jordan-01",
+        "sub-01",
+        "security-01",
+        "order-05",
+        "calendar-01"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q16-univ-attachments",
+      "split": "dev",
+      "category": "filter",
+      "expect": "empty",
+      "ranking": [],
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "search": 1.3,
+        "total": 2.1
+      },
+      "mode": "find",
+      "returned": [],
+      "used": null,
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q17-pixelbay-last-week",
+      "split": "dev",
+      "category": "filter",
+      "expect": "found",
+      "ranking": [
+        "security-01",
+        "order-05",
+        "order-02",
+        "acme-05",
+        "calendar-01",
+        "promo-01",
+        "digest-01",
+        "bf-02",
+        "news-01",
+        "jordan-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 30.9,
+        "total": 31.8
+      },
+      "mode": "find",
+      "returned": [
+        "security-01",
+        "order-05",
+        "order-02",
+        "acme-05",
+        "calendar-01"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q18-northwind-last-week",
+      "split": "heldout",
+      "category": "filter",
+      "expect": "unanswerable",
+      "ranking": [
+        "bf-02",
+        "jordan-01",
+        "priya-01",
+        "digest-01",
+        "order-05",
+        "order-02",
+        "promo-01",
+        "calendar-01",
+        "acme-05",
+        "bf-03"
+      ],
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 30.9,
+        "total": 31.9
+      },
+      "mode": "find",
+      "returned": [
+        "bf-02",
+        "jordan-01",
+        "priya-01",
+        "digest-01",
+        "order-05"
+      ],
+      "used": null,
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q19-bluefin-relocation",
+      "split": "heldout",
+      "category": "filter",
+      "expect": "found",
+      "ranking": [
+        "bf-02",
+        "bf-01",
+        "bf-03",
+        "acme-01",
+        "acme-02",
+        "acme-04",
+        "travel-01",
+        "nw-02",
+        "priya-01",
+        "handbook-01"
+      ],
+      "metrics": {
+        "first_rank": 3,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.333,
+        "ndcg@10": 0.5
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 47.9,
+        "total": 70.9
+      },
+      "mode": "answer",
+      "returned": [
+        "bf-02",
+        "bf-01",
+        "bf-03",
+        "acme-01",
+        "acme-02"
+      ],
+      "used": "bf-02",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['bf-03'], got ['bf-02']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q20-maya-deadline",
+      "split": "heldout",
+      "category": "conversation",
+      "expect": "found",
+      "ranking": [
+        "maya-01",
+        "maya-03",
+        "maya-02",
+        "ta-01",
+        "acme-04",
+        "building-01",
+        "nw-02",
+        "bf-03",
+        "dental-01",
+        "digest-01"
+      ],
+      "metrics": {
+        "first_rank": 2,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.5,
+        "ndcg@10": 0.631
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 45.5,
+        "total": 67.9
+      },
+      "mode": "answer",
+      "returned": [
+        "maya-01",
+        "maya-03",
+        "maya-02",
+        "ta-01",
+        "acme-04"
+      ],
+      "used": "maya-01",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['maya-03'], got ['maya-01']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q21-told-maya",
+      "split": "heldout",
+      "category": "conversation",
+      "expect": "found",
+      "ranking": [
+        "maya-03",
+        "maya-02",
+        "jordan-01",
+        "nw-01",
+        "jobs-alert",
+        "nw-02",
+        "cobalt-01",
+        "security-01",
+        "acme-04",
+        "maya-01"
+      ],
+      "metrics": {
+        "first_rank": 2,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.5,
+        "ndcg@10": 0.631
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 49.6,
+        "total": 71.4
+      },
+      "mode": "answer",
+      "returned": [
+        "maya-03",
+        "maya-02",
+        "jordan-01",
+        "nw-01",
+        "jobs-alert"
+      ],
+      "used": "maya-03",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['maya-02'], got ['maya-03']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q22-followup-second",
+      "split": "dev",
+      "category": "follow_up",
+      "expect": "found",
+      "ranking": null,
+      "metrics": null,
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "total": 23.9
+      },
+      "mode": "answer",
+      "returned": [
+        "acme-04",
+        "acme-05",
+        "news-01"
+      ],
+      "used": "acme-05",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q23-followup-second-while-reading",
+      "split": "dev",
+      "category": "follow_up",
+      "expect": "found",
+      "ranking": null,
+      "metrics": null,
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "total": 24.8
+      },
+      "mode": "answer",
+      "returned": [
+        "acme-04",
+        "acme-05",
+        "news-01"
+      ],
+      "used": "acme-05",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q24-followup-third-of-two",
+      "split": "heldout",
+      "category": "follow_up",
+      "expect": "clarify",
+      "ranking": null,
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "total": 0.9
+      },
+      "mode": "clarify",
+      "returned": [],
+      "used": null,
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q25-followup-open-email",
+      "split": "dev",
+      "category": "follow_up",
+      "expect": "found",
+      "ranking": null,
+      "metrics": null,
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "total": 24.0
+      },
+      "mode": "answer",
+      "returned": [
+        "order-01",
+        "order-02",
+        "promo-01"
+      ],
+      "used": "order-02",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q26-northwind-salary",
+      "split": "heldout",
+      "category": "no_answer",
+      "expect": "unanswerable",
+      "ranking": [
+        "jobs-alert",
+        "nw-02",
+        "nw-01",
+        "bf-01",
+        "cobalt-01",
+        "acme-04",
+        "acme-01",
+        "bf-03",
+        "maya-02",
+        "bf-02"
+      ],
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 48.5,
+        "total": 70.3
+      },
+      "mode": "answer",
+      "returned": [
+        "jobs-alert",
+        "nw-02",
+        "nw-01",
+        "bf-01",
+        "cobalt-01"
+      ],
+      "used": "jobs-alert",
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q27-old-lease-rent",
+      "split": "dev",
+      "category": "window",
+      "expect": "unanswerable",
+      "ranking": [
+        "parking-01",
+        "bf-03",
+        "sub-01",
+        "building-01",
+        "bf-02",
+        "handbook-01",
+        "bf-01",
+        "news-01",
+        "acme-05",
+        "ta-01"
+      ],
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 47.4,
+        "total": 71.7
+      },
+      "mode": "extract",
+      "returned": [
+        "parking-01",
+        "bf-03",
+        "sub-01",
+        "building-01",
+        "bf-02"
+      ],
+      "used": "parking-01",
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q28-gym-freeze",
+      "split": "heldout",
+      "category": "window",
+      "expect": "unanswerable",
+      "ranking": [
+        "rec-01",
+        "sub-01",
+        "ta-01",
+        "reg-01",
+        "promo-01",
+        "jordan-01",
+        "security-01",
+        "order-02",
+        "digest-01",
+        "building-01"
+      ],
+      "metrics": null,
+      "facts_found": null,
+      "facts_in_prompt": null,
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 46.5,
+        "total": 69.7
+      },
+      "mode": "answer",
+      "returned": [
+        "rec-01",
+        "sub-01",
+        "ta-01",
+        "reg-01",
+        "promo-01"
+      ],
+      "used": "rec-01",
+      "passed": true,
+      "hit": null,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q29-parking-permit",
+      "split": "dev",
+      "category": "window",
+      "expect": "found",
+      "ranking": [
+        "parking-01",
+        "digest-01",
+        "reg-01",
+        "handbook-01",
+        "building-01",
+        "rec-01",
+        "order-05",
+        "acme-01",
+        "ta-01",
+        "bf-02"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 56.3,
+        "total": 81.6
+      },
+      "mode": "extract",
+      "returned": [
+        "parking-01",
+        "digest-01",
+        "reg-01",
+        "handbook-01",
+        "building-01"
+      ],
+      "used": "parking-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q30-first-acme-contact",
+      "split": "dev",
+      "category": "window",
+      "expect": "found",
+      "ranking": [
+        "acme-05",
+        "acme-02",
+        "acme-01",
+        "news-01",
+        "acme-04",
+        "acme-03",
+        "promo-02",
+        "jobs-alert",
+        "jordan-01",
+        "order-04"
+      ],
+      "metrics": {
+        "first_rank": 3,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.333,
+        "ndcg@10": 0.5
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 50.9,
+        "total": 90.5
+      },
+      "mode": "answer",
+      "returned": [
+        "acme-05",
+        "acme-02",
+        "acme-01",
+        "news-01",
+        "acme-04"
+      ],
+      "used": "acme-05",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['acme-01'], got ['acme-05']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q31-library-hours",
+      "split": "dev",
+      "category": "long_email",
+      "expect": "found",
+      "ranking": [
+        "digest-01",
+        "ta-01",
+        "reg-01",
+        "calendar-01",
+        "acme-04",
+        "grading-01",
+        "maya-01",
+        "maya-02",
+        "building-01",
+        "maya-03"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 52.4,
+        "total": 83.7
+      },
+      "mode": "answer",
+      "returned": [
+        "digest-01",
+        "ta-01",
+        "reg-01",
+        "calendar-01",
+        "acme-04"
+      ],
+      "used": "digest-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q32-career-fair-location",
+      "split": "dev",
+      "category": "long_email",
+      "expect": "found",
+      "ranking": [
+        "rec-01",
+        "digest-01",
+        "ta-01",
+        "jobs-alert",
+        "building-01",
+        "reg-01",
+        "cobalt-01",
+        "acme-04",
+        "handbook-01",
+        "acme-01"
+      ],
+      "metrics": {
+        "first_rank": 2,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 0.5,
+        "ndcg@10": 0.631
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        false
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 46.3,
+        "total": 71.2
+      },
+      "mode": "answer",
+      "returned": [
+        "rec-01",
+        "digest-01",
+        "ta-01",
+        "jobs-alert",
+        "building-01"
+      ],
+      "used": "rec-01",
+      "passed": false,
+      "hit": false,
+      "detail": "missed ['digest-01'], got ['rec-01']",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q33-pottery-price",
+      "split": "heldout",
+      "category": "html_only",
+      "expect": "found",
+      "ranking": [
+        "rec-01",
+        "building-01",
+        "digest-01",
+        "harbor-01",
+        "handbook-01",
+        "grading-01",
+        "jordan-01",
+        "ta-01",
+        "priya-01",
+        "promo-01"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 51.9,
+        "total": 76.4
+      },
+      "mode": "extract",
+      "returned": [
+        "rec-01",
+        "building-01",
+        "digest-01",
+        "harbor-01",
+        "handbook-01"
+      ],
+      "used": "rec-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q34-meeting-priya",
+      "split": "heldout",
+      "category": "quoted_reply",
+      "expect": "found",
+      "ranking": [
+        "priya-01",
+        "acme-04",
+        "digest-01",
+        "acme-03",
+        "calendar-01",
+        "order-05",
+        "cobalt-01",
+        "dental-01",
+        "jordan-01",
+        "maya-02"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.0,
+        "rerank": 0.0,
+        "search": 53.6,
+        "total": 82.6
+      },
+      "mode": "answer",
+      "returned": [
+        "priya-01",
+        "acme-04",
+        "digest-01",
+        "acme-03",
+        "calendar-01"
+      ],
+      "used": "priya-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    },
+    {
+      "id": "q35-bike-room-access",
+      "split": "dev",
+      "category": "deep_body",
+      "expect": "found",
+      "ranking": [
+        "handbook-01",
+        "parking-01",
+        "building-01",
+        "jordan-01",
+        "ta-01",
+        "acme-05",
+        "digest-01",
+        "rec-01",
+        "calendar-01",
+        "order-05"
+      ],
+      "metrics": {
+        "first_rank": 1,
+        "recall@5": 1.0,
+        "recall@10": 1.0,
+        "mrr": 1.0,
+        "ndcg@10": 1.0
+      },
+      "facts_found": [
+        true
+      ],
+      "facts_in_prompt": [
+        true
+      ],
+      "latency_ms": {
+        "understand": 0.1,
+        "rerank": 0.0,
+        "search": 57.5,
+        "total": 84.4
+      },
+      "mode": "answer",
+      "returned": [
+        "handbook-01",
+        "parking-01",
+        "building-01",
+        "jordan-01",
+        "ta-01"
+      ],
+      "used": "handbook-01",
+      "passed": true,
+      "hit": true,
+      "detail": "",
+      "out_of_window": [],
+      "forbidden_hits": []
+    }
+  ]
+}

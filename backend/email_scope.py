@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 WINDOW = timedelta(days=30)
+MAIL_TTL = WINDOW + timedelta(days=1)  # MongoDB deletes stored mail this long after it arrived
 
 
 def eligible_filter(

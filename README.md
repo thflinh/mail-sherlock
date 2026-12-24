@@ -81,7 +81,7 @@ API base: **http://localhost:8000**
    Invoke-RestMethod -Uri "http://127.0.0.1:8000/emails/sync" -Method POST
    ```
 
-   Expect `synced` with a number (up to **500** latest messages per sync). Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
+   Expect `synced` with a number (up to **200** messages per account, from the last 30 days). MongoDB deletes stored mail 31 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
 
 If sync returns **401**, do step 6 again. If **login** returns **500** about missing credentials, add `credentials.json`. If Google shows **redirect_uri_mismatch**, fix the URI in Cloud Console to match step 2 exactly.
 
