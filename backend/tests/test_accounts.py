@@ -4,6 +4,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from evals import harness
@@ -183,17 +184,22 @@ class SlowDB:
         return slow
 
 
-def test_connections_made_at_the_same_time_all_survive(db):
+def test_connections_made_at_the_same_time_all_survive(db, monkeypatch):
     """They used to share one document that every sign-in and sync rewrote in full."""
     creds = main.Credentials(token="new")
     users = [f"user{i}@example.com" for i in range(5)]
+
+    async def nothing_new(*_):
+        return 0
+
+    monkeypatch.setattr(main, "_sync_window", nothing_new)
 
     async def scenario():
         slow = SlowDB(db)
         owner = await main._connect_gmail_account(slow, ALICE, creds)
         await asyncio.gather(
             *(main._connect_gmail_account(slow, u, creds) for u in users),
-            main._set_account_last_sync(slow, ALICE, 123, owner),
+            main.sync_account(slow, ALICE, owner),
             main._persist_refreshed_credentials(slow, ALICE, main.Credentials(token="refreshed")),
         )
         return await db["gmail_accounts"].find({}).to_list(length=None)
@@ -201,7 +207,7 @@ def test_connections_made_at_the_same_time_all_survive(db):
     accounts = {a["email"]: a for a in asyncio.run(scenario())}
     assert accounts.keys() == {ALICE, *users}
     assert len({a["owner_session"] for a in accounts.values()}) == 6
-    assert accounts[ALICE]["last_sync_at"] == 123
+    assert accounts[ALICE]["last_sync_at"] > 0
     assert json.loads(accounts[ALICE]["token_json"])["token"] == "refreshed"
 
 
@@ -232,33 +238,31 @@ def test_an_address_cannot_get_two_owners(db):
 # ── Expired Google access ─────────────────────────────────────────────────────
 
 
-def sync(browser, address, gmail, *, refresh_error=None, monkeypatch=None):
-    with harness.fake_google(main, {address: gmail}):
-        if refresh_error:
-            class Expired(harness.FakeCredentials):
-                valid, expired = False, True
+def sync(browser, address, gmail, *, refresh_error=None) -> dict:
+    """Run a sync, and return what the page then sees."""
+    db = main.get_db()
 
-                def refresh(self, _request):
-                    raise refresh_error
+    class Expired(harness.FakeCredentials):
+        valid, expired = False, True
 
-            async def expired_credentials(row):
-                return Expired(row["email"])
+        def refresh(self, _request):
+            raise refresh_error
 
-            monkeypatch.setattr(main, "_credentials_from_row", expired_credentials)
-        return browser.post("/emails/sync")
+    credentials = Expired if refresh_error else harness.FakeCredentials
+    with harness.fake_google(main, {address: gmail}), mock.patch.object(harness, "FakeCredentials", credentials):
+        asyncio.run(main.sync_account(db, address, owner_of(db, address)))
+    return browser.get("/status").json()
 
 
-def test_expired_access_asks_the_user_to_reconnect(db, sign_in, monkeypatch):
+def test_expired_access_asks_the_user_to_reconnect(db, sign_in):
     browser = sign_in(ALICE)
     expired = RefreshError("invalid_grant: Token has been expired or revoked.")
-    with monkeypatch.context() as patch:
-        response = sync(browser, ALICE, gmail_with(ALICE), refresh_error=expired, monkeypatch=patch)
-    assert response.status_code == 200
-    assert response.json()["reconnect"] == [ALICE] and response.json()["synced"] == 0
+    status = sync(browser, ALICE, gmail_with(ALICE), refresh_error=expired)
+    assert status["syncProblem"] == "reconnect" and status["lastSyncedAt"] is None and status["emailCount"] == 0
 
     sign_in(ALICE, browser)
-    response = sync(browser, ALICE, gmail_with(ALICE)).json()
-    assert response["reconnect"] == [] and response["synced"] == 3
+    status = sync(browser, ALICE, gmail_with(ALICE))
+    assert status["syncProblem"] is None and status["lastSyncedAt"] and status["emailCount"] == 3
 
 
 @pytest.mark.parametrize("call", ["list", "get"])
@@ -268,14 +272,20 @@ def test_access_revoked_before_the_token_expired_also_asks(db, sign_in, call):
     def revoked(**_):
         raise RefreshError("invalid_grant")
 
-    response = sync(sign_in(ALICE), ALICE, gmail_with(ALICE, **{call: revoked}))
-    assert response.json()["reconnect"] == [ALICE]
+    assert sync(sign_in(ALICE), ALICE, gmail_with(ALICE, **{call: revoked}))["syncProblem"] == "reconnect"
+
+
+def test_an_account_without_saved_access_asks_too(db, sign_in):
+    browser = sign_in(ALICE)
+    asyncio.run(db["gmail_accounts"].update_one({"email": ALICE}, {"$unset": {"token_json": ""}}))
+    asyncio.run(main.sync_account(db, ALICE, owner_of(db, ALICE)))
+    assert browser.get("/status").json()["syncProblem"] == "reconnect"
 
 
 @pytest.mark.parametrize("error", [TransportError("no network"), RefreshError("try later", retryable=True)])
-def test_a_temporary_google_problem_does_not(db, sign_in, monkeypatch, error):
-    response = sync(sign_in(ALICE), ALICE, gmail_with(ALICE), refresh_error=error, monkeypatch=monkeypatch)
-    assert response.status_code == 502
+def test_a_temporary_google_problem_does_not(db, sign_in, error):
+    status = sync(sign_in(ALICE), ALICE, gmail_with(ALICE), refresh_error=error)
+    assert status["syncProblem"] == "Google could not be reached."
 
 
 # ── Deleting everything ───────────────────────────────────────────────────────
@@ -308,7 +318,7 @@ def test_delete_my_data_removes_every_trace_of_one_user(db, sign_in, revoked):
     laptop, phone, bob = sign_in(ALICE), sign_in(ALICE), sign_in(BOB)
     for browser, address in ((laptop, ALICE), (bob, BOB)):
         add_data(browser)
-        assert sync(browser, address, gmail_with(address)).json()["synced"] == 3
+        assert sync(browser, address, gmail_with(address))["emailCount"] == 3
     laptop.post("/accounts/switch", json={"email": ALICE})
     asyncio.run(main._start_mail_retention(db))  # stores the link between owner and address
     alice_id, bobs = owner_of(db, ALICE), visible(bob)
@@ -345,5 +355,5 @@ def test_a_sync_that_is_still_running_leaves_nothing_behind(db, sign_in, revoked
         await rebuild(db_, emails)
 
     monkeypatch.setattr(main, "rebuild_chunks_for_emails", delete_during_the_sync)
-    assert sync(browser, ALICE, gmail_with(ALICE)).status_code == 200
+    sync(browser, ALICE, gmail_with(ALICE))
     assert owner not in everything(db)

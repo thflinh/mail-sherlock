@@ -123,7 +123,7 @@ email_chunks:
 ```
 
 - [ ] Embed chunks in bounded batches outside the event loop; validate count, dimensions, and finite values.
-- [ ] Skip unchanged emails: ready, same hash, same versions, chunks complete → zero embedding calls.
+- [x] Skip unchanged emails → zero embedding calls. An email counts as indexed when its `index_version` (model and chunker) is current.
 - [ ] Replacement order for each email:
   1. Compute replacement chunks and vectors before deleting old ones.
   2. Mark the parent `indexing`.
@@ -131,9 +131,12 @@ email_chunks:
   4. Validate count and dimensions, then mark `ready` with the indexed hash and version.
   5. On failure leave `indexing`/`failed`; retry on the next sync even when the hash matches.
 - [ ] Retrieval excludes non-ready parents.
-- [ ] Indexes: unique scoped email ID, unique parent/ordinal for chunks, lookups on owner and timestamp. Audit existing duplicates before adding uniqueness; never merge users because account addresses match.
+- [x] Index: unique scoped email ID.
+- [ ] Indexes: unique parent/ordinal for chunks, lookups on owner and timestamp. Never merge users because account addresses match.
 - [ ] Compare models of the same size: MiniLM baseline, `bge-small-en-v1.5`, `e5-small-v2` (needs `query:`/`passage:` prefixes). A model change bumps the index version and re-embeds.
 - [ ] Measure encode time per 100 chunks, memory, and chunks per account.
+
+Done with the sync rework, 2026-12-24: `index_version` is saved on an email only after its chunks are, so a sync that stops halfway is repaired by the next one from the stored body, and a new model or chunker version re-indexes stored mail by itself. It replaces the status fields above unless retrieval turns out to need them.
 
 Acceptance: unchanged re-sync makes zero embedding calls; a failed replacement is excluded and repaired; model comparison committed.
 
@@ -213,13 +216,13 @@ Acceptance: answers cite eligible supporting evidence or abstain; answer metrics
 
 Not part of the RAG stages. The previous detailed specs are in git history: `git show 8689c5b:IMPLEMENTATION-RAG-30-DAY-ASSISTANT.md`.
 
-- **Page-open reconciliation:** full window listing, unread updates with one extra listing, removal of deleted or trashed mail, per-account `asyncio.Lock`, progress UI. Sync lists only mail inside the window, but stops at the newest 200 messages per account.
+- ~~**Page-open reconciliation**~~ Done 2026-12-24 as a background sync: `sync_account` in `main.py` lists the whole window, updates read status with one extra listing, and removes deleted or trashed mail. It runs after signing in, every 10 minutes, and from the Sync button, one at a time per user.
 - **Retention:** cleanup of dependent turns and caches. Mail and chunks already expire 31 days after the mail arrived (`_start_mail_retention` in `main.py`).
 - **Server-owned conversations:** the request sends `conv_id`; the server stores turns with their source IDs and builds prompt history itself.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists with coverage checks.
 - **Operations:** AWS/Atlas cost, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups, `/status` count, `/emails/seed` wiping every user's accounts.
 
-Before inviting real testers: record the Gemini data-sharing decision, verify OAuth behaviour, and handle mail trashed after sync.
+Before inviting real testers: record the Gemini data-sharing decision and verify OAuth behaviour.
 
 ## 13. Completion checklist
 

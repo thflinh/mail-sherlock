@@ -44,10 +44,10 @@ export default function Privacy() {
               search, summarization, and extraction features.
             </p>
             <p>
-              When you sync, we store your emails from the last 30 days in our database: sender, subject,
-              date, text, read status, labels, and attachment names. We do not store the attachments
-              themselves. We also store a search index built from that text, your Gmail address, and the
-              access token Google gives us.
+              While you are signed in, we check your Gmail every 10 minutes and store your emails from the last
+              30 days in our database: sender, subject, date, text, read status, labels, and attachment names.
+              We do not store the attachments themselves. We also store a search index built from that text,
+              your Gmail address, and the access token Google gives us.
             </p>
 
             <h3>3. How data is used</h3>
@@ -57,8 +57,8 @@ export default function Privacy() {
             </p>
             <p>
               Google's Gemini API processes some of this data for us. When you ask a question, we send it the
-              question, the recent messages in that chat, and the relevant parts of your emails. When you
-              sync, we send it the sender, subject, and a short preview of some emails so it can label them.
+              question, the recent messages in that chat, and the relevant parts of your emails. When new
+              mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
               Google handles this data under
               the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a>.
             </p>
@@ -73,12 +73,13 @@ export default function Privacy() {
 
             <h3>5. Retention and deletion</h3>
             <p>
-              We delete each email and its search index 31 days after it was sent or received. We keep your
-              Gmail address, your 20 most recent chats (which can quote your emails), and your calendar events
-              until you delete them.
+              We delete each email and its search index 31 days after it was sent or received, or at the next
+              sync if you delete it in Gmail. We keep your Gmail address, your 20 most recent chats (which can
+              quote your emails), and your calendar events until you delete them.
             </p>
             <p>
-              Signing out ends your session in that browser. Gmail stays connected, and we keep what is stored.
+              Signing out ends your session in that browser. Gmail stays connected, and we keep what is stored,
+              but we stop checking for new mail once you are signed out everywhere. Sessions end after 30 days.
               To disconnect Gmail and delete everything we store about you right away, open the account menu in
               the app and choose <strong>Disconnect and delete my data</strong>. You can also revoke access in
               your Google account permissions, or ask us to delete your data by

@@ -18,13 +18,15 @@ import numpy as np
 from pymongo.errors import PyMongoError
 
 from email_parser import mark_sections
-from embeddings import EMBEDDING_DIM, cosine_similarity, count_tokens, encode
+from embeddings import EMBEDDING_DIM, MODEL_NAME, cosine_similarity, count_tokens, encode
 
 logger = logging.getLogger(__name__)
 
 EMAIL_CHUNKS = "email_chunks"
 
 CHUNKER_VERSION = "structural-v1"
+# Saved on each email once its chunks are. When this changes, the next sync indexes stored mail again.
+INDEX_VERSION = f"{MODEL_NAME}/{CHUNKER_VERSION}"
 MODEL_MAX_TOKENS = 256  # all-MiniLM-L6-v2 truncates input beyond this
 SPECIAL_TOKENS = 2  # [CLS] and [SEP]
 TARGET_TOKENS = 160  # content per chunk, before the header
@@ -206,6 +208,7 @@ async def ensure_chunk_indexes(db) -> None:
 
 
 async def rebuild_chunks_for_emails(db, emails: list[dict]) -> None:
+    """Replace the chunks of these emails. Raises if they can't be saved."""
     if not emails:
         return
     try:
@@ -227,14 +230,9 @@ async def rebuild_chunks_for_emails(db, emails: list[dict]) -> None:
     ingest_key = next(iter(keys))
 
     coll = db[EMAIL_CHUNKS]
-    try:
-        await coll.delete_many({"ingest_key": ingest_key, "email_id": {"$in": ids}})
-        if records:
-            for i in range(0, len(records), INSERT_BATCH):
-                batch = records[i : i + INSERT_BATCH]
-                await coll.insert_many(batch, ordered=False)
-    except PyMongoError as exc:
-        logger.warning("rebuild_chunks_for_emails failed: %s", exc)
+    await coll.delete_many({"ingest_key": ingest_key, "email_id": {"$in": ids}})
+    for i in range(0, len(records), INSERT_BATCH):
+        await coll.insert_many(records[i : i + INSERT_BATCH], ordered=False)
 
 
 async def merged_chunk_body_for_query(

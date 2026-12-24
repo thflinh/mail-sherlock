@@ -54,7 +54,7 @@ from agent import (
 from gemini import today_line
 from reader import get_email_for_reader
 from labels import assign_labels_bulk
-from chunk_index import ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
+from chunk_index import INDEX_VERSION, ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
 from passage_select import body_for_llm, log_rag_passage_context
 
 logger = logging.getLogger(__name__)
@@ -80,6 +80,12 @@ ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 # Sync lists only mail the app can read. Anything older would be deleted soon after it was stored
 # (MAIL_TTL), and every sync would download, embed, and label it again.
 SYNC_QUERY = f"newer_than:{WINDOW.days}d"
+# Gmail allows each user 6,000 quota units a minute, and a full message costs 60: 100 a minute. Download
+# 80 a minute, because opening an email in the app also downloads it. Each batch is saved before the
+# next one starts, so the newest mail is searchable within seconds.
+SYNC_BATCH = 40
+BATCH_SECONDS = 30
+GMAIL_RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 
 def _random_id() -> str:
@@ -125,24 +131,6 @@ async def _resolve_session(request: Request) -> str:
     if not session_id:
         raise HTTPException(status_code=401, detail="Sign in with Google first.")
     return session_id
-
-
-def _gmail_list_query_after_epoch(last_sync_at: Optional[int]) -> str:
-    """Gmail `messages().list(q=...)` filter for mail after last sync. Empty = no filter (initial backfill).
-
-    Gmail documents `after:YYYY/MM/DD`. Using `after:<unix seconds>` is undocumented and often returns
-    **no messages**, so sync stored 0 emails while still advancing `last_sync_at`.
-    """
-    if last_sync_at is None:
-        return ""
-    try:
-        ts = int(last_sync_at)
-    except (TypeError, ValueError):
-        return ""
-    if ts <= 0:
-        return ""
-    dt = datetime.fromtimestamp(ts, tz=timezone.utc)
-    return f"after:{dt.year}/{dt.month:02d}/{dt.day:02d}"
 
 
 def _load_credentials_config() -> dict:
@@ -242,7 +230,7 @@ async def _fetch_body_from_gmail(
         return ""
     if creds.expired and creds.refresh_token:
         try:
-            creds.refresh(GoogleRequest())
+            await asyncio.to_thread(creds.refresh, GoogleRequest())
             await _persist_refreshed_credentials(db, account_email, creds)
         except Exception:
             return ""
@@ -301,14 +289,14 @@ def _gmail_message_timestamp(raw: dict) -> Optional[datetime]:
 
 def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
     payload = raw.get("payload", {})
-    headers = {h["name"]: h["value"] for h in payload.get("headers", [])}
+    headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
     label_ids = raw.get("labelIds", [])
     return {
         "id": raw.get("id", ""),
         "threadId": raw.get("threadId", ""),
-        "subject": headers.get("Subject", "(no subject)"),
-        "sender": headers.get("From", ""),
-        "date": headers.get("Date", ""),
+        "subject": headers.get("subject", "(no subject)"),
+        "sender": headers.get("from", ""),
+        "date": headers.get("date", ""),
         "message_timestamp": _gmail_message_timestamp(raw),
         "snippet": raw.get("snippet", ""),
         **parse_message(payload),  # full body, body_sections, content_hash, attachment_names
@@ -318,97 +306,164 @@ def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
     }
 
 
-async def _set_account_last_sync(db, account_email: str, ts: int, owner_session: Optional[str]) -> bool:
-    """False if the account isn't connected anymore."""
-    result = await db["gmail_accounts"].update_one(
-        {"email": account_email, "owner_session": owner_session}, {"$set": {"last_sync_at": ts}}
+def _sync_problem(exc: Exception) -> str:
+    """What the page shows when a sync stops. "reconnect" means only signing in again helps."""
+    if isinstance(exc, RefreshError) and not exc.retryable:
+        return "reconnect"
+    if isinstance(exc, GmailHttpError):
+        return f"Gmail API error: {exc.reason}"
+    if isinstance(exc, (RefreshError, TransportError)):
+        return "Google could not be reached."
+    return "Something went wrong."
+
+
+async def _store_emails(db, session_id: str, emails: list[dict]) -> None:
+    """Save emails with their vectors and chunks."""
+    if not emails:
+        return
+    await asyncio.to_thread(add_embeddings_inplace, emails)
+    ops = [UpdateOne({"id": e["id"], "owner_session": session_id}, {"$set": e}, upsert=True) for e in emails]
+    await db["emails"].bulk_write(ops, ordered=False)
+    await rebuild_chunks_for_emails(db, emails)
+    # Last, so the next sync indexes these again if anything above fails or the server stops.
+    await db["emails"].update_many(
+        {"owner_session": session_id, "id": {"$in": [e["id"] for e in emails]}},
+        {"$set": {"index_version": INDEX_VERSION}},
     )
-    return result.matched_count > 0
 
 
-async def _incremental_sync_account(db, account_email: str, creds: Credentials, owner_session: Optional[str] = None) -> int:
-    """Incremental fetch for one Gmail account. Returns number of new messages stored."""
-    account_email = account_email.strip()
+async def _sync_window(db, account: dict) -> int:
+    """Make the stored mail of one account match the last 30 days of Gmail.
+
+    Returns how many new emails could not be downloaded. The next sync tries them again.
+    """
+    email, session_id = account["email"], account["owner_session"]
+    creds = await _credentials_from_row(account)
+    if not creds:
+        raise RefreshError(f"No saved Google access for {email}")
     if not creds.valid:
-        if creds.expired and creds.refresh_token:
-            try:
-                creds.refresh(GoogleRequest())
-                await _persist_refreshed_credentials(db, account_email, creds)
-            except Exception as exc:
-                logger.warning("Auto-sync: token refresh failed for %s: %s", account_email, exc)
-                return 0
-        else:
-            return 0
+        await asyncio.to_thread(creds.refresh, GoogleRequest())
+        await _persist_refreshed_credentials(db, email, creds)
 
-    rows = await _get_gmail_account_rows(db)
-    last_sync = None
-    for r in rows:
-        if (r.get("email") or "").strip() == account_email:
-            last_sync = r.get("last_sync_at")
-            break
+    # Gmail's client can't be shared between threads, so each worker thread builds one and reuses it.
+    thread = threading.local()
 
+    def messages():
+        if not hasattr(thread, "gmail"):
+            thread.gmail = build("gmail", "v1", credentials=creds)
+        return thread.gmail.users().messages()
+
+    def list_page(params: dict) -> dict:
+        return messages().list(userId="me", q=SYNC_QUERY, maxResults=500, **params).execute(num_retries=GMAIL_RETRIES)
+
+    def download(email_id: str) -> dict:
+        raw = messages().get(userId="me", id=email_id, format="full").execute(num_retries=GMAIL_RETRIES)
+        return {**_raw_message_to_doc(raw, email), "owner_session": session_id}
+
+    loop = asyncio.get_running_loop()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
+
+        async def list_ids(**params) -> dict[str, None]:
+            """Every matching ID, newest first. A failure on any page raises: nothing may be deleted then."""
+            ids: dict[str, None] = {}
+            while True:
+                page = await loop.run_in_executor(pool, list_page, params)
+                ids.update((m["id"], None) for m in page.get("messages", []))
+                if not page.get("nextPageToken"):
+                    return ids
+                params["pageToken"] = page["nextPageToken"]
+
+        mine = {"owner_session": session_id, "accountEmail": email}
+        fields = {"_id": 0, "id": 1, "isUnread": 1, "content_hash": 1, "index_version": 1}
+        stored = {d["id"]: d for d in await db["emails"].find(mine, fields).to_list(length=None)}
+        listed = await list_ids()
+        unread = await list_ids(labelIds=["UNREAD"])
+
+        # Deleted, trashed, or marked as spam in Gmail, or no longer in the window.
+        gone = [i for i in stored if i not in listed]
+        await db["email_chunks"].delete_many({"ingest_key": session_id, "email_id": {"$in": gone}})
+        await db["emails"].delete_many({**mine, "id": {"$in": gone}})
+        for is_unread in (True, False):
+            changed = [i for i, d in stored.items() if (i in unread) == is_unread and d.get("isUnread") != is_unread]
+            await db["emails"].update_many({**mine, "id": {"$in": changed}}, {"$set": {"isUnread": is_unread}})
+
+        # Mail stored before bodies were kept has nothing to index, so it counts as new.
+        has_body = {i: d for i, d in stored.items() if i in listed and d.get("content_hash")}
+        new = [i for i in listed if i not in has_body]
+        outdated = [i for i, d in has_body.items() if d.get("index_version") != INDEX_VERSION]
+        saved = failed = 0
+        for start in range(0, len(new), SYNC_BATCH):
+            next_batch_at = loop.time() + BATCH_SECONDS
+            batch = new[start : start + SYNC_BATCH]
+            results = await asyncio.gather(
+                *(loop.run_in_executor(pool, download, i) for i in batch), return_exceptions=True)
+            emails, errors = [], []
+            for email_id, result in zip(batch, results):
+                if isinstance(result, RefreshError):
+                    raise result
+                if isinstance(result, GmailHttpError) and result.resp.status == 404:
+                    continue  # deleted since it was listed
+                if isinstance(result, Exception):
+                    logger.warning("Sync: could not download %s of %s: %r", email_id, email, result)
+                    errors.append(result)
+                else:
+                    emails.append(result)
+            if len(errors) == SYNC_BATCH:
+                raise errors[0]  # not a few bad messages: Gmail stopped answering
+            await asyncio.to_thread(assign_labels_bulk, emails)
+            await _store_emails(db, session_id, emails)
+            saved += len(emails)
+            failed += len(errors)
+            if start + SYNC_BATCH < len(new):
+                await asyncio.sleep(next_batch_at - loop.time())
+                if not await db["gmail_accounts"].find_one({"_id": account["_id"]}, {"_id": 1}):
+                    return failed  # the user deleted their data, so sync_account cleans up
+
+    for start in range(0, len(outdated), SYNC_BATCH):
+        ids = outdated[start : start + SYNC_BATCH]
+        docs = await db["emails"].find({**mine, "id": {"$in": ids}}, {"_id": 0}).to_list(length=None)
+        await _store_emails(db, session_id, docs)
+
+    logger.info("Synced %s: %d new, %d failed, %d removed, %d indexed again",
+                email, saved, failed, len(gone), len(outdated))
+    return failed
+
+
+async def sync_account(db, email: str, session_id: str) -> None:
+    """Sync one account and save on it how that went, for /status. Call start_sync instead of this."""
+    mine = {"email": email, "owner_session": session_id}
+    account = await db["gmail_accounts"].find_one(mine)
+    if not account:
+        return
     try:
-        service = build("gmail", "v1", credentials=creds)
-        q = _gmail_list_query_after_epoch(last_sync)
-        response = service.users().messages().list(userId="me", maxResults=100, q=q).execute()
-        messages = response.get("messages", [])
-
-        if not messages:
-            await _set_account_last_sync(db, account_email, int(time.time()), owner_session)
-            return 0
-
-        def _fetch_raw(msg_id: str) -> dict:
-            svc = build("gmail", "v1", credentials=creds)
-            raw = svc.users().messages().get(userId="me", id=msg_id, format="full").execute()
-            return _raw_message_to_doc(raw, account_email)
-
-        loop = asyncio.get_running_loop()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
-            futures = [
-                asyncio.ensure_future(loop.run_in_executor(pool, _fetch_raw, m["id"]))
-                for m in messages
-            ]
-            emails: list[dict] = list(await asyncio.gather(*futures))
-
-        loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, add_embeddings_inplace, emails)
-        await loop.run_in_executor(None, assign_labels_bulk, emails)
-
-        if emails:
-            if owner_session:
-                for e in emails:
-                    e["owner_session"] = owner_session
-            ops = [
-                UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True)
-                for e in emails
-            ]
-            await db["emails"].bulk_write(ops, ordered=False)
-            await rebuild_chunks_for_emails(db, emails)
-
-        await _set_account_last_sync(db, account_email, int(time.time()), owner_session)
-        logger.info("Auto-sync [%s]: upserted %d new email(s).", account_email, len(emails))
-        return len(emails)
+        failed = await _sync_window(db, account)
+        result = {"last_sync_at": int(time.time()), "sync_failed": failed, "sync_problem": None}
     except Exception as exc:
-        logger.warning("Auto-sync failed for %s: %s", account_email, exc)
-        return 0
+        logger.warning("Sync failed for %s: %r", email, exc)
+        result = {"sync_problem": _sync_problem(exc)}
+    if not (await db["gmail_accounts"].update_one(mine, {"$set": result})).matched_count:
+        await _delete_mail(db, session_id)  # the user deleted their data during this sync
 
 
-async def _incremental_sync(db) -> int:
-    """Fetch only emails newer than each account's last sync. Returns total new messages."""
-    rows = await _get_gmail_account_rows(db)
-    if not rows:
-        return 0
-    total = 0
-    for row in rows:
-        email = (row.get("email") or "").strip()
-        if not email:
-            continue
-        creds = await _credentials_from_row(row)
-        if not creds:
-            continue
-        owner_session = row.get("session_id") or None
-        total += await _incremental_sync_account(db, email, creds, owner_session=owner_session)
-    return total
+# The running sync of each user, by owner ID. Two at once would download and index the same mail twice.
+_syncs: dict[str, asyncio.Task] = {}
+
+
+def start_sync(db, email: str, session_id: str) -> asyncio.Task:
+    """Sync in the background, unless this user's sync is already running. A first sync can take minutes."""
+    if session_id not in _syncs:
+        _syncs[session_id] = asyncio.create_task(sync_account(db, email, session_id))
+        _syncs[session_id].add_done_callback(lambda _: _syncs.pop(session_id))
+    return _syncs[session_id]
+
+
+async def _sync_signed_in_users(db) -> None:
+    """One after the other. Users who signed out everywhere are skipped; signing in starts a sync."""
+    signed_in = await db["sessions"].distinct("owner_session")
+    accounts = await db["gmail_accounts"].find({"owner_session": {"$in": signed_in}}).to_list(length=None)
+    for account in accounts:
+        if account["owner_session"] not in _syncs:  # don't make the others wait for a long first sync
+            await start_sync(db, account["email"], account["owner_session"])
 
 
 async def _background_sync_loop():
@@ -416,8 +471,7 @@ async def _background_sync_loop():
     await asyncio.sleep(60)  # wait 60 s after startup before first auto-sync
     while True:
         try:
-            db = get_db()
-            await _incremental_sync(db)
+            await _sync_signed_in_users(get_db())
         except Exception as exc:
             logger.warning("Background sync loop error: %s", exc)
         await asyncio.sleep(10 * 60)  # 10 minutes
@@ -455,11 +509,29 @@ async def _start_mail_retention(db) -> None:
             )
         for name in ("emails", "email_chunks"):
             # Records saved before this field existed never expire, so delete them here. The next
-            # sync downloads the mail again; scripts.backfill_bodies rebuilds the chunks.
+            # sync downloads the mail again and rebuilds the chunks.
             await db[name].delete_many({"message_timestamp": None})
             await db[name].create_index("message_timestamp", expireAfterSeconds=int(MAIL_TTL.total_seconds()))
     except PyMongoError as exc:
         logger.warning("mail retention setup failed: %s", exc)
+
+
+async def _ensure_email_index(db) -> None:
+    """One copy of each email per owner, whatever happens."""
+    keys = [("owner_session", 1), ("id", 1)]
+    try:
+        try:
+            await db["emails"].create_index(keys, unique=True)
+        except DuplicateKeyError:
+            # Syncs that ran at the same time could store an email twice. Keep one copy of each.
+            copies = await db["emails"].aggregate([
+                {"$group": {"_id": {"owner_session": "$owner_session", "id": "$id"}, "copies": {"$push": "$_id"}}},
+                {"$match": {"copies.1": {"$exists": True}}},
+            ]).to_list(length=None)
+            await db["emails"].delete_many({"_id": {"$in": [i for c in copies for i in c["copies"][1:]]}})
+            await db["emails"].create_index(keys, unique=True)
+    except PyMongoError as exc:
+        logger.warning("emails index setup failed: %s", exc)
 
 
 @asynccontextmanager
@@ -469,10 +541,7 @@ async def lifespan(app: FastAPI):
     await ensure_chunk_indexes(db)
     await _ensure_sign_in_indexes(db)
     await _start_mail_retention(db)
-    try:
-        await db["emails"].create_index("owner_session")
-    except PyMongoError as exc:
-        logger.warning("emails owner_session index failed: %s", exc)
+    await _ensure_email_index(db)
     asyncio.get_event_loop().run_in_executor(None, warmup)  # warm up embedding model
     task = asyncio.create_task(_background_sync_loop())
     yield
@@ -511,17 +580,23 @@ async def app_status(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     session_id = await _resolve_session_optional(request)
     db = get_db()
-    accounts = await _list_connected_emails(db, session_id=session_id)
-    gmail_auth_email = accounts[0] if accounts else None
+    syncing = session_id in _syncs
+    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    accounts = [r["email"] for r in rows]
+    account = rows[0] if rows else {}
     try:
         query = {"owner_session": session_id} if session_id else {"owner_session": {"$exists": False}}
         email_count = await db["emails"].count_documents(query)
     except PyMongoError:
         email_count = 0
     return {
-        "gmailAuthEmail": gmail_auth_email,
+        "gmailAuthEmail": account.get("email"),
         "accounts": accounts,
         "emailCount": email_count,
+        "syncing": syncing,
+        "lastSyncedAt": account.get("last_sync_at"),
+        "syncFailed": account.get("sync_failed", 0),
+        "syncProblem": None if syncing else account.get("sync_problem"),
     }
 
 
@@ -668,6 +743,7 @@ async def auth_callback(
     # Always a new token, and the browser's previous session, maybe another user's, ends here.
     await get_db()["sessions"].delete_one({"_id": request.cookies.get(OWNER_SESSION_COOKIE)})
     await _start_session(get_db(), resp, session_id)
+    start_sync(get_db(), addr, session_id)
     return resp
 
 
@@ -763,7 +839,7 @@ def _build_chat_context_dict(
 
 # Stored parsing output. Prompts read it from the database; result lists sent to the browser
 # never carry it (the reader panel fetches its own copy).
-_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names")
+_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version")
 
 
 def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
@@ -1526,118 +1602,9 @@ def _extract_body(payload: dict) -> str:
     return ""
 
 
-async def _sync_account_bulk(db, account_email: str, creds: Credentials, max_results: int = 2000, incremental: bool = False, owner_session: Optional[str] = None) -> int:
-    """Fetch new messages for one Gmail account and upsert into MongoDB.
-
-    When incremental=True (background auto-sync), the after: date filter is applied
-    so only emails since last_sync_at are fetched. For manual syncs (incremental=False),
-    the most recent IDs inside the 30-day window are listed and already-indexed ones are
-    skipped via the existing_ids check, filling gaps in the index.
-
-    Raises RefreshError when Google no longer accepts the stored access.
-    """
-    account_email = account_email.strip()
-    if not creds.valid:
-        creds.refresh(GoogleRequest())
-        await _persist_refreshed_credentials(db, account_email, creds)
-
-    q = SYNC_QUERY
-    if incremental:
-        rows = await _get_gmail_account_rows(db)
-        for r in rows:
-            if (r.get("email") or "").strip() == account_email:
-                q = _gmail_list_query_after_epoch(r.get("last_sync_at"))
-                break
-
-    # Load already-indexed IDs upfront so we can skip them per page.
-    id_filter: dict = {"accountEmail": account_email}
-    if owner_session:
-        id_filter["owner_session"] = owner_session
-    existing_ids: set[str] = {
-        d["id"]
-        async for d in db["emails"].find(id_filter, {"id": 1, "_id": 0})
-    }
-
-    # Each worker thread gets its own service instance (googleapiclient is not
-    # thread-safe for shared use), but we avoid the discovery-document HTTP fetch
-    # on every call by reusing the instance within the same thread.
-    _tls = threading.local()
-
-    def _get_svc():
-        if not hasattr(_tls, "svc"):
-            _tls.svc = build("gmail", "v1", credentials=creds)
-        return _tls.svc
-
-    def _list_page(page_token: str | None, batch_size: int) -> dict:
-        kwargs: dict = {"userId": "me", "maxResults": batch_size, "q": q}
-        if page_token:
-            kwargs["pageToken"] = page_token
-        return _get_svc().users().messages().list(**kwargs).execute()
-
-    def _fetch_one(msg_id: str) -> dict:
-        raw = _get_svc().users().messages().get(userId="me", id=msg_id, format="full").execute()
-        return _raw_message_to_doc(raw, account_email)
-
-    loop = asyncio.get_running_loop()
-    # 10 workers balances speed against Gmail's per-user concurrent request limit.
-    fetch_tasks: list[asyncio.Future] = []
-    collected = 0
-    page_token: str | None = None
-
-    try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
-            # Pipeline: as each page of IDs arrives, immediately fire off
-            # email detail fetches for new IDs while the next page is listed.
-            while collected < max_results:
-                batch_size = min(500, max_results - collected)
-                response = await loop.run_in_executor(pool, _list_page, page_token, batch_size)
-                page_msgs: list[dict] = response.get("messages", [])
-                collected += len(page_msgs)
-
-                # Fire fetch tasks for new IDs on this page without waiting.
-                for m in page_msgs:
-                    if m["id"] not in existing_ids:
-                        fetch_tasks.append(asyncio.ensure_future(
-                            loop.run_in_executor(pool, _fetch_one, m["id"])
-                        ))
-
-                page_token = response.get("nextPageToken")
-                if not page_token or not page_msgs:
-                    break
-
-            # Now await all in-flight fetches (most will already be done).
-            emails: list[dict] = list(await asyncio.gather(*fetch_tasks))
-    except GmailHttpError as e:
-        raise HTTPException(
-            status_code=502,
-            detail=f"Gmail API error ({account_email}): {e.reason}",
-        ) from e
-
-    if owner_session:
-        for e in emails:
-            e["owner_session"] = owner_session
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(None, add_embeddings_inplace, emails)
-    await loop.run_in_executor(None, assign_labels_bulk, emails)
-    try:
-        if emails:
-            ops = [UpdateOne({"id": e["id"], "owner_session": owner_session}, {"$set": e}, upsert=True) for e in emails]
-            await db["emails"].bulk_write(ops, ordered=False)
-            await rebuild_chunks_for_emails(db, emails)
-        if not await _set_account_last_sync(db, account_email, int(time.time()), owner_session):
-            await _delete_mail(db, owner_session)  # the user deleted their data during this sync
-    except PyMongoError as e:
-        raise HTTPException(
-            status_code=503,
-            detail=f"MongoDB unavailable (check MONGODB_URI, network, TLS): {e}",
-        ) from e
-
-    return len(emails)
-
-
 @app.post("/emails/sync")
 async def sync_emails(request: Request):
-    """Fetch new emails from Gmail for every connected account and upsert into MongoDB."""
+    """Start syncing this user's Gmail. /status says when it is done and how it went."""
     session_id = await _resolve_session(request)
     db = get_db()
     rows = await _get_gmail_account_rows(db, session_id=session_id)
@@ -1646,54 +1613,8 @@ async def sync_emails(request: Request):
             status_code=401,
             detail="Not authenticated. Visit /auth/login to connect your Gmail account.",
         )
-
-    # Build task list — one coroutine per valid account.
-    account_emails: list[str] = []
-    tasks = []
-    last_error: str | None = None
-    for row in rows:
-        email = (row.get("email") or "").strip()
-        if not email:
-            continue
-        creds = await _credentials_from_row(row)
-        if not creds:
-            last_error = f"Missing credentials for {email}"
-            continue
-        account_emails.append(email)
-        tasks.append(_sync_account_bulk(db, email, creds, max_results=200, owner_session=session_id))
-
-    # Run all account syncs concurrently instead of sequentially.
-    results = await asyncio.gather(*tasks, return_exceptions=True)
-
-    synced_total = 0
-    per_account: dict[str, int] = {}
-    reconnect: list[str] = []
-    for email, result in zip(account_emails, results):
-        if isinstance(result, RefreshError) and not result.retryable:
-            # Access was revoked, or it expired. Only signing in again brings it back.
-            logger.info("Sync: %s has to reconnect Gmail: %s", email, result)
-            reconnect.append(email)
-        elif isinstance(result, Exception):
-            last_error = str(result.detail) if isinstance(result, HTTPException) else str(result)
-            logger.warning("Sync failed for %s: %s", email, last_error)
-        else:
-            synced_total += result
-            per_account[email] = result
-
-    total = await db["emails"].count_documents({"owner_session": session_id})
-    accounts = await _list_connected_emails(db, session_id=session_id)
-    primary = accounts[0] if accounts else None
-    if synced_total == 0 and per_account == {} and last_error:
-        raise HTTPException(status_code=502, detail=last_error)
-
-    return {
-        "synced": synced_total,
-        "perAccount": per_account,
-        "total": total,
-        "gmailAddress": primary,
-        "accounts": accounts,
-        "reconnect": reconnect,
-    }
+    start_sync(db, rows[0]["email"], session_id)
+    return {"ok": True}
 
 
 @app.post("/emails/seed")

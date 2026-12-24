@@ -1,6 +1,6 @@
 """Shared evaluation harness: fixtures, a fake Gmail service, and the question runner.
 
-Fixtures go through the real sync path (`_sync_account_bulk`) and each question goes
+Fixtures go through the real sync path (`sync_account`) and each question goes
 through the real chat path (`_chat_stream`). Only these are replaced:
 - MongoDB, by an in-memory mongomock database;
 - Gmail, by FakeGmail below;
@@ -154,7 +154,7 @@ class _Call:
         self._value = value
         self._error = error
 
-    def execute(self):
+    def execute(self, num_retries=0):
         if self._error:
             raise self._error
         return self._value
@@ -168,14 +168,14 @@ def _not_found() -> HttpError:
 class FakeGmail:
     """The users().messages().list/get calls the sync and backfill paths make.
 
-    Supports an empty `q` and `newer_than:<N>d`; anything else raises.
+    Supports an empty `q` and `newer_than:<N>d`; anything else raises. Tests change the mailbox
+    between syncs through `_by_id`.
     """
+
+    page_size = 500  # the most Gmail lists at once, whatever maxResults says
 
     def __init__(self, messages: list[dict]):
         self._by_id = {m["id"]: m for m in messages}
-        # Gmail lists newest first and leaves out Spam/Trash unless includeSpamTrash is set.
-        listed = [m for m in messages if not {"SPAM", "TRASH"} & set(m["labelIds"])]
-        self._listed = sorted(listed, key=lambda m: int(m["internalDate"]), reverse=True)
 
     def users(self):
         return self
@@ -183,8 +183,12 @@ class FakeGmail:
     def messages(self):
         return self
 
-    def list(self, userId, maxResults=100, q="", pageToken=None, **_):
-        listed = self._listed
+    def list(self, userId, maxResults=100, q="", pageToken=None, labelIds=()):
+        maxResults = min(maxResults, self.page_size)
+        # Gmail lists newest first and leaves out Spam/Trash unless includeSpamTrash is set.
+        listed = [m for m in self._by_id.values()
+                  if not {"SPAM", "TRASH"} & set(m["labelIds"]) and set(labelIds) <= set(m["labelIds"])]
+        listed.sort(key=lambda m: int(m["internalDate"]), reverse=True)
         if q:
             match = re.fullmatch(r"newer_than:(\d+)d", q)
             if not match:
@@ -231,7 +235,7 @@ def fake_google(main, fakes: dict[str, FakeGmail]):
 
 
 async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeGmail]:
-    """Run the fixtures through the same sync function `/emails/sync` uses.
+    """Run the fixtures through the same sync function the app uses.
 
     Returns the fake Gmail service per account, for tests that make further calls.
     """
@@ -250,9 +254,7 @@ async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeG
     # synced in time and has aged since, so list everything here.
     with fake_google(main, fakes), mock.patch.object(main, "SYNC_QUERY", ""):
         for account in fakes:
-            await main._sync_account_bulk(
-                db, account, FakeCredentials(account), max_results=200, owner_session=SESSION_ID
-            )
+            await main.sync_account(db, account, SESSION_ID)
     return fakes
 
 

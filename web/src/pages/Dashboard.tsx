@@ -114,11 +114,14 @@ export default function Dashboard() {
   const signedInAsRef = useRef<string | null>(null);
   const [emailCount, setEmailCount] = useState(0);
   const [statusLoaded, setStatusLoaded] = useState(false);
+  // Syncs run on the server: after signing in, every 10 minutes, and from the button. /status reports them.
   const [syncing, setSyncing] = useState(false);
-  const [syncError, setSyncError] = useState<string | null>(null);
-  const [syncNeedsReauth, setSyncNeedsReauth] = useState(false);
-  const [syncDone, setSyncDone] = useState(false);
+  const [syncProblem, setSyncProblem] = useState<string | null>(null);
+  const [syncFailed, setSyncFailed] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const syncNeedsReauth = syncProblem === "reconnect";
+  const syncError = syncNeedsReauth ? null : syncProblem;
+  const syncDone = lastSyncedAt !== null && !syncProblem;
   const [activeConvId, setActiveConvId] = useState(newConvId);
   const [repliesDone, setRepliesDone] = useState(0);
   const [conversationList, setConversationList] = useState<{ id: string; title: string; updated_at: string }[]>([]);
@@ -148,6 +151,10 @@ export default function Dashboard() {
     accounts?: string[];
     gmailAuthEmail?: string | null;
     emailCount?: number;
+    syncing?: boolean;
+    lastSyncedAt?: number | null;
+    syncFailed?: number;
+    syncProblem?: string | null;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -160,21 +167,32 @@ export default function Dashboard() {
     localStorage.setItem(SIGNED_IN_AS_KEY, primary);
     setGmailEmail(primary);
     setEmailCount(d.emailCount ?? 0);
+    setSyncing(d.syncing ?? false);
+    setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
+    setSyncFailed(d.syncFailed ?? 0);
+    setSyncProblem(d.syncProblem ?? null);
+  }
+
+  function loadStatus() {
+    return fetch("/status", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json().then(applyStatusPayload) : undefined))
+      .catch(() => {});
   }
 
   useEffect(() => {
-    fetch("/status", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json().then(applyStatusPayload) : undefined))
-      .catch(() => {})
-      .finally(() => setStatusLoaded(true));
+    loadStatus().finally(() => setStatusLoaded(true));
   }, []);
+
+  // Emails are saved as they arrive, so the count grows until the sync is done.
+  useEffect(() => {
+    if (!syncing) return;
+    const timer = setInterval(loadStatus, 2000);
+    return () => clearInterval(timer);
+  }, [syncing]);
 
   useEffect(() => {
     function onVisibility() {
-      if (document.visibilityState !== "visible") return;
-      fetch("/status", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json().then(applyStatusPayload) : undefined))
-        .catch(() => {});
+      if (document.visibilityState === "visible") loadStatus();
     }
     // Fires when another tab changes who is signed in, even if this one stays visible.
     function onStorage(e: StorageEvent) {
@@ -343,30 +361,16 @@ export default function Dashboard() {
 
 
   async function handleSync() {
-    setSyncing(true);
-    setSyncError(null);
-    setSyncNeedsReauth(false);
-    setSyncDone(false);
+    setSyncProblem(null);
     try {
       const res = await apiFetch("/emails/sync", { method: "POST" });
       if (!res.ok) {
         const d = await res.json().catch(() => ({}));
         throw new Error(d.detail ?? `Server error ${res.status}`);
       }
-      const d = await res.json();
-      setEmailCount(d.total ?? d.synced ?? 0);
-      if (d.gmailAddress) setGmailEmail(d.gmailAddress);
-      else if (Array.isArray(d.accounts) && d.accounts[0]) setGmailEmail(d.accounts[0]);
-      if (d.reconnect?.length) {
-        setSyncNeedsReauth(true);
-        return;
-      }
-      setSyncDone(true);
-      setLastSyncedAt(new Date());
+      setSyncing(true);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : "Sync failed.");
-    } finally {
-      setSyncing(false);
+      setSyncProblem(err instanceof Error ? err.message : "Sync failed.");
     }
   }
 
@@ -637,10 +641,11 @@ export default function Dashboard() {
     if (!primaryEmail) return "Connect Gmail to get started";
     if (syncNeedsReauth) return "Google access expired · Reconnect Gmail to sync new mail";
     if (emailCount === 0 && !syncDone)
-      return `${primaryEmail} · Sync your inbox to index emails`;
+      return `${primaryEmail} · ${syncing ? "Syncing your inbox…" : "Sync your inbox to index emails"}`;
     const parts = [`${emailCount.toLocaleString()} emails indexed`];
-    if (lastSyncedAt) parts.push(`Last synced ${formatRelativeTime(lastSyncedAt)}`);
-    else if (syncDone) parts.push("Last synced just now");
+    if (syncing) parts.push("Syncing…");
+    else if (lastSyncedAt) parts.push(`Last synced ${formatRelativeTime(lastSyncedAt)}`);
+    if (!syncing && syncFailed > 0) parts.push(`${syncFailed} couldn't be downloaded`);
     return parts.join(" · ");
   })();
 
@@ -1229,14 +1234,14 @@ export default function Dashboard() {
                       <path d="M16 8v4h4" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
                     </svg>
                   </div>
-                  <h3 className="db-onboard-slide-title">Sync your inbox first</h3>
+                  <h3 className="db-onboard-slide-title">Your inbox syncs by itself</h3>
                   <p className="db-onboard-slide-desc">
-                    Click <strong>Sync</strong> in the top bar to import your Gmail emails. Mail Sherlock indexes them so you can search by meaning.
+                    Mail Sherlock imports your last 30 days of email, newest first, and indexes it so you can search by meaning. A big inbox takes a few minutes, but you can start asking right away. After that, it checks for new mail every 10 minutes.
                   </p>
                   <div className="db-onboard-slide-status">
                     {syncing && (
                       <span className="db-onboard-status-row is-syncing">
-                        <span className="db-onboard-spin" /> Syncing your emails…
+                        <span className="db-onboard-spin" /> Syncing your emails… {emailCount > 0 && `${emailCount.toLocaleString()} so far`}
                       </span>
                     )}
                     {!syncing && (emailCount > 0 || syncDone) && (

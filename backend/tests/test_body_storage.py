@@ -55,7 +55,7 @@ def test_chat_results_never_carry_bodies():
     metas = asyncio.run(meta_events())
     assert len(metas) == 2 and all('"results": [{' in m for m in metas)
     for meta in metas:
-        for field in backfill.BODY_FIELDS:
+        for field in (*backfill.BODY_FIELDS, "index_version"):
             assert f'"{field}"' not in meta
 
 

@@ -64,7 +64,7 @@ API base: **http://localhost:8000**
 | Method | How |
 |--------|-----|
 | Mock data | Set `ALLOW_SEED=1` in `backend/.env` (local development only), restart, then `POST .../emails/seed` |
-| Real Gmail | Browser OAuth, then `POST .../emails/sync` (steps below) |
+| Real Gmail | Browser OAuth; the first sync starts by itself (steps below) |
 
 ### Real Gmail (fetch your inbox into MongoDB)
 
@@ -75,7 +75,7 @@ API base: **http://localhost:8000**
 5. Start the backend on port **8000** (`python main.py` or `uvicorn ...`).  
 6. In a browser, open **`http://localhost:8000/auth/login`** (use `localhost`, not `127.0.0.1`, so it matches Google’s redirect URI). Sign in and allow access. You should see “Gmail connected!” and then the dashboard.  
 7. **Do not** restart the server between clicking “login” and finishing Google’s page if you use `--reload` in dev—the in-memory OAuth `state` can be lost on reload.  
-8. Click **Sync** on the dashboard to pull messages into MongoDB (up to **200** messages per account, from the last 30 days). MongoDB deletes stored mail 31 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
+8. The first sync starts when you sign in. It stores all your mail from the last 30 days, newest first, at about **80 emails a minute** (Gmail limits downloads), so a big inbox takes a few minutes. While you are signed in, the server then checks Gmail every 10 minutes: it adds new mail, updates read status, and deletes mail you deleted, trashed, or marked as spam. **Sync** on the dashboard does the same right away. MongoDB deletes stored mail 31 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
 
 If sync returns **401**, do step 6 again. If **login** returns **500** about missing credentials, add `credentials.json`. If Google shows **redirect_uri_mismatch**, fix the URI in Cloud Console to match step 2 exactly.
 

@@ -78,6 +78,7 @@ def sign_in(monkeypatch):
     monkeypatch.setattr(main, "Flow", FakeFlow)
     monkeypatch.setattr(main, "_load_credentials_config", dict)
     monkeypatch.setattr(main, "build", lambda *_, credentials, **__: FakeProfile(credentials.account))
+    monkeypatch.setattr(main, "start_sync", lambda *_: None)  # signing in starts one; tests run it when they need it
 
     def sign_in(address: str, browser: TestClient | None = None) -> TestClient:
         browser = browser or TestClient(main.app)

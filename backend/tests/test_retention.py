@@ -124,12 +124,12 @@ def test_sync_stores_the_window_and_never_downloads_deleted_mail_again():
         await main._start_mail_retention(db)
         await db["gmail_accounts"].insert_one({"email": PRIMARY, "owner_session": "alice", "token_json": "{}"})
         with harness.fake_google(main, {PRIMARY: gmail}):
-            return [
-                await main._sync_account_bulk(
-                    db, PRIMARY, harness.FakeCredentials(PRIMARY), max_results=200, owner_session="alice")
-                for _ in range(2)
-            ]
+            await main.sync_account(db, PRIMARY, "alice")
+            stored = await db["emails"].distinct("id")
+            gmail.get = None  # downloading anything now fails the sync
+            await main.sync_account(db, PRIMARY, "alice")
+        return stored, await db["gmail_accounts"].find_one({})
 
-    first, second = asyncio.run(scenario())
-    assert first == sum(e["account"] == PRIMARY and e["age_days"] <= 30 for e in EMAILS)
-    assert second == 0
+    stored, account = asyncio.run(scenario())
+    assert set(stored) == {e["id"] for e in EMAILS if e["account"] == PRIMARY and e["age_days"] <= 30}
+    assert account["sync_failed"] == 0 and account["sync_problem"] is None

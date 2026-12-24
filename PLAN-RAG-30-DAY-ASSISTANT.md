@@ -85,13 +85,13 @@ The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, p
 
 Picked up after the RAG stages, or sooner if a stage depends on it:
 
-- **Page-open reconciliation:** refresh on page entry, unread updates without refetching, deletion and Spam/Trash after sync, per-account locks, progress UI.
+- ~~**Page-open reconciliation**~~ Done 2026-12-24 as a background sync, every 10 minutes while the user is signed in.
 - **Retention:** cleanup of dependent turns. Mail and chunks already expire after 31 days.
 - **Server-owned conversations:** the server stores turns and builds prompt history; client text never enters a prompt.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists.
 - **Operations:** AWS and Atlas cost check, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups.
 
-**Before inviting real testers:** record the Gemini data-sharing decision (the live app already sends email content to Gemini), verify OAuth behaviour, and handle mail trashed after sync.
+**Before inviting real testers:** record the Gemini data-sharing decision (the live app already sends email content to Gemini) and verify OAuth behaviour.
 
 ## References
 
