@@ -1,7 +1,7 @@
 # Sherlock: 30-day email RAG, stage by stage
 
 Date: 2026-11-16  
-Status: Milestone 1 (PR #15) and Stages 0–3 done. Stage 5 next.
+Status: Milestone 1 (PR #15) and Stages 0–3 and 5 done. Stage 4 next.
 
 ## Purpose
 
@@ -70,14 +70,14 @@ The evaluation set is synthetic: `backend/evals/emails.json` (43 emails, 2 accou
 
 Each run reports pass/fail on the top 5, recall@5/@10, MRR and nDCG@10 on the top 10, whether expected facts reach the top 3 chunks of the right email and the prompt sent to Gemini, and latency. `evals.compare_results` diffs two runs.
 
-Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks. Facts that reach the prompt, measured since 2026-12-23: 16/25. The nine misses are the nine questions that pick the wrong email. Stage 3 added 55 reworded questions, so the baseline from here on is 65/90, MRR 0.786, nDCG@10 0.825, facts that reach the prompt 52/77.
+Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks. Facts that reach the prompt, measured since 2026-12-23: 16/25. The nine misses are the nine questions that pick the wrong email. Stage 3 added 55 reworded questions, which made the baseline 65/90, MRR 0.786, nDCG@10 0.825, facts that reach the prompt 52/77. After Stage 5 (search over chunks): 70/90, MRR 0.838, nDCG@10 0.866, facts 57/75. With Gemini, Stage 5 went from 72/90 to 77/90.
 
 The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, paraphrased questions for Stages 3–4 (55 added in Stage 3), near-duplicate threads for Stage 6, and answerable/unanswerable pairs for Stage 8. Ninety questions still can't settle small gaps, so check the uncertainty before picking a winner.
 
 ## Open decisions
 
 - **LangChain:** use it for embeddings and structured calls, or call `sentence-transformers` and Gemini directly. Direct calls show each step more clearly and add no dependency.
-- **Embedding model:** MiniLM stays for now. In Stage 3, BGE-small was slightly better by meaning alone but much worse in today's search, so Stage 5 tests it again.
+- ~~**Embedding model**~~ MiniLM, decided in Stage 5: BGE-small's lead was mostly within chance, and it takes about 1.8 times as long to encode.
 - **Reranker:** Gemini or a local cross-encoder, decided by Stage 6 measurements.
 - **Storage:** full bodies plus one vector per chunk need more Atlas space; check the tier before Stage 1 ships.
 

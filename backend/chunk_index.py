@@ -18,13 +18,13 @@ import numpy as np
 from pymongo.errors import PyMongoError
 
 from email_parser import mark_sections
-from embeddings import EMBEDDING_DIM, MODEL_NAME, cosine_similarity, count_tokens, encode
+from embeddings import EMBEDDING_DIM, MODEL_NAME, cosine_similarity, count_tokens, encode, vectors_from_bytes
 
 logger = logging.getLogger(__name__)
 
 EMAIL_CHUNKS = "email_chunks"
 
-CHUNKER_VERSION = "structural-v1"
+CHUNKER_VERSION = "structural-v2"
 # Saved on each email once its chunks are. When this changes, the next sync indexes stored mail again.
 INDEX_VERSION = f"{MODEL_NAME}/{CHUNKER_VERSION}"
 MODEL_MAX_TOKENS = 256  # all-MiniLM-L6-v2 truncates input beyond this
@@ -156,9 +156,9 @@ def context_header(doc: dict) -> str:
 def chunk_email(doc: dict) -> list[dict]:
     """Chunk spans for one email, plus the text each is embedded as."""
     body = doc.get("body") or ""
-    if not body.strip():
-        return []
     header = context_header(doc)
+    if not body.strip():  # nothing but attachments: still findable by subject and sender
+        return [{"start": 0, "end": 0, "section": "body", "text": "", "embed_text": header}]
     budget = min(TARGET_TOKENS, MODEL_MAX_TOKENS - SPECIAL_TOKENS - count_tokens(header))
     sections = doc.get("body_sections") or mark_sections(body)  # seed data has no stored sections
     spans = split_body(body, sections, budget)
@@ -194,7 +194,7 @@ def build_chunk_documents(emails: list[dict]) -> list[dict]:
         group = records[offset : offset + batch]
         vecs = encode([r.pop("embed_text") for r in group])
         for record, vec in zip(group, vecs):
-            record["embedding"] = vec.astype(np.float32).tolist()
+            record["embedding"] = vec.astype(np.float32).tobytes()
     return records
 
 
@@ -267,7 +267,7 @@ async def merged_chunk_body_for_query(
     clean = [
         r
         for r in rows
-        if isinstance(r.get("embedding"), list) and len(r["embedding"]) == EMBEDDING_DIM
+        if isinstance(r.get("embedding"), bytes) and len(r["embedding"]) == EMBEDDING_DIM * 4  # float32
     ]
     if not clean:
         return None, meta
@@ -279,8 +279,7 @@ async def merged_chunk_body_for_query(
         logger.warning("chunk query encode failed: %s", exc)
         return None, meta
 
-    mat = np.asarray([r["embedding"] for r in clean], dtype=np.float32)
-    scores = cosine_similarity(qvec, mat)
+    scores = cosine_similarity(qvec, vectors_from_bytes([r["embedding"] for r in clean]))
     sep = "\n\n---\n\n"
     # Spend the budget on the best chunks first, then put them in reading order. Cutting after
     # sorting would drop the best chunk when it comes late in a long email.

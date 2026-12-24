@@ -1,0 +1,70 @@
+{
+ "run_at": "2026-12-24",
+ "note": "MRR, MiniLM unless named. 443 emails = the 43 evaluation emails plus 400 generated look-alikes (receipts, shipping notices, tickets, talks). Gemini queries: the search queries Gemini wrote for the same questions. Offline, no rerank. Made with one-off scripts that aren't in the repo.",
+ "sets": {
+  "plain questions, 43 emails": 81,
+  "plain questions, 443 emails": 81,
+  "Gemini queries, 43 emails": 78,
+  "Gemini queries, 443 emails": 78,
+  "look-ups by number, 443 emails": 150,
+  "look-ups, number without its letters": 150
+ },
+ "mrr": {
+  "Old search": {
+   "plain questions, 43 emails": 0.786,
+   "plain questions, 443 emails": 0.704,
+   "Gemini queries, 43 emails": 0.827,
+   "Gemini queries, 443 emails": 0.76,
+   "look-ups by number, 443 emails": 0.64,
+   "look-ups, number without its letters": 0.399
+  },
+  "Meaning only": {
+   "plain questions, 43 emails": 0.809,
+   "plain questions, 443 emails": 0.763,
+   "Gemini queries, 43 emails": 0.849,
+   "Gemini queries, 443 emails": 0.76,
+   "look-ups by number, 443 emails": 0.409,
+   "look-ups, number without its letters": 0.33
+  },
+  "Keywords only": {
+   "plain questions, 43 emails": 0.719,
+   "plain questions, 443 emails": 0.689,
+   "Gemini queries, 43 emails": 0.891,
+   "Gemini queries, 443 emails": 0.887,
+   "look-ups by number, 443 emails": 1.0,
+   "look-ups, number without its letters": 1.0
+  },
+  "Rank fusion, equal": {
+   "plain questions, 43 emails": 0.759,
+   "plain questions, 443 emails": 0.742,
+   "Gemini queries, 43 emails": 0.86,
+   "Gemini queries, 443 emails": 0.819,
+   "look-ups by number, 443 emails": 0.638,
+   "look-ups, number without its letters": 0.719
+  },
+  "Rank fusion, keywords at 0.3": {
+   "plain questions, 43 emails": 0.796,
+   "plain questions, 443 emails": 0.782,
+   "Gemini queries, 43 emails": 0.863,
+   "Gemini queries, 443 emails": 0.804,
+   "look-ups by number, 443 emails": 0.493,
+   "look-ups, number without its letters": 0.517
+  },
+  "Scores added, keywords at 3 (chosen)": {
+   "plain questions, 43 emails": 0.838,
+   "plain questions, 443 emails": 0.826,
+   "Gemini queries, 43 emails": 0.895,
+   "Gemini queries, 443 emails": 0.852,
+   "look-ups by number, 443 emails": 1.0,
+   "look-ups, number without its letters": 1.0
+  },
+  "Chosen, with BGE": {
+   "plain questions, 43 emails": 0.855,
+   "plain questions, 443 emails": 0.834,
+   "Gemini queries, 43 emails": 0.912,
+   "Gemini queries, 443 emails": 0.88,
+   "look-ups by number, 443 emails": 1.0,
+   "look-ups, number without its letters": 1.0
+  }
+ }
+}

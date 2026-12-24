@@ -347,7 +347,7 @@ def facts_in_top_chunks(main, q: dict, fakes: dict[str, FakeGmail]) -> list[bool
     chunks = chunk_index.build_chunk_documents(docs)
     if not chunks:
         return [False] * len(facts)
-    vectors = np.asarray([c["embedding"] for c in chunks], dtype=np.float32)
+    vectors = chunk_index.vectors_from_bytes([c["embedding"] for c in chunks])
     scores = chunk_index.cosine_similarity(chunk_index.encode([q["question"]])[0], vectors)
     top = [_normalize(chunks[i]["text"]) for i in np.argsort(scores)[::-1][:FACT_CHUNKS]]
     return [any(_normalize(fact) in text for text in top) for fact in facts]

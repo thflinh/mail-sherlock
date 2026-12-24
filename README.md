@@ -100,7 +100,7 @@ For a **small team**, adding Test users is enough; for **public** distribution, 
 
 First run downloads the sentence-transformer model (~90MB+); startup can take a minute.
 
-**Search speed:** Each email’s embedding is computed **once** when you **`POST /emails/seed`** or **`POST /emails/sync`** and stored in MongoDB. **`POST /ask`** then only encodes your query, so search is much faster than re-encoding every message each time. Re-run seed/sync after upgrading this logic so stored docs include `embedding`.
+**Search speed:** Each email is split into chunks, and each chunk’s embedding is computed **once** when you **`POST /emails/seed`** or **`POST /emails/sync`** and stored in MongoDB. **`POST /ask`** then only encodes your query, so search is much faster than re-encoding every message each time. After an upgrade that changes chunks or the model, the next sync redoes stored mail by itself; re-run seed for mock data.
 
 ## 2. Web UI
 

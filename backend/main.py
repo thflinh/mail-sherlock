@@ -7,7 +7,6 @@ from contextlib import asynccontextmanager
 from typing import Literal, Optional
 import html
 import json
-import numpy as np
 import os
 import uuid
 from pathlib import Path
@@ -29,19 +28,11 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.errors import DuplicateKeyError, PyMongoError
-from rank_bm25 import BM25Okapi
 
 from db import connect_db, close_db, get_db
 from email_parser import parse_message
 from email_scope import MAIL_TTL, WINDOW, eligible_filter
-from embeddings import (
-    add_embeddings_inplace,
-    cosine_similarity,
-    document_search_text,
-    field_embeddings_ready,
-    encode,
-    warmup,
-)
+from embeddings import encode, warmup
 from agent_search import understand_query_async, rerank_async
 from agent import (
     stream_call as agent_stream_call,
@@ -56,6 +47,7 @@ from reader import get_email_for_reader
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
 from passage_select import body_for_llm, log_rag_passage_context
+from retrieval import rank_emails
 
 logger = logging.getLogger(__name__)
 
@@ -318,10 +310,9 @@ def _sync_problem(exc: Exception) -> str:
 
 
 async def _store_emails(db, session_id: str, emails: list[dict]) -> None:
-    """Save emails with their vectors and chunks."""
+    """Save emails and their chunks."""
     if not emails:
         return
-    await asyncio.to_thread(add_embeddings_inplace, emails)
     ops = [UpdateOne({"id": e["id"], "owner_session": session_id}, {"$set": e}, upsert=True) for e in emails]
     await db["emails"].bulk_write(ops, ordered=False)
     await rebuild_chunks_for_emails(db, emails)
@@ -839,7 +830,7 @@ def _build_chat_context_dict(
 
 # Stored parsing output. Prompts read it from the database; result lists sent to the browser
 # never carry it (the reader panel fetches its own copy).
-_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version")
+_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version", "passage")
 
 
 def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
@@ -1006,10 +997,17 @@ async def _semantic_search(
         if within is not None:
             scope["id"] = {"$in": within}
         try:
-            # Bodies stay out of ranking for now: search scores subject, snippet, and the stored
-            # body embedding. Answer paths load the body of the email they use.
+            # Search reads chunks instead of bodies. Answer paths load the body of the email they use.
+            # emb_subject and emb_body are on mail stored before search used chunks.
             candidates = await db["emails"].find(
-                scope, {"_id": 0, "owner_session": 0, "body": 0, "body_sections": 0}
+                scope, {"_id": 0, "owner_session": 0, "body": 0, "body_sections": 0, "emb_subject": 0, "emb_body": 0}
+            ).to_list(length=None)
+            # Chunks have no scope of their own, so take only those of the emails above. Vectors from
+            # an older model can't be compared with the query's, so mail not indexed again yet has none.
+            indexed = [e["id"] for e in candidates if e.get("index_version") == INDEX_VERSION]
+            chunks = await db["email_chunks"].find(
+                {"ingest_key": session_id, "email_id": {"$in": indexed}},
+                {"_id": 0, "email_id": 1, "text": 1, "embedding": 1},
             ).to_list(length=None)
         except PyMongoError as e:
             raise HTTPException(
@@ -1025,70 +1023,18 @@ async def _semantic_search(
                 "intent": intent,
             }
 
-        query_vec = encode([search_q])[0]
-        focus = (intent.get("search_focus") or "any").lower()
-
-        if field_embeddings_ready(candidates):
-            subj_vecs = np.asarray([e["emb_subject"] for e in candidates], dtype=np.float32)
-            body_vecs = np.asarray([e["emb_body"]    for e in candidates], dtype=np.float32)
-            subj_scores = cosine_similarity(query_vec, subj_vecs)
-            body_scores = cosine_similarity(query_vec, body_vecs)
-            if focus == "subject":
-                sem_scores = 0.8 * subj_scores + 0.2 * body_scores
-            elif focus == "body":
-                sem_scores = 0.2 * subj_scores + 0.8 * body_scores
-            elif focus == "sender":
-                sem_scores = subj_scores  # a matching sender is boosted below
-            else:
-                sem_scores = 0.5 * subj_scores + 0.5 * body_scores
-        else:
-            bodies = [document_search_text(e) for e in candidates]
-            sem_scores = cosine_similarity(query_vec, encode(bodies))
-
-        # ── BM25 hybrid scoring ──────────────────────────────────────────────
-        # Semantic search misses exact matches (order numbers, names, IDs).
-        # BM25 covers those gaps; blend 70% semantic + 30% keyword.
-        # Built per request: the candidate set changes with filters and new mail, and a cache
-        # keyed on anything less than the exact set scores the wrong emails.
-        tokenized_corpus = [
-            (e.get("subject", "") + " " + e.get("snippet", "")).lower().split()
-            for e in candidates
-        ]
-        bm25 = BM25Okapi(tokenized_corpus)
-        bm25_scores = np.array(bm25.get_scores(search_q.lower().split()), dtype=np.float32)
-
-        sem_max  = float(sem_scores.max())  or 1.0
-        bm25_max = float(bm25_scores.max()) or 1.0
-        scores = (
-            0.7 * (sem_scores  / sem_max) +
-            0.3 * (bm25_scores / bm25_max)
-        )
-
-        # Boost score for emails containing extracted keywords
-        if keywords:
-            for idx, email in enumerate(candidates):
-                text = (email.get("subject", "") + " " + email.get("body", "")).lower()
-                boost = sum(0.15 for kw in keywords if kw in text)
-                scores[idx] += boost
-
-        if sender_hint:
-            for idx, email in enumerate(candidates):
-                if sender_hint in (email.get("sender") or "").lower():
-                    scores[idx] += _SENDER_BOOST
-
-        # Fetch top-15 by cosine score, then re-rank with Gemini for true relevance
-        pre_k = min(15, len(candidates))
-        top_indices = np.argsort(scores)[::-1][:pre_k]
-        pre_results = []
-        for i in top_indices:
-            row = {k: v for k, v in candidates[i].items() if k != "embedding"}
-            row["score"] = round(float(scores[i]), 4)
-            pre_results.append(row)
+        ranked = await asyncio.to_thread(rank_emails, search_q, encode([search_q])[0], candidates, chunks)
+        for email, (score, passage) in zip(candidates, ranked):
+            if sender_hint and sender_hint in (email.get("sender") or "").lower():
+                score += _SENDER_BOOST
+            email["score"], email["passage"] = round(score, 4), passage
+        # The reranker orders the best 15 by reading each one's best chunk.
+        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:15]
 
         results = await rerank_async(search_q, pre_results, top_k, keywords=keywords)
         if logger.isEnabledFor(logging.DEBUG) and results:
             tops = [round(float(x.get("score", 0)), 4) for x in results[:5]]
-            logger.debug("semantic_search pre_k=%s top_scores=%s", pre_k, tops)
+            logger.debug("semantic_search pre_k=%s top_scores=%s", len(pre_results), tops)
         return {
             "results": results,
             "gmailAuthEmail": gmail_auth_email,
@@ -1638,14 +1584,11 @@ async def seed_emails(request: Request, response: Response):
         sent = now - (newest - datetime.fromisoformat(e["date"]))
         e["message_timestamp"] = sent
         e["date"] = sent.strftime("%Y-%m-%d")
-    loop = asyncio.get_running_loop()
-    await loop.run_in_executor(None, add_embeddings_inplace, emails)
-    await loop.run_in_executor(None, assign_labels_bulk, emails)
+    await asyncio.to_thread(assign_labels_bulk, emails)
     try:
         await db["email_chunks"].delete_many({"ingest_key": session_id})
         await db["emails"].delete_many({"owner_session": session_id})
-        await db["emails"].insert_many(emails)
-        await rebuild_chunks_for_emails(db, emails)
+        await _store_emails(db, session_id, emails)
     except PyMongoError as e:
         raise HTTPException(
             status_code=503,

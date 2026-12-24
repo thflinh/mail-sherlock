@@ -106,9 +106,8 @@ def test_the_whole_window_is_stored_and_a_second_sync_does_no_work(db, monkeypat
     def no_work(*_):
         raise AssertionError("nothing changed")
 
-    for module, name in ((main, "add_embeddings_inplace"), (main, "rebuild_chunks_for_emails"),
-                         (main, "_store_emails")):
-        monkeypatch.setattr(module, name, no_work)
+    for name in ("rebuild_chunks_for_emails", "_store_emails"):
+        monkeypatch.setattr(main, name, no_work)
     assert sync(db, gmail)["sync_problem"] is None
     assert gmail.downloads == []
 
@@ -242,12 +241,10 @@ def test_an_email_whose_chunks_were_not_saved_gets_them_next_time(db, monkeypatc
 def test_a_new_index_version_indexes_stored_mail_again(db, monkeypatch):
     gmail = Mailbox(3)
     sync(db, gmail)
-    asyncio.run(db["emails"].update_many({}, {"$set": {"emb_body": "from the old model"}}))
     asyncio.run(db["email_chunks"].update_many({}, {"$set": {"text": "from the old chunker"}}))
     monkeypatch.setattr(main, "INDEX_VERSION", "new-model/new-chunker")
     sync(db, gmail)
     assert gmail.downloads == [] and chunk_ids(db) == sorted(emails(db))
-    assert all(d["emb_body"] == main.encode([d["body"]])[0].tolist() for d in emails(db).values())
     assert not asyncio.run(db["email_chunks"].count_documents({"text": "from the old chunker"}))
     assert {d["index_version"] for d in emails(db).values()} == {"new-model/new-chunker"}
 

@@ -15,11 +15,11 @@ def test_fixtures_ingest_through_the_sync_path():
     async def scenario():
         db = AsyncMongoMockClient()["test"]
         await harness.ingest(main, db, emails, datetime.now(UTC))
-        return await db["emails"].find({"owner_session": harness.SESSION_ID}).to_list(length=None)
+        return [await db[name].find({}).to_list(length=None) for name in ("emails", "email_chunks")]
 
-    stored = asyncio.run(scenario())
-    assert {d["id"] for d in stored} == {e["id"] for e in emails}
-    assert all(len(d["emb_subject"]) == 384 for d in stored)
+    stored, chunks = asyncio.run(scenario())
+    assert {d["id"] for d in stored} == {c["email_id"] for c in chunks} == {e["id"] for e in emails}
+    assert all(len(c["embedding"]) == 384 * 4 for c in chunks)  # float32
 
 
 def test_every_question_runs_through_the_chat_path():

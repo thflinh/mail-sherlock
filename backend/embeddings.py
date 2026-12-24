@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 
 # BAAI/bge-base-en-v1.5 — retrieval-optimised, outperforms MiniLM on search benchmarks.
@@ -6,6 +8,7 @@ EMBEDDING_DIM: int = 384
 MODEL_NAME = "all-MiniLM-L6-v2"
 
 _model = None
+_counting_tokenizer = None
 
 
 def _get_model():
@@ -23,9 +26,19 @@ def encode(texts: list[str]) -> np.ndarray:
     )
 
 
+def vectors_from_bytes(stored: list[bytes]) -> np.ndarray:
+    """Vectors saved with .tobytes(), one per row. MongoDB reads bytes about ten times faster than lists."""
+    return np.frombuffer(b"".join(stored), dtype=np.float32).reshape(-1, EMBEDDING_DIM)
+
+
 def count_tokens(text: str) -> int:
     """Tokens the embedding model sees for `text`, not counting [CLS]/[SEP]."""
-    return len(_get_model().tokenizer(text, add_special_tokens=False)["input_ids"])
+    global _counting_tokenizer
+    if _counting_tokenizer is None:
+        # A copy, because counting turns off the padding and truncation that encode() turns on. Sharing
+        # one tokenizer made a search fail ("Already borrowed") while a sync was chunking emails.
+        _counting_tokenizer = copy.deepcopy(_get_model().tokenizer)
+    return len(_counting_tokenizer(text, add_special_tokens=False)["input_ids"])
 
 
 def cosine_similarity(query_vec: np.ndarray, email_vecs: np.ndarray) -> np.ndarray:
@@ -33,45 +46,6 @@ def cosine_similarity(query_vec: np.ndarray, email_vecs: np.ndarray) -> np.ndarr
     return email_vecs @ query_vec
 
 
-def document_search_text(doc: dict) -> str:
-    """Build corpus text for embedding.
-
-    Subject carries ~10x more signal than body for search, so we repeat it 3x
-    to tilt the embedding space toward it without losing body context.
-    """
-    subject = doc.get("subject") or ""
-    sender = doc.get("sender") or ""
-    body = (doc.get("body") or "")[:500]
-    return f"{subject}. {subject}. {subject}. From: {sender} {body}"
-
-
-def add_embeddings_inplace(docs: list[dict]) -> None:
-    """Compute and store 2 separate embeddings per doc for field-weighted retrieval.
-
-    Stores:
-      emb_subject  — subject only (high signal for topic queries)
-      emb_body     — first 1000 chars of body (for "what did X say?" queries)
-    """
-    if not docs:
-        return
-    subjects = [d.get("subject") or "" for d in docs]
-    bodies   = [(d.get("body") or "")[:1000] for d in docs]
-
-    emb_subj = encode(subjects)
-    emb_body = encode(bodies)
-
-    for i, d in enumerate(docs):
-        d["emb_subject"] = emb_subj[i].astype(np.float32).tolist()
-        d["emb_body"]    = emb_body[i].astype(np.float32).tolist()
-
 def warmup() -> None:
     """Load the model into memory now so the first search request is instant."""
     _get_model()
-
-
-def field_embeddings_ready(docs: list[dict]) -> bool:
-    """True if docs have the 3-field embedding structure from the current schema."""
-    return all(
-        isinstance(d.get("emb_subject"), list) and len(d["emb_subject"]) == EMBEDDING_DIM
-        for d in docs
-    )

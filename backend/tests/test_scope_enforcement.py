@@ -91,11 +91,9 @@ def test_search_reads_past_the_first_1000_emails(monkeypatch):
     sent = datetime.now(UTC) - timedelta(days=1)
     subjects = [f"Weekly status update {i}" for i in range(1200)]
     subjects[1150] = "Zebra crossing permit approved"
-    vectors = main.encode(subjects)  # looked up at call time, so this is the tests' fake encoder
     docs = [
         {"id": f"bulk-{i}", "owner_session": harness.SESSION_ID, "accountEmail": PRIMARY,
-         "message_timestamp": sent, "subject": s, "snippet": "", "sender": "city@example.com",
-         "emb_subject": vectors[i].tolist(), "emb_body": vectors[i].tolist()}
+         "message_timestamp": sent, "subject": s, "snippet": "", "sender": "city@example.com"}
         for i, s in enumerate(subjects)
     ]
     query = "zebra crossing permit"
@@ -124,7 +122,8 @@ def test_seeded_mock_emails_land_inside_the_window(monkeypatch):
         monkeypatch.setattr(main, "get_db", lambda: db)
         inserted = (await main.seed_emails(None, None))["inserted"]
         visible = await db["emails"].count_documents(main.eligible_filter(harness.SESSION_ID, []))
-        return inserted, visible
+        indexed = await db["email_chunks"].distinct("email_id")
+        return inserted, visible, len(indexed)
 
-    inserted, visible = asyncio.run(scenario())
-    assert inserted > 0 and visible == inserted
+    inserted, visible, indexed = asyncio.run(scenario())
+    assert inserted > 0 and visible == indexed == inserted

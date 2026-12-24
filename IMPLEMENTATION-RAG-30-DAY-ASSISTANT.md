@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–3 done. Stage 5 next.
+Status: Milestone 1 and Stages 0–3 and 5 done. Stage 4 next.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -130,7 +130,7 @@ email_chunks:
   3. Replace chunks with deterministic idempotent writes.
   4. Validate count and dimensions, then mark `ready` with the indexed hash and version.
   5. On failure leave `indexing`/`failed`; retry on the next sync even when the hash matches.
-- [ ] Retrieval excludes non-ready parents. Moved to Stage 5, which is when search starts to depend on chunks.
+- [x] Retrieval excludes non-ready parents (done in Stage 5: they are matched by their words only).
 - [x] Index: unique scoped email ID.
 - [x] Chunks: lookups on owner and email. No unique parent/ordinal index, because one sync runs per user and replaces an email's chunks as a whole. Never merge users because account addresses match.
 - [x] Compare models of the same size: MiniLM baseline, `bge-small-en-v1.5`, `e5-small-v2` (needs `query:`/`passage:` prefixes). A model change bumps the index version and re-embeds.
@@ -138,7 +138,7 @@ email_chunks:
 
 Done with the sync rework, 2026-12-24: `index_version` is saved on an email only after its chunks are, so a sync that stops halfway is repaired by the next one from the stored body, and a new model or chunker version re-indexes stored mail by itself. It replaces the status fields above unless retrieval turns out to need them.
 
-**Model comparison, 2026-12-24: keep MiniLM for now, and test BGE again in Stage 5.**
+**Model comparison, 2026-12-24: keep MiniLM for now, and test BGE again in Stage 5.** (Stage 5 kept MiniLM.)
 
 The first 35 questions were too few to decide: the models differed by about two questions. They also reuse the emails' own words, which flatters keyword search. So 55 reworded questions were added (90 in total, 50 dev / 40 heldout).
 
@@ -169,6 +169,8 @@ Done after Stage 5. Now: `agent_search` asks Gemini for mode, filters, sender, d
 - [ ] HyDE: draft a hypothetical matching email and embed it for the dense branch only.
 - [ ] Skip the model call for deterministic cases (chips only, exact identifiers).
 - [ ] Put each technique behind a flag; measure its delta, added latency, and Gemini calls.
+- [ ] Fix what Stage 5's live run showed: two questions were taken for chitchat ("How do I tell the dentist I'm coming?"), "next week" and "on the weekend" became `date_hint: last_week`, and one clear question got a clarifying question back.
+- [ ] Drop `search_focus` from the prompt. Nothing reads it since Stage 5; it stayed because any prompt change needs a new live run.
 
 Model output never supplies ownership or widens the 30-day scope.
 
@@ -176,34 +178,47 @@ Acceptance: each technique's delta committed; only the ones that help stay on.
 
 ## 8. Stage 5 — Retrieval
 
-Now: dense + BM25 over email previews (subject, snippet, first 1,000 characters), plus keyword and sender boosts.
+Search ranks every in-scope chunk by meaning (vector similarity) and by keywords (BM25), adds the two scores, and ranks an email by its best chunk.
 
-Stage 3's comparison already tried some of this, on 80 questions (55 reworded). MRR:
+- [x] `retrieval.py` ranks the chunks of the emails that `eligible_filter()` allows. Mail whose `index_version` isn't current has no usable vectors, so it is matched by the words in its subject and snippet until the next sync.
+- [x] Dense branch: exact NumPy dot product on normalized vectors. Vectors are stored as bytes, which MongoDB reads about ten times faster than lists.
+- [x] Sparse branch: BM25 over chunk text plus subject and sender. Identifiers are kept whole and in parts, so both "LO-58213" and "58213" work. Stop words in the query are ignored.
+- [x] Fusion: rank fusion lost to adding the scores, so it isn't used. Meaning is stretched to 0–1, keywords are the share of the most the query could score, and keywords weigh 3.
+- [x] Aggregate chunks to emails by the best chunk. The sum of the top two was much worse, because it favours emails with several chunks.
+- [x] Hard filters and sender boost kept. The boost for Gemini's `keywords` is gone: it only ever saw subjects, and BM25 covers it.
+- [x] The reranker reads each email's best chunk instead of its first 200 characters.
+- [x] MiniLM kept. With the new scoring BGE leads by 0.01 to 0.03 MRR, mostly within chance, for about 1.8 times the encoding time.
+- [ ] Caching: not needed yet. A search takes about 0.1 s for 500 emails and 0.55 s for 3,000 on a laptop with a local database, not counting Gemini or the query's embedding (about 30 ms). Measure again on the server.
 
-| | MiniLM, all | MiniLM, reworded | BGE, all | BGE, reworded |
-| --- | --- | --- | --- | --- |
-| Today's search | 0.777 | 0.785 | 0.619 | 0.548 |
-| Meaning only | 0.814 | 0.798 | 0.855 | 0.844 |
-| BM25 only | 0.583 | 0.466 | 0.583 | 0.466 |
-| BM25 only, no stop words | 0.685 | 0.602 | 0.685 | 0.602 |
-| Equal rank fusion | 0.753 | 0.692 | 0.739 | 0.656 |
-| Equal rank fusion, no stop words | 0.782 | 0.732 | 0.808 | 0.755 |
-| Fusion with BM25 at 0.3, no stop words | 0.793 | 0.758 | 0.808 | 0.757 |
+MRR of the options, before rerank. The larger mailbox adds 400 generated look-alikes (receipts, shipping notices, tickets), because a real one is full of them:
 
-- Equal rank fusion helps when a question uses the email's own words (MiniLM 0.851 → 0.888) and hurts when it is reworded (0.798 → 0.692). So it isn't a safe default, and it has to beat meaning only.
-- Dropping stop words from BM25 helped in every pair compared.
-- With MiniLM, the gaps between today's search, meaning only, and fusion could all be chance. The biggest gain measured over today's search is BGE by meaning only: +0.07 MRR, 95% range +0.01 to +0.13.
+| | Questions, 43 emails | Questions, 443 emails | Gemini's queries, 43 | Gemini's queries, 443 | By order number, 443 |
+| --- | --- | --- | --- | --- | --- |
+| Old search | 0.786 | 0.704 | 0.827 | 0.760 | 0.640 |
+| Meaning only | 0.809 | 0.763 | 0.849 | 0.760 | 0.409 |
+| Keywords only | 0.719 | 0.689 | 0.891 | 0.887 | 1.000 |
+| Rank fusion, equal | 0.759 | 0.742 | 0.860 | 0.819 | 0.638 |
+| Rank fusion, keywords at 0.3 | 0.796 | 0.782 | 0.863 | 0.804 | 0.493 |
+| **Scores added, keywords at 3** | **0.838** | **0.826** | **0.895** | **0.852** | **1.000** |
+| The same, with BGE | 0.855 | 0.834 | 0.912 | 0.880 | 1.000 |
 
-- [ ] `retrieval.py` loads all ready in-scope chunks through `eligible_filter()`. Ready means the email's `index_version` is current; decide what search does with mail that isn't ready yet.
-- [ ] Dense branch: exact NumPy dot product on normalized vectors.
-- [ ] Sparse branch: BM25 over chunk text plus subject and sender; the tokenizer keeps identifiers intact and drops stop words.
-- [ ] Fuse with reciprocal-rank fusion, `1 / (60 + rank)`, up to 40 hits per branch. Compare with a lower BM25 weight and with weighted score fusion. Tune on dev, judge on heldout.
-- [ ] Aggregate chunks to emails for find results: best chunk score, compared with the sum of the top two.
-- [ ] Keep Milestone 1's hard filters and sender boost.
-- [ ] Compare dense-only, BM25-only, and hybrid, with MiniLM and with BGE.
-- [ ] Add caching only after this is correct; key it by the scoped chunk set, filters, and versions, and invalidate on writes.
+- Meaning only looked best in Stage 3, but only because 43 emails have few look-alikes. It can't tell one order number from another.
+- Keywords do much better on Gemini's queries than on the questions, because Gemini adds synonyms. Stage 4 should keep that.
 
-Acceptance: q11–q14 found; scope tests pass; comparison committed against the 90-question baseline from Stage 3.
+Result on the 90 questions, before → after:
+
+| | Offline | Live (Gemini query and rerank) |
+| --- | --- | --- |
+| Passed | 65 → 70 | 72 → 77 |
+| Heldout passed | 28 → 29 of 40 | 30 → 33 of 40 |
+| MRR | 0.786 → 0.838 | 0.870 → 0.917 (95% range of the change: 0.00 to +0.10) |
+| Facts that reach the prompt | 52/77 → 57/75 | 58/76 → 62/75 |
+
+Results: `evals/results/2026-12-24-stage5-chunks.json` (offline), `-stage5-live.json` against `-stage3-live.json`, and `-stage5-fusion.json` for the options. The options were compared with one-off scripts that aren't in the repo. All mail is synthetic.
+
+Of the 13 live failures, 7 have the right email at rank 2 or 3, and in 6 of those the winner is from the same conversation (Stage 6). The other 6 come from query understanding (Stage 4).
+
+Acceptance met: q11–q14 found; scope tests pass; comparison committed against the 90-question baseline from Stage 3.
 
 ## 9. Stage 6 — Reranking
 
@@ -266,7 +281,7 @@ Before inviting real testers: record the Gemini data-sharing decision and verify
 - [x] Stage 1: full parsed bodies stored.
 - [x] Stage 2: structural chunks for synced mail.
 - [x] Stage 3: chunk embeddings reused and repairable; model comparison.
-- [ ] Stage 5: hybrid chunk retrieval with rank fusion.
+- [x] Stage 5: hybrid chunk retrieval, with added scores instead of rank fusion.
 - [ ] Stage 4: measured query rewriting techniques.
 - [ ] Stage 6: reranker chosen by measurement.
 - [ ] Stage 7: multi-email evidence within a token budget.
