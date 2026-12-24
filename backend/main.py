@@ -69,6 +69,8 @@ OAUTH_ERROR_FILE = Path(__file__).parent / "static" / "oauth_error.html"
 
 OWNER_SESSION_COOKIE = os.getenv("OWNER_SESSION_COOKIE", "ms_owner_session")
 SESSION_COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(60 * 60 * 24 * 400)))
+# Local development only: turns on /emails/seed and lets search run without a connected Gmail.
+ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 
 
 def _token_doc_id(session_id: str) -> str:
@@ -638,32 +640,28 @@ def landing_page():
 
 
 @app.post("/auth/logout")
-async def auth_logout(request: Request):
-    """Remove the current user's OAuth tokens and Gmail accounts.
+async def auth_logout(request: Request, response: Response):
+    """Remove the current user's OAuth tokens and Gmail accounts, and end their session.
 
     Only removes rows belonging to the current session — other users are unaffected.
-    Does NOT delete indexed emails — those stay cached for a potential re-connect.
+    Does NOT delete indexed emails, chats, or events. The next sign-in gets a new session ID,
+    so it can't open them.
     """
     session_id = await _resolve_session_optional(request)
+    if not session_id:
+        # Leave the cookie alone: a form on another site can post here without sending it, and
+        # clearing it would sign the user out.
+        return {"ok": True}
     db = get_db()
 
-    if session_id:
-        # Remove only this user's Gmail account rows from the shared array
-        doc = await db["settings"].find_one({"_id": ACCOUNTS_DOC_ID})
-        rows = (doc or {}).get("accounts") or []
-        kept = [r for r in rows if r.get("session_id") != session_id]
-        await db["settings"].update_one(
-            {"_id": ACCOUNTS_DOC_ID},
-            {"$set": {"accounts": kept}},
-            upsert=True,
-        )
-        await db["settings"].delete_one({"_id": _token_doc_id(session_id)})
-        await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
-    else:
-        # No session — clear legacy single-user docs
-        await db["settings"].delete_one({"_id": ACCOUNTS_DOC_ID})
-        await db["settings"].delete_one({"_id": TOKEN_DOC_ID})
-        await db["settings"].delete_one({"_id": "active_account"})
+    # One atomic update, so signing out can't overwrite another user's change to the shared array
+    await db["settings"].update_one(
+        {"_id": ACCOUNTS_DOC_ID},
+        {"$pull": {"accounts": {"session_id": session_id}}},
+    )
+    await db["settings"].delete_one({"_id": _token_doc_id(session_id)})
+    await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
+    response.delete_cookie(OWNER_SESSION_COOKIE)
 
     if TOKEN_FILE.exists():
         try:
@@ -1134,7 +1132,8 @@ async def _semantic_search(
     connected_accounts = await _list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
     q = query_text.strip()
-    if not q:
+    # /ask has no check of its own: without Gmail there is nothing to search, so skip Gemini.
+    if not q or not (connected_accounts or ALLOW_SEED):
         return {"results": [], "gmailAuthEmail": gmail_auth_email, "accounts": connected_accounts}
 
     try:
@@ -1316,11 +1315,17 @@ async def _chat_stream(req: ChatRequest, session_id: str):
     prior_ok = req.context is not None and _context_matches_request(req.context, req.top_k, filters)
 
     db = get_db()
-    connected_accounts, intent = await asyncio.gather(
-        _list_connected_emails(db, session_id=session_id),
-        understand_query_async(query_text, history=history),
-    )
+    connected_accounts = await _list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
+    if not connected_accounts and not ALLOW_SEED:
+        # Checked before any Gemini call, so visitors without Gmail can't use up the quota.
+        yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": None,
+                    "clarification": None, "gmailAuthEmail": None,
+                    "accounts": [], "context": None})
+        yield _sse({"type": "token", "text": "Connect your Gmail account first, then I can search your emails."})
+        yield _sse({"type": "done"})
+        return
+    intent = await understand_query_async(query_text, history=history)
 
     if intent.get("needs_clarification"):
         ctx_out = req.context.model_dump() if prior_ok else None
@@ -1675,8 +1680,12 @@ async def new_chat_conversation(request: Request, response: Response):
 
 
 @app.post("/chat/history")
-async def save_chat_history(request: Request, response: Response, body: dict):
-    session_id = await _resolve_session(request, response)
+async def save_chat_history(request: Request, body: dict):
+    # Never start a session here: a reply that ends after sign-out would save the old user's chat
+    # into it, and the next person on this browser would see it.
+    session_id = await _resolve_session_optional(request)
+    if not session_id:
+        raise HTTPException(status_code=401, detail="Signed out. This chat was not saved.")
     conv_id = body.get("conv_id")
     messages = body.get("messages") or []
     db = get_db()
@@ -1951,7 +1960,9 @@ async def sync_emails(request: Request, response: Response):
 
 @app.post("/emails/seed")
 async def seed_emails(request: Request, response: Response):
-    """Load mock emails into MongoDB (run once to populate)."""
+    """Replace the caller's emails with mock ones. Local development only."""
+    if not ALLOW_SEED:
+        raise HTTPException(status_code=403, detail="Seeding is off. Set ALLOW_SEED=1 to allow it.")
     db = get_db()
     session_id = await _resolve_session(request, response)
     path = Path(__file__).parent / "emails.json"
@@ -1973,8 +1984,6 @@ async def seed_emails(request: Request, response: Response):
         await db["emails"].delete_many({"owner_session": session_id})
         await db["emails"].insert_many(emails)
         await rebuild_chunks_for_emails(db, emails)
-        await db["settings"].delete_one({"_id": SETTINGS_DOC_ID})
-        await db["settings"].delete_one({"_id": ACCOUNTS_DOC_ID})
     except PyMongoError as e:
         raise HTTPException(
             status_code=503,
