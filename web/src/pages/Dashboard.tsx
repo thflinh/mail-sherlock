@@ -615,8 +615,10 @@ export default function Dashboard({ navigate }: Props) {
     return parts.join(" · ");
   })();
 
+  // Builds React text, never HTML: messages can quote email subjects, and anyone can send those.
+  // split() puts the captured bold parts at odd indexes.
   function formatContent(text: string) {
-    return text.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
   }
 
   const canSearch = statusLoaded && !!primaryEmail;
@@ -739,6 +741,8 @@ export default function Dashboard({ navigate }: Props) {
                     await fetch("/auth/logout", { method: "POST" }).catch(() => {});
                     localStorage.removeItem("mailSherlockAuthToken");
                     navigate("landing");
+                    // Drop this user's data from memory, and stop any reply that is still streaming.
+                    window.location.reload();
                   }}
                 >
                   <span className="db-avatar-item-icon">
@@ -952,7 +956,7 @@ export default function Dashboard({ navigate }: Props) {
                   </div>
                 )}
                 <div className={`db-bubble ${msg.role}`}>
-                  <span dangerouslySetInnerHTML={{ __html: formatContent(msg.content) }} />
+                  <span>{formatContent(msg.content)}</span>
 
                   {(() => {
                     if (!msg.results || msg.results.length === 0) return null;
