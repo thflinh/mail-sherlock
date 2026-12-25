@@ -28,7 +28,7 @@ export default function Privacy() {
         <div className="ls-card ls-doc-card">
           <p className="ls-card-eyebrow">Legal</p>
           <p className="ls-card-title">Privacy Policy</p>
-          <p className="ls-card-sub">Effective date: December 24, 2026</p>
+          <p className="ls-card-sub">Effective date: December 25, 2026</p>
 
           <div className="ls-doc-content">
             <h3>1. Who we are</h3>
@@ -45,7 +45,7 @@ export default function Privacy() {
             </p>
             <p>
               While you are signed in, we check your Gmail every 10 minutes and store your emails from the last
-              30 days in our database: sender, subject, date, text, read status, labels, and attachment names.
+              30 days in our database: sender, recipients, subject, date, text, read status, labels, and attachment names.
               We do not store the attachments themselves. We also store a search index built from that text,
               your Gmail address, and the access token Google gives us.
             </p>
@@ -59,6 +59,10 @@ export default function Privacy() {
               Anthropic's Claude API processes some of this data for us. When you ask a question, we send it the
               question, the recent messages in that chat, and the relevant parts of your emails. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
+              If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
+              date, and text of your emails from the last 30 days and of new ones as they arrive, except those Gmail
+              marks as promotions or social. It finds what you have to do in them, and we store that with the sentence
+              it comes from.
               Anthropic handles this data under
               its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>.
             </p>
@@ -74,7 +78,9 @@ export default function Privacy() {
             <h3>5. Retention and deletion</h3>
             <p>
               We delete each email and its search index 31 days after it was sent or received, or at the next
-              sync if you delete it in Gmail. We keep your Gmail address, your 20 most recent chats (which can
+              sync if you delete it in Gmail. A task found in an email is deleted a week after its deadline, or with
+              the email if it has no deadline. If you delete the email in Gmail, its tasks are deleted at the next
+              sync. We keep your Gmail address, your 20 most recent chats (which can
               quote your emails), and your calendar events until you delete them.
             </p>
             <p>

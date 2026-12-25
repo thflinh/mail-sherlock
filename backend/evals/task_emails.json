@@ -147,7 +147,7 @@
   {
     "id": "dem-01", "thread": "t-demo", "account": "arivera@univ.example", "sent": "2026-12-17T20:00Z",
     "from": "Maya Lin <maya.lin@univ.example>",
-    "to": "Omar Haddad <ohaddad@univ.example>",
+    "to": "Omar Haddad <ohaddad@univ.example>", "cc": "Alex Rivera <arivera@univ.example>",
     "subject": "Demo video",
     "labels": ["INBOX"],
     "text": "Hi Omar,\n\nPlease send me the demo recording by Monday so I can add it to the slides. I'll write the summary over the weekend. I've copied Alex so everyone knows where we are.\n\nMaya"
@@ -297,5 +297,200 @@
     "subject": "Quiz 3 retake",
     "labels": ["INBOX"],
     "text": "Alex - retake form for quiz 3 is due 1/8, EOD. Paper copy, room 210. No late forms."
+  },
+  {
+    "id": "car-01", "thread": "t-car-registration", "account": "alex.rivera@example.com", "sent": "2026-12-18T15:00Z",
+    "from": "State Motor Vehicle Office <notices@motorvehicles.example>",
+    "subject": "Vehicle KLR-482",
+    "labels": ["INBOX"],
+    "text": "The registration for vehicle KLR-482 runs out on January 31. Renewals by mail take about ten days.\n\nState Motor Vehicle Office"
+  },
+  {
+    "id": "pha-01", "thread": "t-pharmacy", "account": "alex.rivera@example.com", "sent": "2026-12-21T17:00Z",
+    "from": "Corner Pharmacy <rx@cornerpharmacy.example>",
+    "subject": "Your prescription is ready",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nYour prescription ending in 118 is ready at the Main Street store. We'll hold it for 10 days, and then it goes back to stock.\n\nCorner Pharmacy"
+  },
+  {
+    "id": "trn-01", "thread": "t-train", "account": "alex.rivera@example.com", "sent": "2026-12-22T18:00Z",
+    "from": "Coastline Rail <tickets@coastlinerail.example>",
+    "subject": "Your ticket to Providence",
+    "labels": ["INBOX"],
+    "text": "Booking 7GH2K\n\nTrain 684, Boston South Station to Providence\nSunday, departs 4:40 PM\nCoach 3, seat 22A\n\nHave this email ready on your phone when you board."
+  },
+  {
+    "id": "min-01", "thread": "t-minutes", "account": "arivera@univ.example", "sent": "2026-12-21T22:00Z",
+    "from": "Maya Lin <maya.lin@univ.example>",
+    "to": "robotics-club@univ.example",
+    "subject": "Notes from today's club meeting",
+    "labels": ["INBOX"],
+    "text": "Hi all,\n\nThanks for coming! What we agreed on:\n\nOmar orders the wheels and the spare motor. Alex emails the lab manager about a second key before Thursday. Sam takes photos for the website.\n\nNext meeting is in the new term, I'll send a date.\n\nMaya"
+  },
+  {
+    "id": "bud-01", "thread": "t-budget", "account": "arivera@univ.example", "sent": "2026-12-16T16:00Z",
+    "from": "Sam Okoro <sam.okoro@univ.example>",
+    "to": "Priya Nair <p.nair@univ.example>, arivera@univ.example",
+    "subject": "Club budget",
+    "labels": ["INBOX"],
+    "text": "Priya, can you send the final budget to the dean by Friday? Alex, thanks for the draft, it looks great!\n\nSam"
+  },
+  {
+    "id": "the-01", "thread": "t-thesis", "account": "arivera@univ.example", "sent": "2026-12-14T19:00Z",
+    "from": "Ingrid Solberg <i.solberg@univ.example>",
+    "subject": "Your thesis outline",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nI've read your outline and would like to go through it with you. I've put you down for next Tuesday at 11 AM in my office, Hawthorne Hall 212.\n\nIngrid Solberg"
+  },
+  {
+    "id": "emf-01", "thread": "t-emergency-form", "account": "arivera@univ.example", "sent": "2026-12-11T15:00Z",
+    "from": "Student Records <records@univ.example>",
+    "subject": "Emergency contact form",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nWe don't have an emergency contact for you. Please fill in the form in the student portal by December 22.\n\nStudent Records"
+  },
+  {
+    "id": "emf-02", "thread": "t-emergency-form", "account": "arivera@univ.example", "sent": "2026-12-18T15:00Z",
+    "from": "Student Records <records@univ.example>",
+    "subject": "Re: Emergency contact form",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nThe portal will be offline next week, so the form is now due on January 5.\n\nStudent Records"
+  },
+  {
+    "id": "hai-01", "thread": "t-haircut", "account": "alex.rivera@example.com", "sent": "2026-12-15T20:00Z",
+    "from": "Studio Nord <booking@studionord.example>",
+    "subject": "You're booked",
+    "labels": ["INBOX"],
+    "text": "Hi Alex, your haircut with Jules is booked for Tuesday, December 22, at 5 PM. See you then!"
+  },
+  {
+    "id": "hai-02", "thread": "t-haircut", "account": "alex.rivera@example.com", "sent": "2026-12-21T16:00Z",
+    "from": "Studio Nord <booking@studionord.example>",
+    "subject": "Re: You're booked",
+    "labels": ["INBOX"],
+    "text": "Hi Alex, Jules is sick, so we had to move your haircut to Monday, December 28, at 11 AM. Sorry about that!"
+  },
+  {
+    "id": "ori-01", "thread": "t-orientation", "account": "arivera@univ.example", "sent": "2026-12-10T18:00Z",
+    "from": "Makerspace <makerspace@univ.example>",
+    "subject": "You're registered",
+    "labels": ["INBOX"],
+    "text": "You're registered for the laser cutter training on Thursday, January 7, at 1 PM in the makerspace."
+  },
+  {
+    "id": "ori-02", "thread": "t-orientation", "account": "arivera@univ.example", "sent": "2026-12-23T18:00Z",
+    "from": "Makerspace <makerspace@univ.example>",
+    "subject": "Re: You're registered",
+    "labels": ["INBOX"],
+    "text": "The laser cutter is broken, so the training on January 7 won't take place. We'll email everyone who registered once we have a new date."
+  },
+  {
+    "id": "dep-01", "thread": "t-deposit", "account": "alex.rivera@example.com", "sent": "2026-12-15T17:00Z",
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Hillside Storage <office@hillsidestorage.example>",
+    "subject": "Unit 31",
+    "labels": ["SENT"],
+    "text": "Hello,\n\nDid my deposit for unit 31 arrive? I sent it last week.\n\nAlex Rivera"
+  },
+  {
+    "id": "dep-02", "thread": "t-deposit", "account": "alex.rivera@example.com", "sent": "2026-12-16T15:00Z",
+    "from": "Hillside Storage <office@hillsidestorage.example>",
+    "subject": "Re: Unit 31",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nYes, it came in on Monday, so the unit is yours. Please pick up the gate card at the front desk before January 2.\n\nHillside Storage"
+  },
+  {
+    "id": "alr-01", "thread": "t-alarm-test", "account": "alex.rivera@example.com", "sent": "2026-12-18T16:00Z",
+    "from": "Linden Court Office <office@lindencourt.example>",
+    "subject": "Linden Court news",
+    "labels": ["INBOX"],
+    "text": "Dear residents,\n\nLobby: the new mailboxes are in, and they look great. Thank you for your patience.\n\nGarden: the raised beds are resting until spring. If you'd like one next year, watch for our sign-up sheet in March.\n\nSafety: we'll test the smoke alarms in every apartment on Tuesday from 10 AM to noon. Our technician has to come in for about five minutes, so please keep pets in another room.\n\nLost and found: a blue scarf and a set of bike keys are waiting at the front desk.\n\nHappy holidays!\nLinden Court Office"
+  },
+  {
+    "id": "rcp-01", "thread": "t-receipt", "account": "alex.rivera@example.com", "sent": "2026-12-20T14:00Z",
+    "from": "Northside Pool <billing@northsidepool.example>",
+    "subject": "Receipt",
+    "labels": ["INBOX"],
+    "text": "We received your payment of $45.00 for your January membership. Thank you!\n\nNorthside Pool"
+  },
+  {
+    "id": "mus-01", "thread": "t-museum", "account": "alex.rivera@example.com", "sent": "2026-12-17T14:00Z",
+    "from": "City Museum <news@citymuseum.example>",
+    "subject": "New this winter",
+    "labels": ["INBOX"],
+    "text": "Our exhibition Maps of the Sea opens on January 9. Join the curator for a free tour on opening day at 2 PM, or bring the kids to the drawing workshop every Sunday.\n\nCity Museum"
+  },
+  {
+    "id": "pre-01", "thread": "t-premium", "account": "alex.rivera@example.com", "sent": "2026-12-19T14:00Z",
+    "from": "Oakline Renters Insurance <service@oakline.example>",
+    "subject": "Upcoming payment",
+    "labels": ["INBOX"],
+    "text": "Your premium of $38.00 will be charged to your card ending in 4421 on January 3. You don't need to do anything.\n\nOakline Renters Insurance"
+  },
+  {
+    "id": "sur-01", "thread": "t-survey", "account": "alex.rivera@example.com", "sent": "2026-12-22T14:00Z",
+    "from": "Tandem Mobile <hello@tandemmobile.example>",
+    "subject": "Alex, we need your opinion",
+    "labels": ["INBOX"],
+    "text": "You haven't told us how we're doing yet! Answer five quick questions by December 31 for a chance to win a $50 gift card.\n\nTandem Mobile"
+  },
+  {
+    "id": "prj-01", "thread": "t-projector", "account": "arivera@univ.example", "sent": "2026-12-23T18:00Z",
+    "from": "Alex Rivera <arivera@univ.example>",
+    "to": "Omar Haddad <ohaddad@univ.example>",
+    "subject": "Movie night",
+    "labels": ["SENT"],
+    "text": "Hey Omar, don't rent a projector. I'll bring mine on Monday.\n\nAlex"
+  },
+  {
+    "id": "par-01", "thread": "t-party", "account": "alex.rivera@example.com", "sent": "2026-12-20T20:00Z",
+    "from": "Nadia Karim <nadia.karim@mail.example>",
+    "subject": "Dana's 30th!",
+    "labels": ["INBOX"],
+    "text": "Hi Alex!\n\nWe're throwing Dana a surprise party on Saturday, February 6, at 7 PM at my place, and you're invited of course. Could you pick up the cake from the bakery on Friday? It's paid for.\n\nNadia"
+  },
+  {
+    "id": "key-01", "thread": "t-lab-key", "account": "arivera@univ.example", "sent": "2026-12-14T15:00Z",
+    "from": "Engineering Lab Office <lab-office@univ.example>",
+    "subject": "Lab key 17",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nYour project is finished, so lab key 17 has to be back by Friday. A lost key costs $60.\n\nEngineering Lab Office"
+  },
+  {
+    "id": "key-02", "thread": "t-lab-key", "account": "arivera@univ.example", "sent": "2026-12-17T19:00Z",
+    "from": "Alex Rivera <arivera@univ.example>",
+    "to": "Engineering Lab Office <lab-office@univ.example>",
+    "subject": "Re: Lab key 17",
+    "labels": ["SENT"],
+    "text": "Hi,\n\nI dropped the key off this morning.\n\nAlex"
+  },
+  {
+    "id": "prc-01", "thread": "t-parcel", "account": "alex.rivera@example.com", "sent": "2026-12-23T08:00Z",
+    "from": "Parcel Service <notice@parcel-redelivery.example>",
+    "subject": "Your parcel is on hold",
+    "labels": ["INBOX"],
+    "text": "Your parcel could not be delivered. Pay the $1.99 redelivery fee within 12 hours or it will be returned to the sender.\n\nPay now: https://parcel-redelivery.example/pay"
+  },
+  {
+    "id": "wif-01", "thread": "t-wifi", "account": "alex.rivera@example.com", "sent": "2026-12-22T17:00Z",
+    "from": "Marcus Bell <marcus.bell@mail.example>",
+    "subject": "wifi",
+    "labels": ["INBOX"],
+    "text": "Hey, I'm at your place feeding the cat. What's the wifi password?\n\nMarcus"
+  },
+  {
+    "id": "wif-02", "thread": "t-wifi", "account": "alex.rivera@example.com", "sent": "2026-12-22T17:10Z",
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Marcus Bell <marcus.bell@mail.example>",
+    "subject": "Re: wifi",
+    "labels": ["SENT"],
+    "text": "It's on the back of the router. Thanks for doing this!\n\nAlex"
+  },
+  {
+    "id": "shf-01", "thread": "t-shift", "account": "arivera@univ.example", "sent": "2026-12-24T16:00Z",
+    "from": "Lee Tran <ltran@univ.example>",
+    "subject": "Desk shift",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nCould you take my help desk shift tomorrow from 6 to 9 PM? I'll take one of yours in January.\n\nLee"
   }
 ]

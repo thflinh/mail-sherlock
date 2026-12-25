@@ -1,0 +1,239 @@
+"""Task evaluation: does the app find what the user has to do in the test conversations?
+
+Run from backend/:
+    python -m evals.run_task_eval --answers evals/results/<name>.jsonl --split dev
+    python -m evals.run_task_eval --answers evals/results/<name>.jsonl
+
+This calls Claude with the key in backend/.env and costs money, about $0.06 for all of it. It sends
+only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
+in there isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
+
+Each conversation goes through `tasks.check_new_mail` in two ways:
+- step by step: every email is checked when it arrives, so later ones have to finish or move tasks
+- first sync: all of its emails are checked together at TASK_NOW, if it has more than one
+
+An item is matched to an answer in tasks.jsonl by its email and quote. It's wrong if it matches none
+that is open at that moment, repeats one, or stays open after an email that ends it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import hashlib
+import importlib
+import json
+import re
+from collections import defaultdict
+from datetime import timedelta
+from pathlib import Path
+from types import SimpleNamespace
+
+from mongomock_motor import AsyncMongoMockClient
+
+from evals import harness
+
+PRICE = {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}  # dollars per token, claude-haiku-5-5
+SPLITS = ("dev", "heldout", "fresh")
+AT_ONCE = 5
+SAME_WORDS = 0.5  # share of the shorter quote's words that the other one has too
+
+
+class SavedAnswers:
+    """Stands in for the Claude client: plays the answers in the file, and asks for the others."""
+
+    def __init__(self, client, path: Path, max_cost: float):
+        self.client, self.path, self.max_cost, self.messages = client, path, max_cost, self
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        self.saved = {(a["system"], a["prompt"]): a for a in map(json.loads, lines)}
+        self.cost = 0.0  # of this run
+        self.used: list[dict] = []
+
+    async def parse(self, **call):
+        # A hash shows that the instructions changed without repeating them on every line.
+        key = hashlib.sha256(call["system"].encode()).hexdigest()[:16], call["messages"][0]["content"]
+        if key not in self.saved:
+            if self.cost >= self.max_cost:
+                raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}")
+            response = await self.client.messages.parse(**call)
+            usage = {k: getattr(response.usage, k) for k in PRICE}
+            self.cost += sum(usage[k] * PRICE[k] for k in PRICE)
+            answer = response.parsed_output.model_dump(mode="json") if response.parsed_output else None
+            self.saved[key] = {"system": key[0], "prompt": key[1], "stop_reason": response.stop_reason,
+                               "answer": answer, "usage": usage}
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
+        saved = self.saved[key]
+        self.used.append(saved["usage"])
+        answer = call["output_format"].model_validate(saved["answer"]) if saved["answer"] else None
+        return SimpleNamespace(stop_reason=saved["stop_reason"], parsed_output=answer)
+
+
+async def replay(main, emails: list[dict], *, step_by_step: bool) -> list[dict]:
+    """Check one conversation. Returns, for each check, which emails had arrived and the items then saved."""
+    tasks = importlib.import_module("tasks")
+    db = AsyncMongoMockClient()["task_eval"]
+    address = emails[0]["account"]
+    account = {"_id": 1, "email": address, "owner_session": harness.SESSION_ID}
+    # The user's name comes from mail they sent, which not every test conversation has.
+    await db["emails"].insert_one({"owner_session": harness.SESSION_ID, "sender": f"Alex Rivera <{address}>"})
+    checks = []
+    for batch in [[e] for e in emails] if step_by_step else [emails]:
+        for e in batch:
+            doc = main._raw_message_to_doc(harness.to_gmail_message(e, harness.TASK_NOW), address)
+            await db["emails"].insert_one({**doc, "owner_session": harness.SESSION_ID})
+        now = harness.TASK_NOW - timedelta(days=batch[-1]["age_days"]) + timedelta(minutes=1) if step_by_step else harness.TASK_NOW
+        await tasks.check_new_mail(db, account, now=now)
+        items = await db["tasks"].find({}).sort("created_at", 1).to_list(length=None)
+        checks.append({"arrived": [e["id"] for e in emails[: emails.index(batch[-1]) + 1]], "now": now, "items": items})
+    return checks
+
+
+def _overlap(item: dict, answer: dict) -> float:
+    words = set(re.findall(r"\w+", item["quote"].casefold()))
+    best = 0.0
+    for email_id, quote in answer["quotes"]:
+        theirs = set(re.findall(r"\w+", quote.casefold()))
+        if email_id == item["email_id"] and words:
+            best = max(best, len(words & theirs) / min(len(words), len(theirs)))
+    return best
+
+
+def _group(item: dict) -> str:
+    """Tasks and appointments are shown together, so only "waiting" has to be told apart."""
+    return "waiting" if item["kind"] == "waiting" else "todo"
+
+
+def date_is_right(item: dict, answer: dict) -> bool:
+    return item["due"] in answer.get("due", [None])
+
+
+def score(answers: dict, checks: list[dict]) -> dict:
+    """Compare the items after each check with the answers that were open then."""
+    known = [{**a, "kind": "appointment" if "kind" in a else "task"} for a in answers["tasks"]]
+    known += [{**a, "kind": "waiting"} for a in answers["waiting"]]
+
+    def is_open(answer: dict, check: dict) -> bool:
+        return answer["quotes"][0][0] in check["arrived"] and answer.get("ended_by") not in check["arrived"]
+
+    def in_the_past(answer: dict, check: dict) -> bool:
+        return any(answer.get("due", [])) and all(d < f"{check['now']:%Y-%m-%d}" for d in answer["due"] if d)
+
+    match: dict[str, int | None] = {}  # item -> the answer it's for
+    problems: dict[str, str] = {}
+    found: dict[int, dict] = {}
+    for check in checks:
+        shown = defaultdict(list)
+        for item in check["items"]:
+            if item["_id"] not in match:
+                fits = [(_overlap(item, a), a["kind"] == item["kind"], date_is_right(item, a), -n)
+                        for n, a in enumerate(known) if _group(a) == _group(item) and is_open(a, check)]
+                best = max(fits, default=(0, 0, 0, 0))
+                match[item["_id"]] = -best[3] if best[0] >= SAME_WORDS else None
+            n = match[item["_id"]]
+            if n is None:
+                problems[item["_id"]] = "not in the answers"
+            elif item["status"] == "open":
+                shown[n].append(item)
+        for n, items in shown.items():
+            if not is_open(known[n], check):
+                if known[n].get("maybe_ended_by") not in check["arrived"]:
+                    problems.update((i["_id"], "still open after it ended") for i in items)
+                continue
+            found.setdefault(n, items[0])
+            problems.update((i["_id"], "repeats another one") for i in items[1:])
+
+    # Something that was already over at the first check is right to show and right to leave out.
+    first_seen = {n: next((c for c in checks if is_open(a, c)), None) for n, a in enumerate(known)}
+    needed = [n for n, c in first_seen.items() if c and not known[n].get("optional") and not in_the_past(known[n], c)]
+    items = {i["_id"]: i for c in checks for i in c["items"]}
+    # It has to stay open until something ends it.
+    closed_early = [n for n in found if n in needed for c in checks[-1:] if is_open(known[n], c)
+                    and known[n].get("maybe_ended_by") not in c["arrived"]
+                    and all(i["status"] != "open" for i in c["items"] if match[i["_id"]] == n)]
+    return {
+        "needed": [{**known[n], "found": n in found, "item": found.get(n), "closed_early": n in closed_early,
+                    "date_right": n in found and date_is_right(found[n], known[n]),
+                    "time_right": n in found and found[n]["time"] == known[n].get("time")} for n in needed],
+        "shown": [{**i, "problem": problems.get(key)} for key, i in items.items()],
+    }
+
+
+def summarize(rows: list[dict]) -> dict:
+    needed = [a for r in rows for a in r["needed"]]
+    shown = [i for r in rows for i in r["shown"]]
+    todo = [i for i in shown if i["kind"] != "waiting"]
+    waiting = [i for i in shown if i["kind"] == "waiting"]
+    dated = [a for a in needed if a["found"] and a["kind"] != "waiting"]
+
+    def part(yes: list, of: list) -> tuple[int, int]:
+        return len(yes), len(of)
+
+    out = {}
+    for kind in ("task", "appointment", "waiting"):
+        of = [a for a in needed if a["kind"] == kind]
+        out[f"{kind} found"] = part([a for a in of if a["found"]], of)
+    out["dates right"] = part([a for a in dated if a["date_right"]], dated)
+    timed = [a for a in dated if "time" in a]
+    out["times right"] = part([a for a in timed if a["time_right"]], timed)
+    out["wrong tasks shown"] = part([i for i in todo if i["problem"]], todo)
+    out["wrong waiting shown"] = part([i for i in waiting if i["problem"]], waiting)
+    out["closed too early"] = part([a for a in needed if a["closed_early"]], [a for a in needed if a["found"]])
+    return out
+
+
+async def run_all(main, split: str | None) -> list[dict]:
+    threads = defaultdict(list)
+    for e in sorted(harness.load_task_emails(), key=lambda e: -e["age_days"]):
+        if e["age_days"] <= harness.WINDOW_DAYS:
+            threads[e["thread"]].append(e)
+    limit = asyncio.Semaphore(AT_ONCE)
+
+    async def run(answers: dict, step_by_step: bool) -> dict:
+        async with limit:
+            checks = await replay(main, threads[answers["thread"]], step_by_step=step_by_step)
+        return {"thread": answers["thread"], "split": answers["split"], "category": answers["category"],
+                "way": "step by step" if step_by_step else "first sync", **score(answers, checks)}
+
+    wanted = [a for a in harness.load_tasks() if split in (None, a["split"])]
+    return await asyncio.gather(*(run(a, True) for a in wanted),
+                                *(run(a, False) for a in wanted if len(threads[a["thread"]]) > 1))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
+    parser.add_argument("--split", choices=SPLITS, help="tune on dev only")
+    parser.add_argument("--max-cost", type=float, default=0.07, help="dollars, for one run")
+    args = parser.parse_args()
+
+    app = harness.import_main(live=True)
+    tasks = importlib.import_module("tasks")
+    tasks.client = claude = SavedAnswers(tasks.client, args.answers, args.max_cost)
+    rows = asyncio.run(run_all(app, args.split))
+
+    for r in rows:
+        lines = [f"  missed   {a.get('what') or a['quotes'][0][1]}" for a in r["needed"] if not a["found"]]
+        lines += [f"  closed   {a.get('what') or a['quotes'][0][1]}" for a in r["needed"] if a["closed_early"]]
+        lines += [f"  date     {a['item']['what']}: {a['item']['due']}, not {a.get('due')}"
+                  for a in r["needed"] if a["found"] and a["kind"] != "waiting" and not a["date_right"]]
+        lines += [f"  time     {a['item']['what']}: {a['item']['time']}, not {a['time']}"
+                  for a in r["needed"] if a["found"] and "time" in a and not a["time_right"]]
+        lines += [f"  wrong    [{i['kind']}] {i['what']} ({i['problem']})  \"{i['quote']}\"" for i in r["shown"] if i["problem"]]
+        if lines:
+            print(f"{r['thread']} ({r['split']}, {r['way']}, {r['category']})", *lines, sep="\n")
+    for way in ("step by step", "first sync"):
+        for split in SPLITS:
+            part = [r for r in rows if r["way"] == way and r["split"] == split]
+            if part:
+                print(f"\n{way}, {split}, {len(part)} conversations")
+                for name, (yes, of) in summarize(part).items():
+                    print(f"  {name:<20} {yes}/{of}" + (f"  {yes / of:.0%}" if of else ""))
+    used = {k: sum(u[k] for u in claude.used) for k in PRICE}
+    price = sum(used[k] * PRICE[k] for k in PRICE)
+    print(f"\n{len(claude.used)} answers, {used['input_tokens']} tokens in, {used['output_tokens']} out, "
+          f"${price:.4f} in total, ${price / max(len(claude.used), 1):.5f} each. This run cost ${claude.cost:.4f}.")
+
+
+if __name__ == "__main__":
+    main()

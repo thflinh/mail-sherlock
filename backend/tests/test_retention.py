@@ -102,6 +102,7 @@ def test_nothing_is_deleted_if_the_links_cannot_be_saved():
 
 def test_starting_the_app_turns_retention_on(monkeypatch):
     db = asyncio.run(_old_mail_of_two_users())
+    asyncio.run(db["tasks"].insert_one({"expires_at": datetime.now(UTC) - timedelta(days=1)}))
 
     async def nothing():
         pass
@@ -111,7 +112,7 @@ def test_starting_the_app_turns_retention_on(monkeypatch):
     monkeypatch.setattr(main, "get_db", lambda: db)
     monkeypatch.setattr(main, "warmup", lambda: None)
     with TestClient(main.app):
-        assert asyncio.run(db["emails"].count_documents({})) == 0
+        assert asyncio.run(db["emails"].count_documents({})) == asyncio.run(db["tasks"].count_documents({})) == 0
 
 
 def test_sync_stores_the_window_and_never_downloads_deleted_mail_again(monkeypatch):

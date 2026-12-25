@@ -42,7 +42,7 @@ def test_new_emails_are_complete_and_made_up():
 def test_answers_use_known_fields():
     task = {"what", "kind", "quotes", "due", "time", "ended_by", "maybe_ended_by", "optional"}
     for a in ANSWERS.values():
-        assert set(a) == {"thread", "split", "category", "tasks", "waiting"} and a["split"] in {"dev", "heldout"}
+        assert set(a) == {"thread", "split", "category", "tasks", "waiting"} and a["split"] in {"dev", "heldout", "fresh"}
         assert all({"what", "quotes"} <= set(t) <= task and t.get("kind", "event") == "event" for t in a["tasks"]), a
         assert all({"quotes"} <= set(w) <= {"quotes", "ended_by", "optional"} for w in a["waiting"]), a
 

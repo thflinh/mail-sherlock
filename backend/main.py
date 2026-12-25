@@ -50,6 +50,7 @@ from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from evidence import EVIDENCE_EMAILS, fit_evidence
 from retrieval import rank_emails
+from tasks import check_new_mail, ensure_task_indexes
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +207,7 @@ def _revoke_google_access(row: dict) -> None:
 async def _delete_mail(db, session_id: str) -> None:
     await db["email_chunks"].delete_many({"ingest_key": session_id})
     await db["emails"].delete_many({"owner_session": session_id})
+    await db["tasks"].delete_many({"owner_session": session_id})
 
 
 async def _fetch_body_from_gmail(
@@ -290,11 +292,14 @@ def _raw_message_to_doc(raw: dict, account_email: str) -> dict:
         "threadId": raw.get("threadId", ""),
         "subject": headers.get("subject", "(no subject)"),
         "sender": headers.get("from", ""),
+        "to": headers.get("to", ""),
+        "cc": headers.get("cc", ""),
         "date": headers.get("date", ""),
         "message_timestamp": _gmail_message_timestamp(raw),
         "snippet": raw.get("snippet", ""),
         **parse_message(payload),  # full body, body_sections, content_hash, attachment_names
         "isUnread": "UNREAD" in label_ids,
+        "isPromo": bool({"CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL"} & set(label_ids)),
         "hasAttachment": _has_attachment(payload),
         "accountEmail": account_email,
     }
@@ -353,6 +358,13 @@ async def _sync_window(db, account: dict) -> int:
         raw = messages().get(userId="me", id=email_id, format="full").execute(num_retries=GMAIL_RETRIES)
         return {**_raw_message_to_doc(raw, email), "owner_session": session_id}
 
+    def is_deleted(email_id: str) -> bool:
+        try:
+            raw = messages().get(userId="me", id=email_id, format="minimal").execute(num_retries=GMAIL_RETRIES)
+        except GmailHttpError as exc:
+            return exc.resp.status == 404
+        return bool({"TRASH", "SPAM"} & set(raw.get("labelIds", [])))
+
     loop = asyncio.get_running_loop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
 
@@ -379,6 +391,10 @@ async def _sync_window(db, account: dict) -> int:
         for is_unread in (True, False):
             changed = [i for i, d in stored.items() if (i in unread) == is_unread and d.get("isUnread") != is_unread]
             await db["emails"].update_many({**mine, "id": {"$in": changed}}, {"$set": {"isUnread": is_unread}})
+        # A task can outlive the 30 days its email is listed, so ask Gmail whether the email still exists.
+        for email_id in await db["tasks"].distinct("email_id", {"owner_session": session_id}):
+            if email_id not in listed and await loop.run_in_executor(pool, is_deleted, email_id):
+                await db["tasks"].delete_many({"owner_session": session_id, "email_id": email_id})
 
         # Mail stored before bodies were kept has nothing to index, so it counts as new.
         has_body = {i: d for i, d in stored.items() if i in listed and d.get("content_hash")}
@@ -431,6 +447,8 @@ async def sync_account(db, email: str, session_id: str) -> None:
     try:
         failed = await _sync_window(db, account)
         result = {"last_sync_at": int(time.time()), "sync_failed": failed, "sync_problem": None}
+        if account.get("tasks_on"):
+            await check_new_mail(db, account)
     except Exception as exc:
         logger.warning("Sync failed for %s: %r", email, exc)
         result = {"sync_problem": _sync_problem(exc)}
@@ -535,6 +553,7 @@ async def lifespan(app: FastAPI):
     await _ensure_sign_in_indexes(db)
     await _start_mail_retention(db)
     await _ensure_email_index(db)
+    await ensure_task_indexes(db)
     asyncio.get_event_loop().run_in_executor(None, warmup)  # warm up embedding model
     task = asyncio.create_task(_background_sync_loop())
     yield
@@ -833,13 +852,14 @@ def _build_chat_context_dict(
 # Stored parsing output. Prompts read it from the database; result lists sent to the browser
 # never carry it (the reader panel fetches its own copy).
 _BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version", "passage")
+_TASK_FIELDS = ("to", "cc", "isPromo", "tasks_checked", "task_failures")  # only tasks.py reads these
 
 
 def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
     row = {
         k: v
         for k, v in doc.items()
-        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS)
+        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS, *_TASK_FIELDS)
     }
     row["score"] = score
     return row

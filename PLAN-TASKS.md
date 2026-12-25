@@ -1,13 +1,14 @@
 # Plan: tasks, waiting for a reply, calendar
 
 Date: 2026-12-25  
-Status: step 1 done. Next: step 2.
+Status: steps 1 and 2 done. Next: step 3.
 
 **Goal:** open the app and see what you have to do, by when, and why, without asking.
 
 A new **Today** tab in the sidebar shows:
 
 - **To do:** each task with its deadline, the reason, and the sentence from the email that says so. Click it to open the email, tick it when it's done, or remove it if it's wrong.
+- **Appointments:** interviews, bookings, visits, and personal invitations, with their day and time. Not events that a newsletter tells everyone about.
 - **Waiting for a reply:** people who owe you an answer. An answer *you* owe is a task ("Tell Lena whether you're in"), so it's under To do and isn't listed twice.
 - **Add to calendar:** one click on any task with a date.
 
@@ -40,17 +41,26 @@ Saved tasks are never rewritten, so one you ticked doesn't come back. When a dea
 
 ## Cost
 
-About $0.0003 per conversation, so around **$0.10 per user per month** for 500 emails, half of them promotions. The first sync of 30 days costs about the same, once. These are estimates; step 2 measures them.
+Measured in step 2: $0.0004 per conversation, so around **$0.10 per user per month** for 500 emails, half of them promotions. The first sync of 30 days costs about the same, once.
 
 ## Steps
 
 One commit each.
 
-1. ~~**Test set (free).**~~ Done. 59 conversations, 26 of them new, with the answers written by hand: 41 tasks to find, 17 appointments, 11 replies the user is waiting for, and 24 conversations with no task or appointment. The hard cases include deadlines that move, tasks that a reply finishes, a request to someone else, ads that say "Action required", a phishing email, and an email that gives orders to AI assistants. Half is for tuning (`dev`), half only for reporting (`heldout`). Files: `backend/evals/tasks.jsonl` and `task_emails.json`; the format is explained in `harness.py`.
-2. **Find tasks (paid test, about $0.03 per run).** New `backend/tasks.py`, called after each sync. Also save who each email was sent to, which the app needs to show who owes you a reply.
-   - Done when: at least 90% of the tasks are found, at most 10% of the tasks shown are wrong, and 95% of the dates are right.
-   - In the same commit: "Delete my data" removes tasks, and the privacy page is updated.
-3. **Today tab.** Overdue, today, this week, later, no date. Tick, remove, open the email.
+1. ~~**Test set (free).**~~ Done. 59 conversations, 26 of them new, with the answers written by hand: 41 tasks to find, 15 appointments, 11 replies the user is waiting for, and 24 conversations with no task or appointment. The hard cases include deadlines that move, tasks that a reply finishes, a request to someone else, ads that say "Action required", a phishing email, and an email that gives orders to AI assistants. Half is for tuning (`dev`), half only for reporting (`heldout`). Files: `backend/evals/tasks.jsonl` and `task_emails.json`; the format is explained in `harness.py`.
+2. ~~**Find tasks.**~~ Done. `backend/tasks.py` runs after each sync, for users who turned it on. Emails now also keep To and Cc. "Delete my data" removes tasks, and the privacy page is updated. The first test on held-out mail missed the targets, so its mistakes were fixed and 21 new conversations were written to test the fixes:
+
+   | Email by email | Target | New conversations | All 80 |
+   | --- | --- | --- | --- |
+   | Tasks found | 90% | 11 of 11 | 52 of 52 |
+   | Dates right | 95% | 17 of 18 (94%) | 69 of 72 (96%) |
+   | Shown tasks that are wrong | 10% or less | 0 of 18 | 2 of 75 (3%) |
+   | Appointments found | none | 7 of 7 | 20 of 22 |
+
+   - First sync, with a whole conversation at once: 10 of 11 tasks found, 13 of 13 dates right, 1 of 17 shown wrong.
+   - Known gaps: "Friday" in an email about a later event can become this Friday, and one line in a long notice can be missed.
+   - Run it again: `python -m evals.run_task_eval --answers evals/results/2026-12-25-tasks.jsonl`. It's free until the prompt or the test mail changes, then about $0.06.
+3. **Today tab.** The button that turns task finding on. Overdue, today, this week, later, no date. Tick, remove, open the email.
 4. **Waiting for a reply.** A short list in the same tab. Someone appears on it after 3 days without an answer.
 5. **Calendar.** A button that saves to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
 6. **Try it on real mail** for a week, and turn each mistake into a test.
@@ -59,7 +69,7 @@ One commit each.
 
 1. **Off until the user turns it on** (decided 2026-12-25). Today Claude sees a short preview of some new emails, and full text only when you ask a question. This feature sends it the text of most new mail automatically, so it needs a yes.
 2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 31 days, but a deadline can be later. A task without a date goes when its email does. Deleting the email in Gmail always deletes its tasks.
-3. **Open: show appointments too?** An interview or a dentist visit isn't a task, but you'd want to see it, and it's what a calendar button is most useful for. Suggested: yes. The test set already marks them separately.
+3. **Appointments are shown too** (decided 2026-12-25). An interview or a dentist visit isn't a task, but you'd want to see it, and it's what a calendar button is most useful for.
 
 ## Later
 

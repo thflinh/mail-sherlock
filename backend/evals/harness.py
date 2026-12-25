@@ -9,7 +9,7 @@ through the real chat path (`_chat_stream`). Only these are replaced:
   app's own no-key fallback. Claude rerank is skipped by the app itself when no key is set.
 
 emails.json       synthetic messages: id, thread, account, age_days, from, subject, labels,
-                  text or html (html = an HTML-only message), optional to and attachments.
+                  text or html (html = an HTML-only message), optional to, cc and attachments.
 questions.jsonl   one question per line: id, split (dev|heldout), category, question,
                   expect (found|empty|clarify|chitchat|unanswerable), relevant_ids, and optional
                   forbidden_ids, filters, intent, history, position, context_ids,
@@ -17,13 +17,15 @@ questions.jsonl   one question per line: id, split (dev|heldout), category, ques
 task_emails.json  more messages, for the task test only, so the search results above don't change.
                   Same fields, with `sent` (a fixed date) instead of age_days.
 tasks.jsonl       what the user has to do, one conversation per line: thread, split, category,
-                  tasks, waiting (things the user asked for in a sent email).
+                  tasks, waiting (things the user asked for in a sent email). The split "fresh" was
+                  written after the first heldout run, whose mistakes changed the prompt.
 
 Each task has quotes, as [email id, exact text]. It starts with the first one's email, and any of
 them counts as its source. `due` lists the dates that count as right (null: no date is also right);
 without `due` it has none. `time` is the clock time as written. It's over once the `ended_by` email
 arrives, and after `maybe_ended_by` both answers are right. A new deadline is a new task. `optional`
-tasks are right to show and right to leave out. `kind: "event"` is an appointment, not a task.
+tasks are right to show and right to leave out. `kind: "event"` is an appointment, not a task: booked,
+agreed to, a personal invitation, or something that affects the user directly.
 
 A question with `history` is a follow-up. Its first message runs for real, and the context the app
 returns is sent back with the question, as the page does. `position` says which email in that list
@@ -143,6 +145,8 @@ def to_gmail_message(fx: dict, now: datetime) -> dict:
         {"name": "Subject", "value": fx["subject"]},
         {"name": "Date", "value": format_datetime(sent_at)},
     ]
+    if "cc" in fx:
+        headers.append({"name": "Cc", "value": fx["cc"]})
     if "html" in fx:
         body_part = {"mimeType": "text/html", "body": {"data": _b64(fx["html"])}}
     else:

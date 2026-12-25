@@ -11,7 +11,7 @@ EVIDENCE_CHARS = 12_000  # about 3,000 tokens
 BEST_EMAIL_CHARS = 5_200  # the best email can't use more, so there is always room for the others
 
 
-def _squeeze(text: str) -> str:
+def squeeze(text: str) -> str:
     """The words alone: no `>` marks, and no line breaks, which mail programs move when they quote."""
     return " ".join(re.sub(r"^[\s>]+", "", text, flags=re.MULTILINE).split())
 
@@ -29,7 +29,7 @@ def without_repeated_quotes(body: str, included: str) -> str:
             continue
         header = ""
         for paragraph in re.split(r"(?<=wrote:)\n|\n[\s>]*\n", text):
-            words = _squeeze(paragraph)
+            words = squeeze(paragraph)
             if words.endswith("wrote:"):
                 header = f"{paragraph}\n"  # kept only if something under it is
             # A short one, like "Yes", could match by accident.
@@ -56,6 +56,6 @@ async def fit_evidence(db, question: str, emails: list[dict]) -> list[dict]:
             body = await merged_chunk_body_for_query(db, email, question, max_chars=share)
             body = without_repeated_quotes(body or body_for_llm(raw, question, max_chars=share), included)
         left -= len(body)
-        included += f" {_squeeze(body)}"
+        included += f" {squeeze(body)}"
         fitted.append({**email, "body": body})
     return fitted
