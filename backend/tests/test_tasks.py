@@ -384,6 +384,25 @@ def test_the_tab_shows_what_is_open(app, browser):
          "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1"}]}
 
 
+def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
+    question = "When can I pick up the keys?"
+    for name, age in (("new", 2.9), ("late", 3.1), ("old", 12), ("ancient", 29)):
+        app.receive(name, question, age_days=age, thread=name, sender=f"Alice <{ME}>", labels=("SENT",),
+                    to=f'"Cole, Dana" <dana@mail.example>, {ME.title()}, omar@mail.example')
+    app.sync(*({"items": [item(question, what="Pickup time", kind="waiting")]} for _ in range(4)))
+    app.run(app.db["emails"].delete_one({"id": "ancient"}))  # left the 30 days that are stored
+
+    listed = {t.pop("email_id"): t for t in browser.get("/tasks").json()["tasks"]}
+    assert {i: t["days"] for i, t in listed.items()} == {"late": 3, "old": 12, "ancient": 30}
+    listed["old"].pop("id")
+    assert listed["old"] == {"kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
+                             "sender": f"Alice <{ME}>", "to": ["dana@mail.example", "omar@mail.example"], "days": 12}
+
+    app.receive("answer", "Any time on Monday.", age_days=0.1, thread="old")
+    app.sync({"finished": [1]})
+    assert {t["email_id"] for t in browser.get("/tasks").json()["tasks"]} == {"late", "ancient"}
+
+
 @pytest.mark.parametrize("status", ["done", "removed"])
 def test_a_task_can_be_closed_and_opened_again(app, browser, status):
     app.receive("m1", LEASE, age_days=2)

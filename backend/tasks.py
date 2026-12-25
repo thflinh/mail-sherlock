@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from pymongo.errors import PyMongoError
 
 from claude import SETTINGS, client, parsed, today_line, written_by
-from email_scope import MAIL_TTL, eligible_filter
+from email_scope import MAIL_TTL, WINDOW, eligible_filter
 from evidence import squeeze, without_repeated_quotes
 
 logger = logging.getLogger(__name__)
@@ -29,6 +29,7 @@ EMAIL_CHARS = 6_000
 CONVERSATION_CHARS = 20_000  # about 5,000 tokens
 KEEP_AFTER_DUE = timedelta(days=7)
 CALENDAR_DAYS = 14
+DAYS_TO_ANSWER = 3  # before the tab says that the user is waiting
 _MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 
 # An answer the app can't use costs money too, so don't ask about the same mail forever.
@@ -231,6 +232,27 @@ def _mail_to_check(account: dict, now: datetime) -> dict:
 
 async def count_unchecked(db, account: dict) -> int:
     return await db["emails"].count_documents({**_mail_to_check(account, datetime.now(UTC)), **_UNCHECKED})
+
+
+async def list_open(db, account: dict) -> list[dict]:
+    """What the Today tab shows: tasks, appointments, and who hasn't answered the user for a few days."""
+    now, owner, address = datetime.now(UTC), account["owner_session"], account["email"]
+    fields = ("kind", "what", "why", "due", "time", "quote", "sender", "to", "email_id")
+    found = await db["tasks"].find({"owner_session": owner, "status": "open"}, {k: 1 for k in fields}).to_list(length=None)
+    asked = {**eligible_filter(owner, [address], now=now), "id": {"$in": [t["email_id"] for t in found if t["kind"] == "waiting"]}}
+    sent = {e["id"]: e["message_timestamp"].replace(tzinfo=UTC)
+            for e in await db["emails"].find(asked, {"id": 1, "message_timestamp": 1}).to_list(length=None)}
+    shown = []
+    for t in found:
+        item = {"id": t.pop("_id"), **t}
+        to = [a for _, a in getaddresses([item.pop("to")]) if a and a.lower() != address.lower()]
+        if item["kind"] == "waiting":
+            # An email that is no longer stored is older than the window.
+            item |= {"to": to, "days": (now - sent.get(item["email_id"], now - WINDOW)).days}
+            if item["days"] < DAYS_TO_ANSWER:
+                continue
+        shown.append(item)
+    return shown
 
 
 async def check_new_mail(db, account: dict, now: datetime | None = None) -> None:

@@ -1656,6 +1656,7 @@ button.db-cite:hover {
 .db-today > * { flex-shrink: 0; }
 .db-today section { display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
 .db-today section.overdue { color: #a32d2d; }
+.db-today section.waiting { color: var(--primary); }
 
 /* Each group of dates is headed like a cancelled letter: a postmark with its dates, and the machine's waves. */
 .db-today-head { display: flex; align-items: center; gap: 18px; }

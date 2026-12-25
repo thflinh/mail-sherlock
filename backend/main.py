@@ -50,7 +50,7 @@ from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from evidence import EVIDENCE_EMAILS, fit_evidence
 from retrieval import rank_emails
-from tasks import check_new_mail, count_unchecked, ensure_task_indexes
+from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_open
 
 logger = logging.getLogger(__name__)
 
@@ -971,14 +971,10 @@ async def get_tasks(request: Request):
     db = get_db()
     rows = await _get_gmail_account_rows(db, session_id=session_id)
     account = rows[0] if rows else {}
-    found = await db["tasks"].find(
-        {"owner_session": session_id, "status": "open", "kind": {"$in": ["task", "appointment"]}},
-        {k: 1 for k in ("kind", "what", "why", "due", "time", "quote", "sender", "email_id")},
-    ).to_list(length=None)
     return {
         "on": account.get("tasks_on", False),
         "unchecked": await count_unchecked(db, account) if account else 0,
-        "tasks": [{"id": t.pop("_id"), **t} for t in found],
+        "tasks": await list_open(db, account) if account else [],
     }
 
 

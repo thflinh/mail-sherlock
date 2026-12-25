@@ -4,25 +4,34 @@ import { parseLocalDate, toLocalDateStr } from "../dates";
 
 type Row = Task & { status: TaskStatus };
 
-const GROUPS = ["Overdue", "Today", "Next 7 days", "Later", "No date"];
+const WAITING = "Waiting for a reply";
+const GROUPS = ["Overdue", "Today", "Next 7 days", "Later", "No date", WAITING];
 
 function inAWeek(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
 }
 
-function groupOf(due: string | null): string {
+function groupOf({ kind, due }: Task): string {
+  if (kind === "waiting") return WAITING;
   if (!due) return "No date";
   const today = toLocalDateStr(new Date());
   if (due <= today) return due < today ? "Overdue" : "Today";
   return due <= toLocalDateStr(inAWeek()) ? "Next 7 days" : "Later";
 }
 
-/** A post office stamp that says which days the group covers: "until 1 Jan". */
-function Postmark({ group }: { group: string }) {
+function stampOf(group: string): string[] {
+  if (group === WAITING) return ["sent", "3+", "days"];
+  if (group === "No date") return ["any", "?", "day"];
   const day = group === "Overdue" || group === "Today" ? new Date() : inAWeek();
   const weekday = day.toLocaleDateString("en-US", { weekday: "short" });
-  const top = { Overdue: "before", Today: weekday, "Next 7 days": "until", Later: "after" }[group];
+  const top = { Overdue: "before", Today: weekday, "Next 7 days": "until", Later: "after" }[group]!;
+  return [top, String(day.getDate()), day.toLocaleDateString("en-US", { month: "short" })];
+}
+
+/** A post office stamp that says which days the group covers: "until 1 Jan". */
+function Postmark({ group }: { group: string }) {
+  const [top, middle, bottom] = stampOf(group);
   return (
     <svg className="db-postmark" viewBox="0 0 84 84" aria-hidden="true">
       {/* Uneven rings, like ink on paper. */}
@@ -31,17 +40,23 @@ function Postmark({ group }: { group: string }) {
         <circle cx="42" cy="42" r="39" strokeWidth="2.5" />
         <circle cx="42" cy="42" r="34.5" strokeWidth="1" />
       </g>
-      <text x="42" y="25">{top ?? "any"}</text>
-      <text x="42" y="53" className="big">{top ? day.getDate() : "?"}</text>
-      <text x="42" y="66">{top ? day.toLocaleDateString("en-US", { month: "short" }) : "day"}</text>
+      <text x="42" y="25">{top}</text>
+      <text x="42" y="53" className="big">{middle}</text>
+      <text x="42" y="66">{bottom}</text>
     </svg>
   );
 }
 
-function whenOf({ due, time }: Task): string {
+function whenOf({ kind, due, time, days }: Task): string {
+  if (kind === "waiting") return `${days} days`;
   if (!due) return "";
   const day = parseLocalDate(due).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   return time ? `${day} · ${time}` : day;
+}
+
+/** By day and time. In the list of people who owe an answer, the longest wait comes first. */
+function orderOf({ kind, due, time, days }: Task): string {
+  return kind === "waiting" ? String(1000 - days!) : `${due ?? "9"} ${time ?? "99"}`;
 }
 
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
@@ -105,8 +120,8 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
   }
 
   const visible = rows
-    .filter((r) => r.kind === "task" || groupOf(r.due) !== "Overdue") // an appointment is over, not overdue
-    .sort((a, b) => `${a.due ?? "9"} ${a.time ?? "99"}`.localeCompare(`${b.due ?? "9"} ${b.time ?? "99"}`));
+    .filter((r) => r.kind !== "appointment" || groupOf(r) !== "Overdue") // an appointment is over, not overdue
+    .sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
 
   return (
     <div className="db-today">
@@ -119,7 +134,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
             <strong>Find what I have to do</strong>
             <Postmark group="Today" />
           </div>
-          <p>Sherlock can list the tasks and appointments in your email, with the day and the reason.</p>
+          <p>Sherlock can list the tasks and appointments in your email, with the day and the reason, and who owes you a reply.</p>
           <p>
             For this, the text of your emails from the last 30 days, and of new ones as they arrive, is sent to
             Anthropic's Claude. Promotions and social mail are not. You can turn it off at any time.{" "}
@@ -140,9 +155,9 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
       {on && unchecked === 0 && visible.length === 0 && !problem && <div className="db-today-empty"><Postmark group="Today" />Nothing to do</div>}
 
       {GROUPS.map((group) => {
-        const inGroup = visible.filter((r) => groupOf(r.due) === group);
+        const inGroup = visible.filter((r) => groupOf(r) === group);
         return inGroup.length > 0 && (
-          <section key={group} aria-label={group} className={group === "Overdue" ? "overdue" : ""}>
+          <section key={group} aria-label={group} className={group === "Overdue" ? "overdue" : group === WAITING ? "waiting" : ""}>
             <div className="db-today-head">
               <Postmark group={group} />
               <h2>{group}</h2>
@@ -151,13 +166,13 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
             {inGroup.map((r) => (
               <div key={r.id} className={`db-today-item${r.status === "open" ? "" : " closed"}`}
                 style={{ "--i": Math.min(visible.indexOf(r), 12) } as CSSProperties}>
-                {r.kind === "task" ? (
+                {r.kind !== "appointment" ? (
                   <input
                     type="checkbox"
                     checked={r.status === "done"}
                     disabled={r.status === "removed"}
                     onChange={() => change(r, r.status === "done" ? "open" : "done")}
-                    aria-label={`Done: ${r.what}`}
+                    aria-label={`${r.kind === "waiting" ? "Answered" : "Done"}: ${r.what}`}
                   />
                 ) : (
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" role="img" aria-label="Appointment">
@@ -168,14 +183,14 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
                 <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email">
                   <span className="db-today-title">
                     <span><strong>{r.what}</strong></span>
-                    {r.due && <span className="db-today-when">{whenOf(r)}</span>}
+                    {whenOf(r) && <span className="db-today-when">{whenOf(r)}</span>}
                   </span>
                   <span className="db-today-more">
                     <span>
                       {r.why && <span>{r.why}</span>}
                       <q>{r.quote}</q>
                       {/* The address, because a fake email can carry any name. */}
-                      <small>{/<([^<>]+)>\s*$/.exec(r.sender)?.[1] ?? r.sender}</small>
+                      <small>{r.to ? `To ${r.to.join(", ")}` : /<([^<>]+)>\s*$/.exec(r.sender)?.[1] ?? r.sender}</small>
                     </span>
                   </span>
                 </button>

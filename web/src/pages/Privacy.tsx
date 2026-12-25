@@ -61,8 +61,8 @@ export default function Privacy() {
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
               If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
               date, and text of your emails from the last 30 days and of new ones as they arrive, except those Gmail
-              marks as promotions or social. It finds what you have to do in them, and we store that with the sentence
-              it comes from. You can turn it off again in the Today tab. We then stop sending your emails for this,
+              marks as promotions or social. It finds what you have to do and who owes you a reply, and we store that
+              with the sentence it comes from. You can turn it off again in the Today tab. We then stop sending your emails for this,
               and keep the tasks found so far until they are deleted as described below.
               Anthropic handles this data under
               its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>.

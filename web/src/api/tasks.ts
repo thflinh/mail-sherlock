@@ -4,7 +4,7 @@ export type TaskStatus = "open" | "done" | "removed";
 
 export interface Task {
   id: string;
-  kind: "task" | "appointment";
+  kind: "task" | "appointment" | "waiting";
   what: string;
   why: string | null;
   due: string | null; // YYYY-MM-DD
@@ -12,6 +12,9 @@ export interface Task {
   quote: string;
   sender: string;
   email_id: string;
+  // Only for "waiting": who the user asked, and how many days ago.
+  to?: string[];
+  days?: number;
 }
 
 export interface TaskList {

@@ -1,7 +1,7 @@
 # Plan: tasks, waiting for a reply, calendar
 
 Date: 2026-12-25  
-Status: steps 1 to 3 done. Next: step 4.
+Status: steps 1 to 4 done. Next: step 5.
 
 **Goal:** open the app and see what you have to do, by when, and why, without asking.
 
@@ -66,7 +66,9 @@ One commit each.
    - After turning it off, no more mail is sent to Claude, even if a sync is running. Tasks found so far stay.
    - Each task shows the sender's address, not their name, because a fake email can carry any name.
    - An appointment disappears the day after it. Only tasks can be overdue.
-4. **Waiting for a reply.** A short list in the same tab. Someone appears on it after 3 days without an answer.
+4. ~~**Waiting for a reply.**~~ Done. It's the last group in the same tab. Someone appears on it after 3 days without an answer, longest wait first, with the question you asked and the address you sent it to.
+   - It disappears when an answer arrives. "We'll get back to you" isn't an answer. If they answered by phone, tick it.
+   - In step 2's test, checking email by email, 12 of 12 were found, and 1 of 13 shown was wrong: it stayed open after the question was settled.
 5. **Calendar.** A button that saves to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
 6. **Try it on real mail** for a week, and turn each mistake into a test.
 
