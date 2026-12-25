@@ -11,3 +11,15 @@ export function toLocalDateStr(date: Date): string {
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
+
+/** An email's date, for example "Dec 25, 2026". */
+export function formatEmailDate(raw: string | undefined): string {
+  if (!raw) return "";
+  try {
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return raw;
+    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  } catch {
+    return raw;
+  }
+}

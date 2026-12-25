@@ -1,7 +1,7 @@
 """Shared evaluation harness: fixtures, a fake Gmail service, and the question runner.
 
 Fixtures go through the real sync path (`sync_account`) and each question goes
-through the real chat path (`_chat_stream`). Only these are replaced:
+through the real chat path (`chat_stream`). Only these are replaced:
 - MongoDB, by an in-memory mongomock database;
 - Gmail, by FakeGmail below;
 - answer generation, which retrieval scoring does not need;
@@ -256,7 +256,8 @@ def fake_google(main, fakes: dict[str, FakeGmail]):
     def build(*_args, credentials, **_kwargs):
         return fakes[credentials.account]
 
-    with mock.patch.object(main, "build", build), mock.patch.object(main, "_credentials_from_row", credentials_from_row):
+    with (mock.patch.object(main, "build", build), mock.patch("gmail.build", build),
+          mock.patch("gmail.credentials_from_row", credentials_from_row)):
         yield
 
 
@@ -436,11 +437,12 @@ def _timed(fn, timings: dict, step: str):
 
 async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail], *,
                        live: bool, replies: bool = False) -> dict:
-    filters = main.FilterOptions(**q["filters"]) if q.get("filters") else None
+    chat, search = importlib.import_module("chat"), importlib.import_module("search")
+    filters = chat.FilterOptions(**q["filters"]) if q.get("filters") else None
 
     async def send(messages: list[dict], **request) -> list[dict]:
-        req = main.ChatRequest(messages=messages, top_k=TOP_K, filters=filters, **request)
-        return [json.loads(chunk.removeprefix("data: ")) async for chunk in main._chat_stream(req, SESSION_ID)]
+        req = chat.ChatRequest(messages=messages, top_k=TOP_K, filters=filters, **request)
+        return [json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, SESSION_ID)]
 
     fallback = importlib.import_module("agent_search")._fallback
 
@@ -449,18 +451,18 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
 
     timings: dict[str, float] = {}
     searched: list[list[str]] = []
-    search = main._semantic_search
+    semantic_search = search.semantic_search
 
-    async def search_to_rank_depth(query_text, session_id, top_k=TOP_K, *args, **kwargs):
+    async def search_to_rank_depth(db, query_text, session_id, top_k=TOP_K, *args, **kwargs):
         # Rerank orders every candidate before cutting to top_k, so the first top_k of a
         # RANK_DEPTH search are exactly what the app would have returned.
-        result = await search(query_text, session_id, max(top_k, RANK_DEPTH), *args, **kwargs)
+        result = await semantic_search(db, query_text, session_id, max(top_k, RANK_DEPTH), *args, **kwargs)
         results = result.get("results") or []
         searched.append([r["id"] for r in results])
         return {**result, "results": results[:top_k]}
 
     prompts: list[str] = []
-    write_reply = main.agent_stream_call
+    write_reply = chat.stream_call
     generate = _skip_generation
 
     def record_prompt(system, user, max_tokens):
@@ -470,17 +472,16 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
     history = q.get("history", [])
     with contextlib.ExitStack() as stack:
         stack.enter_context(fake_google(main, fakes))  # answer modes fetch bodies from Gmail
-        stack.enter_context(mock.patch.object(main, "get_db", lambda: db))
-        stack.enter_context(mock.patch.object(main, "agent_stream_call", record_prompt))
+        stack.enter_context(mock.patch.object(chat, "stream_call", record_prompt))
         if not live:
-            stack.enter_context(mock.patch.object(main, "understand_query_async", simulated_understanding))
-        for name, step in (("understand_query_async", "understand"), ("rerank_async", "rerank")):
-            stack.enter_context(mock.patch.object(main, name, _timed(getattr(main, name), timings, step)))
-        stack.enter_context(mock.patch.object(main, "_semantic_search", _timed(search_to_rank_depth, timings, "search")))
+            stack.enter_context(mock.patch.object(chat, "understand_query_async", simulated_understanding))
+        for module, name, step in ((chat, "understand_query_async", "understand"), (search, "rerank_async", "rerank")):
+            stack.enter_context(mock.patch.object(module, name, _timed(getattr(module, name), timings, step)))
+        stack.enter_context(mock.patch.object(search, "semantic_search", _timed(search_to_rank_depth, timings, "search")))
         context = None
         if q.get("context_ids"):
             context = {"result_ids": q["context_ids"],
-                       "search_key": main._conversation_search_key(TOP_K, filters.model_dump() if filters else None)}
+                       "search_key": chat._conversation_search_key(TOP_K, filters.model_dump() if filters else None)}
         elif history:
             context = next(e for e in await send(history[:1]) if e["type"] == "meta")["context"]
             if q.get("position"):
@@ -516,7 +517,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
     returned = [r["id"] for r in meta.get("results") or []]
     used = (meta.get("context") or {}).get("active_email_id") if mode in ANSWER_MODES else None
     if replies and mode in ANSWER_MODES:
-        row["reply"] = score_reply(q, main.NOT_FOUND, events)
+        row["reply"] = score_reply(q, chat.NOT_FOUND, events)
     return {**row, "mode": mode, "returned": returned, "used": used, **score(q, mode, returned, used, ages)}
 
 

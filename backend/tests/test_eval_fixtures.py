@@ -1,6 +1,7 @@
 """Keep the evaluation dataset internally consistent as it grows."""
 
 import agent_search
+from chat import FilterOptions
 from evals import harness
 
 main = harness.import_main()
@@ -49,7 +50,7 @@ def test_expected_answers_are_inside_the_window():
 
 
 def test_filters_and_intents_use_known_fields():
-    filter_fields = set(main.FilterOptions.model_fields)
+    filter_fields = set(FilterOptions.model_fields)
     intent_fields = set(agent_search.Intent.model_fields)
     assert set(agent_search._fallback("x")) == intent_fields
     for q in QUESTIONS:

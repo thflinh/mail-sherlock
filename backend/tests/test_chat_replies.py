@@ -15,6 +15,7 @@ import anthropic
 import claude
 import labels
 import pytest
+from chat import ChatRequest, _conversation_search_key, chat_stream
 from evals import harness
 from mongomock_motor import AsyncMongoMockClient
 
@@ -66,19 +67,18 @@ def chat(monkeypatch):
     """Send one message through the real chat path on the synthetic mailbox; returns the events."""
     db = AsyncMongoMockClient()["test"]
     asyncio.run(harness.ingest(main, db, EMAILS, datetime.now(UTC)))
-    monkeypatch.setattr(main, "get_db", lambda: db)
 
     def send(question, intent=None, claude=None, **request):
         async def understand(text, history=None, today=None):
             assert today == req.today
             return {**agent_search._fallback(text), **(intent or {})}
 
-        monkeypatch.setattr(main, "understand_query_async", understand)
+        monkeypatch.setattr("chat.understand_query_async", understand)
         monkeypatch.setattr(agent, "_client", claude or FakeClaude())
-        req = main.ChatRequest(messages=[{"role": "user", "content": question}], **request)
+        req = ChatRequest(messages=[{"role": "user", "content": question}], **request)
 
         async def events():
-            return [json.loads(e.removeprefix("data: ")) async for e in main._chat_stream(req, harness.SESSION_ID)]
+            return [json.loads(e.removeprefix("data: ")) async for e in chat_stream(db, req, harness.SESSION_ID)]
 
         return asyncio.run(events())
 
@@ -128,7 +128,7 @@ def test_a_failed_search_ends_in_an_error_without_internal_details(chat, monkeyp
     def broken(_texts):
         raise RuntimeError("mongodb+srv://user:password@cluster")
 
-    monkeypatch.setattr(main, "encode", broken)
+    monkeypatch.setattr("search.encode", broken)
     events = chat("Find my refund")
     assert [e["type"] for e in events] == ["thinking", "error"]
     assert "mongodb" not in events[-1]["detail"]
@@ -147,7 +147,7 @@ LIST = ["news-01", "acme-05", "acme-04"]
 def shown(ids=LIST, active=None) -> dict:
     """The context the page echoes back after a reply that listed `ids`."""
     return {"result_ids": ids, "active_email_id": active, "mode": "find",
-            "search_key": main._conversation_search_key(5, None)}
+            "search_key": _conversation_search_key(5, None)}
 
 
 def test_the_page_can_send_a_replys_context_straight_back(chat):
@@ -186,7 +186,7 @@ FOLLOW_UP = {"mode": "answer", "uses_prior_context": True, "context_ref": "activ
 def test_a_follow_up_moves_on_only_when_another_email_is_clearly_better(chat, monkeypatch):
     """After "what did I pay for the monitor?", "is it coming today?" needs the delivery email."""
     def answered_from(discussed: str, scores: dict[str, float], **request) -> str:
-        monkeypatch.setattr(main, "rank_emails", lambda _query, _vec, emails, _chunks: [
+        monkeypatch.setattr("search.rank_emails", lambda _query, _vec, emails, _chunks: [
             (scores.get(e["id"], 0.0), "") for e in emails])
         reply = meta(chat("Is it coming today?", {**FOLLOW_UP, **request.pop("intent", {})},
                           context=shown(active=discussed), **request))
@@ -278,7 +278,7 @@ def test_mail_that_left_the_scope_since_the_search_is_not_used(chat, monkeypatch
         # The first is older than 30 days, and the second belongs to nobody here.
         return {"results": [{"id": i, "score": 1.0} for i in ids], "accounts": ["alex.rivera@example.com"]}
 
-    monkeypatch.setattr(main, "_semantic_search", search)
+    monkeypatch.setattr("search.semantic_search", search)
     ids = ["lease-old", "someone-elses", "building-01"]
     text, reply = prompt(chat, "What is my rent?", {"mode": "answer"})
     assert text.count("Email from: ") == 1 and "$1,450" not in text

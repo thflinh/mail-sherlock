@@ -31,8 +31,9 @@ def fake_count_tokens(text: str) -> int:
 def no_embedding_model(monkeypatch):
     import chunk_index
     import embeddings
+    import search
 
-    for module in (main, embeddings, chunk_index):
+    for module in (search, embeddings, chunk_index):
         monkeypatch.setattr(module, "encode", fake_encode)
     for module in (embeddings, chunk_index):
         monkeypatch.setattr(module, "count_tokens", fake_count_tokens)

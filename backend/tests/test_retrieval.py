@@ -10,6 +10,7 @@ import pytest
 from evals import harness
 from mongomock_motor import AsyncMongoMockClient
 from retrieval import keyword_scores, query_words, rank_emails
+from search import semantic_search
 
 main = harness.import_main()
 ME, MY_ADDRESS = "alice", "alice@example.com"
@@ -73,10 +74,9 @@ def test_ranking_nothing_that_matches_gives_zeros_not_an_error():
 
 
 @pytest.fixture
-def db(monkeypatch):
+def db():
     db = AsyncMongoMockClient()["test"]
     asyncio.run(db["gmail_accounts"].insert_one({"email": MY_ADDRESS, "owner_session": ME, "token_json": "{}"}))
-    monkeypatch.setattr(main, "get_db", lambda: db)
     return db
 
 
@@ -87,8 +87,8 @@ def store(db, email_id: str, subject: str, body: str, owner: str = ME, age_days:
     asyncio.run(main._store_emails(db, owner, [doc]))
 
 
-def search(query: str, **options) -> list[dict]:
-    result = asyncio.run(main._semantic_search(query, ME, 10, intent=agent_search._fallback(query), **options))
+def search(db, query: str, **options) -> list[dict]:
+    result = asyncio.run(semantic_search(db, query, ME, 10, intent=agent_search._fallback(query), **options))
     return result["results"]
 
 
@@ -96,7 +96,7 @@ def test_search_finds_a_fact_deep_in_a_long_email(db):
     store(db, "long", "Monthly notes", f"{FILLER}\n\nThe garage door code is 7731.\n\n{FILLER}")
     store(db, "decoy", "Garage sale", "Come to the garage sale on Sunday.")
     store(db, "other", "Lunch", "Lunch on Friday?")
-    best = search("what is the garage door code")[0]
+    best = search(db, "what is the garage door code")[0]
     assert best["id"] == "long" and "7731" in best["passage"]
 
 
@@ -104,7 +104,7 @@ def test_search_finds_a_fact_deep_in_a_long_email(db):
 def test_search_finds_an_order_by_its_number(db, query):
     for number in (11111, 22222, 58213, 33333):
         store(db, f"order-{number}", f"Your order #LO-{number} has shipped", "It is on its way.")
-    assert search(query)[0]["id"] == "order-58213"
+    assert search(db, query)[0]["id"] == "order-58213"
 
 
 def test_search_never_uses_chunks_the_user_may_not_read(db):
@@ -114,7 +114,7 @@ def test_search_never_uses_chunks_the_user_may_not_read(db):
     store(db, "shared-id", "Mine", "Nothing special.")
     store(db, "shared-id", "Password", secret, owner="bob")
     store(db, "bobs", "Password", secret, owner="bob")
-    found = search("zebra password swordfish")
+    found = search(db, "zebra password swordfish")
     assert {e["id"] for e in found} == {"mine", "shared-id"}
     assert "swordfish" not in str(found)
 
@@ -122,16 +122,17 @@ def test_search_never_uses_chunks_the_user_may_not_read(db):
 def test_filters_apply_to_chunks(db):
     store(db, "read", "Garage", "The garage door code is 7731.", isUnread=False)
     store(db, "unread", "Lunch", "Lunch on Friday?", isUnread=True)
-    assert [e["id"] for e in search("garage door code", filters={"unread_only": True})] == ["unread"]
+    assert [e["id"] for e in search(db, "garage door code", filters={"unread_only": True})] == ["unread"]
 
 
 def test_mail_waiting_for_a_new_index_is_found_by_its_words(db, monkeypatch):
     """After a model change, old vectors would rank mail at random until the next sync replaces them."""
     store(db, "waiting", "Garage door code", "It is 7731.")
     asyncio.run(db["email_chunks"].update_many({}, {"$set": {"text": "from the old model"}}))
-    monkeypatch.setattr(main, "INDEX_VERSION", "new-model/new-chunker")
+    for module in ("main", "search"):  # one stores mail with it, the other looks for it
+        monkeypatch.setattr(f"{module}.INDEX_VERSION", "new-model/new-chunker")
     store(db, "ready", "Lunch", "Lunch on Friday?")
-    found = {e["id"]: e["passage"] for e in search("garage door code")}
+    found = {e["id"]: e["passage"] for e in search(db, "garage door code")}
     assert list(found) == ["waiting", "ready"] and found["waiting"] == "It is 7731."
 
 
@@ -140,19 +141,19 @@ def test_an_email_with_only_an_attachment_is_found_by_its_subject(db):
     store(db, "lunch", "Lunch", "Lunch on Friday?")
     asyncio.run(db["emails"].update_one({"id": "photos"}, {"$set": {"subject": ""}}))  # leaves only its vector
     assert asyncio.run(db["email_chunks"].count_documents({"email_id": "photos"})) == 1
-    assert search("zebra trip photos")[0]["id"] == "photos"
+    assert search(db, "zebra trip photos")[0]["id"] == "photos"
 
 
 def test_a_sender_in_the_question_moves_their_mail_up(db):
     store(db, "about-maya", "Hello from Maya", "Maya says hello.")
     store(db, "from-maya", "Hi", "Hello! How are you?", sender="Maya Lin <maya@example.com>")
-    assert [e["id"] for e in search("a hello from maya")] == ["from-maya", "about-maya"]
+    assert [e["id"] for e in search(db, "a hello from maya")] == ["from-maya", "about-maya"]
 
 
 def test_senders_are_matched_the_way_people_name_them(db):
     def first(sender: str) -> str:
         intent = {"search_query": "budget plan", "sender": sender}
-        return asyncio.run(main._semantic_search("budget plan", ME, 10, intent=intent))["results"][0]["id"]
+        return asyncio.run(semantic_search(db, "budget plan", ME, 10, intent=intent))["results"][0]["id"]
 
     store(db, "sam", "Budget plan", "The budget plan: the budget plan is ready.")
     store(db, "mine", "Budget plan", "The budget plan looks fine.", sender=f"T <{MY_ADDRESS}>")
@@ -178,7 +179,7 @@ def test_the_reranker_reads_the_question_and_the_best_chunk(db, reranker):
     store(db, "long", "Monthly notes", f"{FILLER}\n\nThe garage door code is 7731.")
     store(db, "decoy", "Garage", "The garage is closed.")
     intent = {"question": "What did I say the code was?", "search_query": "garage door code"}
-    result = asyncio.run(main._semantic_search("And the code?", ME, intent=intent))
+    result = asyncio.run(semantic_search(db, "And the code?", ME, intent=intent))
     assert len(reranker) == 1 and intent["question"] in reranker[0] and "7731" in reranker[0]
     assert [e["id"] for e in result["results"]] == ["decoy", "long"]  # Claude's order, without its slips
 
@@ -186,14 +187,14 @@ def test_the_reranker_reads_the_question_and_the_best_chunk(db, reranker):
 def test_the_reranker_knows_which_emails_the_user_wrote(db, reranker):
     store(db, "mine", "Trip", "The trip is on Friday.", sender=f"T <{MY_ADDRESS.title()}>")
     store(db, "theirs", "Re: Trip", "The trip is on Friday, great.", sender="Maya Lin <maya@example.com>")
-    search("trip friday")
+    search(db, "trip friday")
     assert "From: you | Subject: Trip " in reranker[0] and "From: Maya Lin <maya@example.com> | " in reranker[0]
 
 
 def test_the_reranker_sees_30_candidates(db, reranker):
     for n in range(35):
         store(db, f"trip-{n}", "Trip", f"The trip is on Friday, says number {n}.")
-    search("trip friday")
+    search(db, "trip friday")
     assert "ID 29: " in reranker[0] and "ID 30: " not in reranker[0]
 
 

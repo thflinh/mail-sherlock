@@ -4,6 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 
 import chunk_index
+import embeddings
 from conftest import fake_count_tokens
 from email_parser import mark_sections
 from evals import harness
@@ -81,7 +82,7 @@ def test_embedding_sees_the_header_but_the_stored_text_does_not(monkeypatch):
 
     def recording_encode(texts):
         seen.extend(texts)
-        return main.encode(texts)
+        return embeddings.encode(texts)
 
     monkeypatch.setattr(chunk_index, "encode", recording_encode)
     doc = {"id": "e1", "owner_session": "s", "subject": "Fall program guide", "sender": "Riverside <p@r.example>",

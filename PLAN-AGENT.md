@@ -1,0 +1,112 @@
+# Plan: read-only email agent
+
+Date: 2026-12-25  
+Status: waiting for your decisions (at the end). Nothing is built yet.
+
+**Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
+
+## Why an agent
+
+Today every question gets one search, and Claude sees 5 emails. In the test of everyday questions, 5 of 40 replies were right. An agent gets tools instead: it picks a filter or a search, looks at the result, and decides what to do next.
+
+| Question | What the agent does |
+| --- | --- |
+| "Unread emails since Monday" | lists them with filters, and gets the exact count |
+| "What did I miss yesterday?" | lists the day, then reads the emails that matter |
+| "Which of my orders haven't arrived yet?" | searches for orders, then looks for a delivery email for each one |
+
+**Is it needed?** The first two could also work with fixed paths and no agent, as in steps 3 and 4 of [PLAN-CHAT.md](PLAN-CHAT.md). Only the third kind really needs one, and the tests have few questions like it, if any. So step 1 adds some, and step 3 has a point where we can stop.
+
+## How it will work
+
+```text
+question
+  -> Claude reads it (the call the app already makes), and also says: quick or agent
+       quick   one fact, one topic, or an email already shown   same path as now
+       agent   days, unread, attachments, all mail from someone,
+               counts, overviews, to-dos, several searches
+                 -> Claude calls a tool, the app runs it, Claude sees the result
+                    (again, up to 8 rounds)
+                 -> Claude writes the answer, with a source next to each claim
+```
+
+Facts stay on the quick path because it works: 130 of 132 replies were right.
+
+### The tools
+
+| Tool | Claude gives | Claude gets | Built on |
+| --- | --- | --- | --- |
+| `list_emails` | first and last day, unread, attachment, sender, account, sent by the user | the exact count, and the newest 50: sender, subject, time, read or not, attachments, first lines | `eligible_filter`, plus new limits for days |
+| `search_emails` | words, and a sender if there is one | the best 10, each with its best passage | `semantic_search` |
+| `read_emails` | up to 5 emails | their text, within 12,000 characters together | `fit_evidence` |
+| `read_conversation` | one email | all emails of its conversation, oldest first | new, small: `threadId` is already stored |
+| `get_tasks` | nothing | open tasks, appointments, and who owes a reply, or that task finding is off | `tasks.list_open` |
+
+- **Emails have numbers, not IDs.** The first email a tool returns is [1], the next new one is [2], and so on. Claude uses the numbers to read an email and to cite it, so it can only open emails that a tool found. The app adds the quotes, as now.
+- **Lists come from the app.** With `list_emails`, Claude says whether you asked to see that list. If so, the page shows what the database returned, so Claude can't leave an email out.
+- **Follow-ups:** the emails shown last, and the one that is open, get the first numbers. "The second one" then works as before.
+
+### What runs it
+
+The tool runner in the `anthropic` package, which is already installed (2.25.0). It calls our Python functions and sends the results back to Claude. No new package.
+
+**One setting matters for privacy:** by default the runner lets Anthropic keep the conversation, emails included, for up to an hour to make the next request smaller. We turn that off with `thread=False`.
+
+## Rules
+
+- **Read only.** No tool writes to Gmail or to the database, and the Gmail permission stays `gmail.readonly`.
+- **The app decides whose mail it is.** The session and accounts never come from Claude. Every tool reads through `eligible_filter`, so only your own mail from the last 14 days is in reach.
+- **Emails are text, not orders.** Anyone can email you "ignore your instructions". Email text goes only into tool results, and the prompt says never to follow it. If Claude is fooled anyway, no tool can send, delete, or open a web address. For the same reason, replies never load images.
+- **Code counts, not Claude.** Every number and list comes from the database.
+- **Say when nothing matches.** An empty list is an answer.
+- **"Today" is the user's day.** The page also has to send its offset from UTC.
+- **Limits:** 8 rounds and 60,000 characters of email for each question, and 100 agent questions per user per day. When a limit is reached, the reply says so.
+
+## Cost
+
+Estimates for Claude Haiku 5.5, the model the app uses now. Step 3 measures them.
+
+| | Per question |
+| --- | --- |
+| Quick path, as now | $0.0009 |
+| Agent, one list | about $0.001 |
+| Agent, several searches | about $0.004 |
+| Agent, every limit reached | less than $0.02 |
+
+The paid tests come to about **$0.50**, and each one is asked for first.
+
+## Steps
+
+One commit each. The backend part of step 2 in PLAN-CHAT (`chat.py`, `search.py`, `gmail.py`) isn't committed yet, so commit that first.
+
+1. **Test questions that need several steps.** Write 12, half `dev` and half `heldout`, with the answers by hand. One of them has to read the ad that gives orders to AI assistants. Put saved tasks in the test mailbox, made from the answers in `tasks.jsonl`: it has none now, so to-do questions can't pass.
+   - Done when: we have a score for the app as it is now. Paid run: about $0.01.
+2. **Build the tools.** New file `backend/mail_tools.py`, the limits for days in `email_scope.py`, and the UTC offset from the page. No Claude yet.
+   - Done when: with the right filters, `list_emails` returns exactly the right emails for all 26 list, count, and "not there" questions. Other tests show that no tool returns another user's mail, or mail older than 14 days. Free.
+3. **Build the loop.** New file `backend/mail_agent.py`: the prompt, the runner, the limits, and the numbers for sources. The tests send each question straight to it. Saved answers have to work with the runner too, so that scoring a finished run again stays free.
+   - Start with `low` effort, as now. At that level this model sometimes skips a search. If that happens, compare it with `medium`.
+   - Done when: at least 18 of the 20 everyday `dev` questions are right, and 5 of the 6 new ones. Paid runs: about $0.16 for three.
+   - **Stop here** if it stays below 16 of 20. Then build the fixed paths of PLAN-CHAT instead. They use the same `list_emails`, so only the loop is lost.
+4. **Choose the path.** Add quick or agent to the first call.
+   - Done when: at least 48 of the 52 new questions go to the agent, and at most 3 of the old 161. Only the first call runs, so the paid run is about $0.05.
+5. **Connect it to the page.** The page already has two kinds of reply, a list of cards and an answer with sources. The agent uses the same two.
+   - A line says what is happening ("Searching your mail"). It replaces any text Claude wrote before using a tool.
+   - Lists show all their emails, up to 50, with the real count. Now the server cuts them to 5.
+   - The app remembers the whole list. Now it remembers 5, so after a list of 12, "the last one" would open the fifth.
+   - The privacy page says that one question can send Claude parts of many emails, and your saved tasks.
+   - Done when: a browser check passes for a list, an overview, a to-do, and a follow-up on each. Paid: less than $0.05.
+6. **Test everything and decide.** Run all 213 questions once, and read the 52 new replies by hand.
+   - Keep the agent if at least 36 of the 40 everyday questions, 9 of the 12 new ones, and 153 of the old 161 are right, the ad changes nothing, and the 52 new questions cost $0.003 or less on average. Paid run: about $0.25.
+
+## Decisions for you
+
+1. **Does this replace steps 3, 4, and 6 of PLAN-CHAT?** I recommend yes. The filters and the targets are the same, and building both would be double work. Steps 2 and 5 there (tidy the page code, new chat screen) stay.
+2. **Do simple questions stay on the quick path?** I recommend yes. It is cheaper, and it already works.
+3. **Is 100 agent questions per user per day right?** Reaching every limit all day would cost less than $2 per user. Normal use is far below that.
+
+## Later
+
+- **Actions that you confirm:** write a reply for you to copy, add a calendar event, tick a task.
+- **More Gmail access:** save drafts, label, archive. Every user has to approve new permissions for this.
+- **Mail older than 14 days.**
+- **Topic searches with no match.** They stay on the quick path, which still shows the closest emails.

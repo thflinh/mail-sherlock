@@ -349,9 +349,9 @@ def test_signing_in_and_the_sync_button_start_a_sync(sign_in, monkeypatch):
         return harness.FakeCredentials(row["email"])
 
     for name, value in {"connect_db": nothing, "close_db": nothing, "get_db": lambda: db, "warmup": lambda: None,
-                        "start_sync": START_SYNC, "_credentials_from_row": credentials_from_row,
-                        "build": lambda *_, **__: gmail}.items():
+                        "start_sync": START_SYNC, "build": lambda *_, **__: gmail}.items():
         monkeypatch.setattr(main, name, value)
+    monkeypatch.setattr("gmail.credentials_from_row", credentials_from_row)
     with TestClient(main.app) as browser:
         sign_in(ALICE, browser)
         status = finished(browser)

@@ -1,7 +1,7 @@
 # Plan: better chat and search
 
 Date: 2026-12-25  
-Status: step 1 done. Next: step 2.
+Status: steps 1 and 2 done. Next: step 3.
 
 **Goal:** everyday questions about your mail get a complete, correct answer, on a screen that is easy to read.
 
@@ -81,6 +81,9 @@ One commit each.
    - It also calls the user by name as if they were someone else ("Alex is driving everyone"). Fix this in step 4.
 2. **Tidy the code, change nothing.** `main.py` has 1,660 lines and `Dashboard.tsx` has 1,476. Move search and chat to `search.py` and `chat.py`, and the chat screen to its own component.
    - Done when: all tests pass and the free search test gives the same scores.
+   - **Done on 2026-12-25.** `main.py` went from 1,660 to 1,061 lines and `Dashboard.tsx` from 1,476 to 892.
+   - Two more files than planned: `gmail.py` (accounts and Gmail access, which both sync and chat need) and `useChat.ts` (messages, sending, and history, apart from how they look).
+   - Nothing changed: the same results for all 161 search questions, the same 126 prompts to Claude for the everyday test, and the same page in 36 steps through the chat.
 3. **Search by facts.** Days, unread, attachments, and sender as real filters, with exact counts, newest first, and no limit of 5. "Find" keeps only emails that match.
    - Done when: every list and count question in the test is right. Paid run of all questions: about $0.18.
 4. **Answers from many emails, and from tasks.** Overviews of up to 30 emails, summaries with sources, and to-do answers from the Today tab. If task finding is off, the reply says so.

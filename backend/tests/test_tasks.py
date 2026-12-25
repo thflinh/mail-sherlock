@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import anthropic
 import httpx
 import pytest
+import search
 import tasks
 from claude import SETTINGS
 from evals import harness
@@ -367,7 +368,7 @@ def test_task_fields_stay_out_of_search_results(app):
     app.sync()
     email = app.run(app.db["emails"].find_one({"id": "m1"}))
     assert email["tasks_checked"] and email["to"] == ME
-    assert not {"to", "cc", "isPromo", "tasks_checked", "task_failures"} & main._strip_email_for_api(email).keys()
+    assert not {"to", "cc", "isPromo", "tasks_checked", "task_failures"} & search._strip_email_for_api(email).keys()
 
 
 # ── The Today tab ─────────────────────────────────────────────────────────────

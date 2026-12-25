@@ -1,67 +1,21 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
 import iconUrl from "../assets/icon.png";
-import type { AgentMode, Citation, EmailDetail, EmailResult } from "../types";
+import type { EmailDetail } from "../types";
 import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
+import ChatPanel from "../components/ChatPanel";
 import TodayPanel from "../components/TodayPanel";
-import { parseLocalDate, toLocalDateStr } from "../dates";
+import { formatEmailDate, parseLocalDate, toLocalDateStr } from "../dates";
+import { initials, useChat } from "../useChat";
 
-type Suggestion = { label: string; query: string };
 type SidebarTab = "history" | "calendar";
-
-type Message = {
-  id: number;
-  role: "user" | "ai";
-  content: string;
-  results?: EmailResult[];
-  suggestions?: Suggestion[];
-  mode?: AgentMode;
-  citations?: Citation[];
-  activeEmailId?: string;
-  // Which emails this reply was about. The server's own format: the page only sends it back.
-  context?: unknown;
-  time: string;
-};
-
-function newConvId(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
-
-function initials(from: string): string {
-  const name = from.split("@")[0].replace(/[._-]/g, " ");
-  const parts = name.trim().split(/\s+/);
-  return parts.length >= 2
-    ? (parts[0][0] + parts[1][0]).toUpperCase()
-    : name.slice(0, 2).toUpperCase();
-}
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / 1048576).toFixed(1)} MB`;
-}
-
-function nowTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-// A citation's place in the reply text. formatContent turns it into a button.
-function addCitationMark(content: string, n: number): string {
-  const text = content.trimEnd();
-  const mark = `[^${n}]`;
-  const marksAtEnd = /(\[\^\d+\])*$/.exec(text)![0];
-  return marksAtEnd.includes(mark) ? content : text + mark + content.slice(text.length);
-}
-
-function stripForApi(text: string): string {
-  return text
-    .replace(/\[\^\d+\]/g, "")
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
 }
 
 function greetingForHour(): string {
@@ -96,19 +50,12 @@ function eventColor(source: CalendarEvent["source"]) {
 }
 
 export default function Dashboard() {
-  const [query, setQuery] = useState("");
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [typing, setTyping] = useState(false);
 // openEmailId: email currently open in the in-app reader panel
   const [openEmailId, setOpenEmailId] = useState<string | null>(null);
   const [readerEmail, setReaderEmail] = useState<EmailDetail | null>(null);
   const [readerLoading, setReaderLoading] = useState(false);
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const chatRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const msgIdRef = useRef(0);
-  const historyLoadedRef = useRef(false);
 
   const [gmailEmail, setGmailEmail] = useState<string | null>(null);
   const signedInAsRef = useRef<string | null>(null);
@@ -122,9 +69,6 @@ export default function Dashboard() {
   const syncNeedsReauth = syncProblem === "reconnect";
   const syncError = syncNeedsReauth ? null : syncProblem;
   const syncDone = lastSyncedAt !== null && !syncProblem;
-  const [activeConvId, setActiveConvId] = useState(newConvId);
-  const [repliesDone, setRepliesDone] = useState(0);
-  const [conversationList, setConversationList] = useState<{ id: string; title: string; updated_at: string }[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("history");
   const [mainView, setMainView] = useState<"chat" | "today">("chat");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -238,99 +182,7 @@ export default function Dashboard() {
   }, [showAddEventModal, selectedDate]);
 
   const primaryEmail = gmailEmail;
-
-  useEffect(() => {
-    if (!statusLoaded || historyLoadedRef.current) return;
-    historyLoadedRef.current = true;
-    const name = primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : null;
-    const greeting: Message = {
-      id: ++msgIdRef.current,
-      role: "ai",
-      content: name
-        ? `Hi ${name}! I'm your Sherlock assistant. Describe any email you're looking for and I'll find it across your connected accounts.`
-        : "Connect your Gmail account to start searching your emails by meaning — not just keywords.",
-      suggestions: undefined,
-      time: nowTime(),
-    };
-    apiFetch("/chat/history")
-      .then((r) => r.json())
-      .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; citations?: Citation[]; context?: unknown }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
-        const saved = d.messages ?? [];
-        if (d.conv_id) setActiveConvId(d.conv_id);
-        setConversationList(d.conversations ?? []);
-        if (saved.length === 0) {
-          setMessages([greeting]);
-        } else {
-          setMessages(
-            saved.map((m) => ({
-              id: ++msgIdRef.current,
-              role: m.role === "user" ? ("user" as const) : ("ai" as const),
-              content: m.content,
-              time: m.time ?? "",
-              results: m.results,
-              mode: m.mode,
-              citations: m.citations,
-              context: m.context,
-            })),
-          );
-        }
-      })
-      .catch(() => setMessages([greeting]));
-  }, [statusLoaded, primaryEmail]);
-
-  // Save the conversation after each finished reply. A chat nobody has written in is never saved:
-  // only the newest 20 are kept, so empty ones would push out real ones.
-  useEffect(() => {
-    const firstUser = messages.find((m) => m.role === "user");
-    if (!repliesDone || !firstUser) return;
-    apiFetch("/chat/history", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        conv_id: activeConvId,
-        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, citations: m.citations, context: m.context })),
-      }),
-    }).then((r) => {
-      if (!r.ok) return;
-      const saved = { id: activeConvId, title: firstUser.content.slice(0, 60), updated_at: new Date().toISOString() };
-      setConversationList((prev) =>
-        prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev],
-      );
-    }).catch(() => {});
-  }, [repliesDone]);
-
-  function scrollToBottom() {
-    setTimeout(() => {
-      chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
-    }, 50);
-  }
-
-  // Going back to the chat shows its newest message, not its first.
-  useEffect(() => {
-    if (mainView === "chat") chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [mainView]);
-
-  function openEmailWithContext(email: EmailResult) {
-    setOpenEmailId(email.id);
-    const firstName = email.from.split("@")[0].split(/[\s.]/)[0];
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: ++msgIdRef.current,
-        role: "ai",
-        content: `Now reading **${email.subject}** from ${firstName}. What would you like to know?`,
-        activeEmailId: email.id,
-        suggestions: [
-          { label: "Summarize this email", query: "Summarize this email" },
-          { label: "Action items?", query: "What are the action items in this email?" },
-          { label: "Key dates or deadlines?", query: "What are the key dates or deadlines?" },
-          { label: "Find similar emails", query: `Find more emails about ${email.subject}` },
-        ],
-        time: nowTime(),
-      },
-    ]);
-    scrollToBottom();
-  }
+  const chat = useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId, setOpenEmailId, showChat: () => setMainView("chat") });
 
   // Fetch full email when a result card is clicked
   useEffect(() => {
@@ -358,18 +210,6 @@ export default function Dashboard() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [openEmailId]);
 
-  function formatEmailDate(raw: string | undefined): string {
-    if (!raw) return "";
-    try {
-      const d = new Date(raw);
-      if (isNaN(d.getTime())) return raw;
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    } catch {
-      return raw;
-    }
-  }
-
-
   async function handleSync() {
     setSyncProblem(null);
     try {
@@ -382,221 +222,6 @@ export default function Dashboard() {
     } catch (err) {
       setSyncProblem(err instanceof Error ? err.message : "Sync failed.");
     }
-  }
-
-  async function sendMessage(text?: string, emailId?: string | null) {
-    const msg = (text ?? query).trim();
-    if (!msg) { inputRef.current?.focus(); return; }
-    if (typing) return;
-    const currentEmailId = emailId !== undefined ? emailId : openEmailId;
-    setQuery("");
-    setMainView("chat");
-
-    setMessages((prev) => [
-      ...prev,
-      { id: ++msgIdRef.current, role: "user", content: msg, time: nowTime() },
-    ]);
-    scrollToBottom();
-    setTyping(true);
-
-    const historyForApi = [
-      ...messages.map((m) => ({
-        role: m.role === "user" ? ("user" as const) : ("assistant" as const),
-        content: m.role === "user" ? m.content : stripForApi(m.content),
-      })),
-      { role: "user" as const, content: msg },
-    ];
-
-    const aiMsgId = ++msgIdRef.current;
-    setMessages((prev) => [
-      ...prev,
-      { id: aiMsgId, role: "ai", content: "", time: nowTime() },
-    ]);
-
-    try {
-      const res = await apiFetch("/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          messages: historyForApi,
-          top_k: 5,
-          active_email_id: currentEmailId ?? undefined,
-          // Lets "the second one" mean an email from the last results.
-          context: [...messages].reverse().find((m) => m.context)?.context,
-          today: toLocalDateStr(new Date()),
-        }),
-      });
-      if (!res.ok) throw new Error(`Server error ${res.status}`);
-      if (!res.body) throw new Error("No response body");
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let metaMode: AgentMode | undefined;
-      let metaResults: EmailResult[] = [];
-      let citesAnEmail = false;
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let payload: Record<string, unknown>;
-          try { payload = JSON.parse(line.slice(6)); } catch { continue; }
-
-          if (payload.type === "thinking") {
-            setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, content: "..." } : m)),
-            );
-          } else if (payload.type === "meta") {
-            const rawResults = (payload.results as unknown[]) ?? [];
-            metaResults = rawResults.map((r) => {
-              const row = r as EmailResult & { sender?: string; accountEmail?: string };
-              const sender = String(row.sender ?? row.from ?? "");
-              const acct = String(row.accountEmail ?? row.account ?? "").trim();
-              return {
-                id: String(row.id ?? ""),
-                from: sender,
-                subject: String(row.subject ?? ""),
-                snippet: String(row.snippet ?? ""),
-                date: row.date != null ? String(row.date) : undefined,
-                account: acct || undefined,
-                tags: row.tags,
-                initials: initials(sender),
-                avatarBg: "#F0C4DC",
-                avatarColor: "#72243E",
-              };
-            });
-            metaMode = payload.mode as AgentMode;
-            if (payload.gmailAuthEmail) {
-              setGmailEmail(payload.gmailAuthEmail as string);
-            } else if (Array.isArray(payload.accounts) && (payload.accounts as string[])[0]) {
-              setGmailEmail((payload.accounts as string[])[0]);
-            }
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === aiMsgId
-                  ? { ...m, mode: metaMode, context: payload.context ?? undefined, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
-                  : m,
-              ),
-            );
-          } else if (payload.type === "token") {
-            const chunk = payload.text as string;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === aiMsgId
-                  ? { ...m, content: (m.content === "..." ? "" : m.content) + chunk }
-                  : m,
-              ),
-            );
-            scrollToBottom();
-          } else if (payload.type === "citation") {
-            const citation = payload as unknown as Citation;
-            citesAnEmail = true;
-            // The first email cited is the one the reply is about, so suggestions use it.
-            if (citation.n === 1) metaResults = [...metaResults].sort((a, b) => Number(b.id === citation.id) - Number(a.id === citation.id));
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === aiMsgId
-                  ? { ...m, content: addCitationMark(m.content, citation.n), citations: [...(m.citations ?? []), citation] }
-                  : m,
-              ),
-            );
-          } else if (payload.type === "error") {
-            throw new Error(String(payload.detail));
-          } else if (payload.type === "done") {
-            const count = metaResults.length;
-            let suggestions: Suggestion[];
-            if (metaMode === "find" && count > 0) {
-              const topSubject = metaResults[0]?.subject ?? "";
-              const topSender = metaResults[0]?.from ?? "";
-              const senderName = topSender.split("@")[0].split(/[\s.]/)[0];
-              suggestions = [
-                {
-                  label: "More about this email",
-                  query: topSubject
-                    ? `Tell me more about the email from ${senderName} about "${topSubject}"`
-                    : `Tell me more about the top email`,
-                },
-                {
-                  label: "Find similar emails",
-                  query: topSubject
-                    ? `Find more emails like "${topSubject}"`
-                    : `Find more emails from ${senderName || "this sender"}`,
-                },
-                { label: "New search", query: "" },
-              ];
-            } else if ((metaMode === "answer" || metaMode === "extract") && !citesAnEmail) {
-              suggestions = [{ label: "New search", query: "" }];
-            } else if (metaMode === "answer" || metaMode === "summarize" || metaMode === "extract") {
-              const topSubject = metaResults[0]?.subject ?? "";
-              const topSender = metaResults[0]?.from ?? "";
-              const senderName = topSender.split("@")[0].split(/[\s.]/)[0];
-              suggestions = [
-                { label: "More about this email", query: "What else is important in this email?" },
-                {
-                  label: "Find similar emails",
-                  query: topSubject
-                    ? `Find more emails like this one about "${topSubject}"`
-                    : `Find more emails from ${senderName || "this sender"}`,
-                },
-                { label: "New search", query: "" },
-              ];
-            } else if (count === 0) {
-              suggestions = [
-                { label: "Try: invoice or receipt", query: "invoice or receipt" },
-                { label: "Search by sender", query: `emails from "${msg}"` },
-                { label: "New search", query: "" },
-              ];
-            } else {
-              suggestions = [
-                { label: "Filter attachments", query: "Show only emails with attachments" },
-                { label: "Narrow by date", query: "Emails from the last week" },
-                { label: "New search", query: "" },
-              ];
-            }
-            setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined, context: payload.context ?? m.context } : m)),
-            );
-            setRepliesDone((n) => n + 1);
-          }
-        }
-      }
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : "Something went wrong. Please try again.";
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === aiMsgId
-            ? { ...m, content: m.content && m.content !== "..." ? `${m.content}… ${detail}` : detail }
-            : m,
-        ),
-      );
-    } finally {
-      setTyping(false);
-      scrollToBottom();
-    }
-  }
-
-  function clearChat(forEmail?: string) {
-    const email = forEmail ?? primaryEmail;
-    const name = email ? email.split("@")[0].split(".")[0] : null;
-    setActiveConvId(newConvId());
-    setMessages([
-      {
-        id: ++msgIdRef.current,
-        role: "ai",
-        content: name
-          ? `New conversation started. What email are you looking for, ${name}?`
-          : "New conversation. Connect your Gmail to start searching.",
-        suggestions: undefined,
-        time: nowTime(),
-      },
-    ]);
   }
 
   async function handleCreateEvent() {
@@ -626,14 +251,6 @@ export default function Dashboard() {
     }
   }
 
-  async function handleDeleteConversation(convId: string) {
-    try {
-      await apiFetch(`/chat/history/${convId}`, { method: "DELETE" });
-    } catch { /* keep UI stable */ }
-    setConversationList((prev) => prev.filter((c) => c.id !== convId));
-    if (activeConvId === convId) clearChat();
-  }
-
   async function handleSignOut() {
     setAvatarOpen(false);
     await signOut().catch(() => window.alert("Couldn't sign you out. Check your connection and try again."));
@@ -660,9 +277,6 @@ export default function Dashboard() {
 
   const userInitials = primaryEmail ? initials(primaryEmail) : "?";
   const firstName = primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : "there";
-  const openEmailResult = openEmailId
-    ? messages.flatMap((m) => m.results ?? []).find((r) => r.id === openEmailId) ?? null
-    : null;
   const topbarLine = (() => {
     if (!primaryEmail) return "Connect Gmail to get started";
     if (syncNeedsReauth) return "Google access expired · Reconnect Gmail to sync new mail";
@@ -675,23 +289,7 @@ export default function Dashboard() {
     return parts.join(" · ");
   })();
 
-  // Builds React text, never HTML: messages can quote email subjects, and anyone can send those.
-  // split() puts the captured bold parts at odd indexes.
-  function formatContent(text: string, citations: Citation[] = []) {
-    const withMarks = (part: string) =>
-      part.split(/\[\^(\d+)\]/g).map((piece, i) => {
-        if (i % 2 === 0) return piece;
-        const cited = citations.find((c) => c.n === Number(piece));
-        return cited && (
-          <button key={i} type="button" className="db-cite" title={cited.quote} aria-label={`Open source ${piece}`}
-            onClick={() => setOpenEmailId(cited.id)}>{piece}</button>
-        );
-      });
-    return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{withMarks(part)}</strong> : <span key={i}>{withMarks(part)}</span>));
-  }
-
   const canSearch = statusLoaded && !!primaryEmail;
-  const sendDisabled = !query.trim() || typing || !canSearch;
   const sidebarPanelLabel = sidebarTab === "calendar" ? "Calendar" : "History";
   const accountPillLabel = primaryEmail ?? "No account connected";
   const parsedCalendarEvents = calendarEvents
@@ -715,7 +313,7 @@ export default function Dashboard() {
   return (
     <div className="db">
       <nav className="db-nav">
-        <button type="button" className="db-logo db-logo-btn" onClick={() => clearChat()}>
+        <button type="button" className="db-logo db-logo-btn" onClick={() => chat.clearChat()}>
           <div className="db-logo-mark">
             <img src={iconUrl} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
           </div>
@@ -782,7 +380,7 @@ export default function Dashboard() {
               )}
             </button>
           )}
-          <button type="button" className="db-new-conv" onClick={() => { clearChat(); setMainView("chat"); }}>
+          <button type="button" className="db-new-conv" onClick={() => { chat.clearChat(); setMainView("chat"); }}>
             New chat
           </button>
           <button
@@ -955,43 +553,16 @@ export default function Dashboard() {
           {sidebarTab === "history" && (
             <div className="db-sidebar-panel">
               <div className="db-side-history-group">Recent</div>
-              {conversationList.length === 0 && <div className="db-side-empty">No conversations yet</div>}
-              {conversationList.map((conv) => {
-                const isActive = conv.id === activeConvId;
+              {chat.conversationList.length === 0 && <div className="db-side-empty">No conversations yet</div>}
+              {chat.conversationList.map((conv) => {
+                const isActive = conv.id === chat.activeConvId;
                 const label = conv.title || "New conversation";
                 return (
                   <div key={conv.id} className="db-side-conv-wrap">
                     <button
                       type="button"
                       className={`db-side-item${isActive ? " active" : ""}`}
-                      onClick={() => {
-                        if (isActive) {
-                          setMainView("chat");
-                          setMobileDrawerOpen(false);
-                          chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
-                          return;
-                        }
-                        apiFetch(`/chat/history/${conv.id}`)
-                          .then((r) => r.json())
-                          .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; citations?: Citation[]; context?: unknown }[] }) => {
-                            const saved = d.messages ?? [];
-                            setActiveConvId(conv.id);
-                            setMainView("chat");
-                            setMessages(saved.map((m) => ({
-                              id: ++msgIdRef.current,
-                              role: m.role === "user" ? ("user" as const) : ("ai" as const),
-                              content: m.content,
-                              time: m.time ?? "",
-                              results: m.results,
-                              mode: m.mode,
-                              citations: m.citations,
-                              context: m.context,
-                            })));
-                            setTimeout(() => chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" }), 50);
-                            setMobileDrawerOpen(false);
-                          })
-                          .catch(() => {});
-                      }}
+                      onClick={() => chat.openConversation(conv.id).then(() => setMobileDrawerOpen(false)).catch(() => {})}
                     >
                       <div className="db-side-item-title">{label.slice(0, 52)}</div>
                       <div className="db-side-item-meta">{conv.updated_at ? new Date(conv.updated_at).toLocaleDateString() : ""}</div>
@@ -999,7 +570,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       className="db-side-conv-del"
-                      onClick={(e) => { e.stopPropagation(); handleDeleteConversation(conv.id); }}
+                      onClick={(e) => { e.stopPropagation(); chat.deleteConversation(conv.id); }}
                       aria-label="Delete conversation"
                       title="Delete conversation"
                     >
@@ -1030,167 +601,12 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {mainView === "today" ? (
+          {mainView === "today" && (
             <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents} onEventAdded={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
-          ) : (
-          <div className="db-chat-area" ref={chatRef}>
-            {messages.map((msg) => (
-              <div key={msg.id} className={`db-msg-row${msg.role === "user" ? " user" : ""}`}>
-                {msg.role === "ai" && (
-                  <div className="db-msg-avatar ai-av">
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                      <path d="M8 2l1.2 2.8L12 5.5l-2.2 2.1.6 3L8 9.2 5.6 10.6l.6-3L4 5.5l2.8-.7z" fill="#9B72CF" />
-                    </svg>
-                  </div>
-                )}
-                <div className={`db-bubble ${msg.role}`}>
-                  <span>{formatContent(msg.content, msg.citations)}</span>
-
-                  {(() => {
-                    if (!msg.results || msg.results.length === 0) return null;
-                    // An answer shows only the emails it cites, in the order of their numbers.
-                    const isAnswer = msg.mode === "answer" || msg.mode === "extract";
-                    const cited = msg.citations ?? [];
-                    const citedIds = [...new Set(cited.map((c) => c.id))];
-                    const resultsToShow = isAnswer
-                      ? citedIds.flatMap((id) => msg.results!.filter((r) => r.id === id))
-                      : msg.mode === "summarize"
-                      ? msg.results.filter((r) => r.id === msg.activeEmailId).slice(0, 1)
-                      : msg.results;
-                    if (resultsToShow.length === 0) return null;
-                    return (
-                    <div className="db-rc-list">
-                      {resultsToShow.map((r) => {
-                        const smartLabels = r.smartLabels ?? [];
-                        const isOpen = openEmailId === r.id;
-                        const open = () => (isOpen ? setOpenEmailId(null) : isAnswer ? setOpenEmailId(r.id) : openEmailWithContext(r));
-                        const quotes = [...new Set(cited.filter((c) => c.id === r.id && c.quote).map((c) => c.quote))];
-                        return (
-                          <div
-                            key={r.id}
-                            className={`db-rc${isOpen ? " db-rc-open" : ""}`}
-                            role="button"
-                            tabIndex={0}
-                            onClick={open}
-                            onKeyDown={(e) => e.key === "Enter" && open()}
-                          >
-                            <div className="db-rc-top">
-                              <span className="db-rc-from">
-                                {isAnswer && <span className="db-cite">{citedIds.indexOf(r.id) + 1}</span>}
-                                {r.from}
-                              </span>
-                              <span className="db-rc-date">{formatEmailDate(r.date)}</span>
-                            </div>
-                            <div className="db-rc-subj">{r.subject}</div>
-                            {quotes.length > 0
-                              ? <div className="db-rc-quote">“{quotes.join(" … ")}”</div>
-                              : <div className="db-rc-snip">{r.snippet}</div>}
-                            <div className="db-rc-foot">
-                              {smartLabels.map((label) => (
-                                <span key={label} className={`db-rc-tag db-label-${label}`}>
-                                  {label}
-                                </span>
-                              ))}
-                              {r.hasAttachment && (
-                                <span className="db-rc-attach">📎</span>
-                              )}
-                              <span className="db-rc-open-hint">{isOpen ? "Reading ↑" : "Read →"}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    );
-                  })()}
-
-                  {msg.suggestions && (
-                    <div className="db-suggestions">
-                      {msg.suggestions.map((s) => (
-                        <span
-                          key={s.label}
-                          className="db-sug"
-                          onClick={() => {
-                            if (!s.query) {
-                              setOpenEmailId(null);
-                              setQuery("");
-                              setTimeout(() => inputRef.current?.focus(), 0);
-                            } else {
-                              sendMessage(s.query, msg.activeEmailId);
-                            }
-                          }}
-                        >
-                          {s.label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div className="db-bubble-foot">
-                    <span className="db-bubble-ts">{msg.time}</span>
-                  </div>
-                </div>
-                {msg.role === "user" && <div className="db-msg-avatar user-av">{userInitials}</div>}
-              </div>
-            ))}
-
-            {typing && (
-              <div className="db-msg-row">
-                <div className="db-msg-avatar ai-av">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                    <path d="M8 2l1.2 2.8L12 5.5l-2.2 2.1.6 3L8 9.2 5.6 10.6l.6-3L4 5.5l2.8-.7z" fill="#9B72CF" />
-                  </svg>
-                </div>
-                <div className="db-bubble ai" style={{ padding: 0 }}>
-                  <div className="db-typing">
-                    <div className="db-tdot" />
-                    <div className="db-tdot" />
-                    <div className="db-tdot" />
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
           )}
-
-          <div className="db-input-bar">
-            {openEmailResult && (
-              <div className="db-reading-banner">
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <rect x="1" y="1" width="10" height="10" rx="2" stroke="currentColor" strokeWidth="1.4"/>
-                  <line x1="3" y1="4" x2="9" y2="4" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                  <line x1="3" y1="6.5" x2="9" y2="6.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                  <line x1="3" y1="9" x2="6" y2="9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-                </svg>
-                <span>Asking about: <strong>{openEmailResult.subject}</strong></span>
-                <button type="button" className="db-reading-banner-close" onClick={() => setOpenEmailId(null)} aria-label="Stop reading this email">×</button>
-              </div>
-            )}
-            <div className="db-input-wrap">
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder={
-                  openEmailResult
-                    ? `Ask about "${openEmailResult.subject.slice(0, 40)}…"`
-                    : canSearch
-                    ? "Ask me anything about your emails..."
-                    : "Connect Gmail to search your mail..."
-                }
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") sendMessage();
-                }}
-                disabled={!canSearch}
-              />
-              <button className="db-send-btn" type="button" onClick={() => sendMessage()} disabled={sendDisabled}>
-                <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-                  <path d="M13 7.5L2 2l2.5 5.5L2 13z" fill="white" />
-                </svg>
-              </button>
-            </div>
-            <div className="db-input-hint">results ranked by semantic similarity</div>
-          </div>
+          <ChatPanel chat={chat} showMessages={mainView === "chat"} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
+            canSearch={canSearch} userInitials={userInitials} />
         </main>
 
         {/* ── Email Reader Panel ── */}

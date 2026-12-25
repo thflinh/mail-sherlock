@@ -22,7 +22,7 @@ def db(monkeypatch):
                 {"email": CAROL, "owner_session": "carol", "token_json": "{}"}]
     asyncio.run(db["gmail_accounts"].insert_many(accounts))
     monkeypatch.setattr(main, "get_db", lambda: db)
-    monkeypatch.setattr(main, "ALLOW_SEED", False)
+    monkeypatch.setattr("search.ALLOW_SEED", False)
     return db
 
 
@@ -39,8 +39,9 @@ def claude_calls(monkeypatch):
         calls.append(user)
         yield "Here you go."
 
-    monkeypatch.setattr(main, "understand_query_async", understand)
-    monkeypatch.setattr(main, "agent_stream_call", generate)
+    monkeypatch.setattr("chat.understand_query_async", understand)
+    monkeypatch.setattr("search.understand_query_async", understand)
+    monkeypatch.setattr("chat.stream_call", generate)
     return calls
 
 
@@ -70,7 +71,7 @@ def test_seeding_is_refused_unless_allow_seed_is_set(db):
 
 
 def test_seeding_leaves_other_users_alone(db, monkeypatch):
-    monkeypatch.setattr(main, "ALLOW_SEED", True)
+    monkeypatch.setattr("search.ALLOW_SEED", True)
     asyncio.run(db["emails"].insert_one({"id": "carol-1", "owner_session": "carol"}))
     assert TestClient(main.app).post("/emails/seed").json()["inserted"] > 0
     assert connected(db) == [ALICE, CAROL]
@@ -83,7 +84,7 @@ def test_visitor_without_gmail_never_reaches_claude(db, claude_calls):
     assert signed_out.post("/ask", json={"query": "Find it"}).status_code == 401
 
     browser = TestClient(main.app)
-    with mock.patch.object(main, "ALLOW_SEED", True):
+    with mock.patch("search.ALLOW_SEED", True):
         browser.post("/emails/seed")  # a session without a Google account
     events = chat(browser, "Find the invoice")
     assert "Connect your Gmail" in "".join(e["text"] for e in events if e["type"] == "token")
@@ -93,7 +94,7 @@ def test_visitor_without_gmail_never_reaches_claude(db, claude_calls):
 
 
 def test_chat_works_on_seeded_mail_without_gmail(db, claude_calls, monkeypatch):
-    monkeypatch.setattr(main, "ALLOW_SEED", True)
+    monkeypatch.setattr("search.ALLOW_SEED", True)
     browser = TestClient(main.app)
     browser.post("/emails/seed")
     meta = next(e for e in chat(browser, "Find the lease renewal") if e["type"] == "meta")

@@ -141,15 +141,16 @@ def score(q: dict, reply: dict, emails: list[dict]) -> dict:
     return out
 
 
-async def ask(main, q: dict) -> dict:
+async def ask(db, q: dict) -> dict:
     """Ask as the page does, and return what the user sees."""
+    chat = importlib.import_module("chat")
     messages: list[dict] = []
     context = None
     for text in filter(None, (q.get("before"), q["question"])):
         messages.append({"role": "user", "content": text})
-        req = main.ChatRequest(messages=messages, top_k=harness.TOP_K, context=context,
+        req = chat.ChatRequest(messages=messages, top_k=harness.TOP_K, context=context,
                                today=NOW.astimezone(USER_TIME).date())
-        events = [json.loads(chunk.removeprefix("data: ")) async for chunk in main._chat_stream(req, harness.SESSION_ID)]
+        events = [json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, harness.SESSION_ID)]
         reply = "".join(e["text"] for e in events if e["type"] == "token")
         messages.append({"role": "assistant", "content": reply})
         context = next((e["context"] for e in reversed(events) if "context" in e), None)
@@ -176,11 +177,11 @@ async def run_all(main, split: str | None = None) -> list[dict]:
 
     async def run(q: dict) -> dict:
         async with limit:
-            reply = await ask(main, q)
+            reply = await ask(db, q)
         return {**{k: q[k] for k in ("id", "split", "kind", "question")}, **score(q, reply, emails), **reply}
 
     # Sorting new mail into labels would ask Claude too, and no question is about labels.
-    with (mock.patch.object(email_scope, "datetime", _Clock), mock.patch.object(main, "get_db", lambda: db),
+    with (mock.patch.object(email_scope, "datetime", _Clock),
           mock.patch.object(importlib.import_module("labels"), "_client", None)):
         fakes = await harness.ingest(main, db, emails, NOW)
         with harness.fake_google(main, fakes):

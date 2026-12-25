@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
+from agent import NOT_FOUND
 from evals import harness, run_retrieval_eval
 from mongomock_motor import AsyncMongoMockClient
 
@@ -62,11 +63,11 @@ def test_written_replies_are_checked_and_only_the_question_is_paid_for(monkeypat
         question = user.rpartition(": ")[2]
         asked.append(question)
         if question == unanswerable["question"]:
-            yield f"{main.NOT_FOUND} in your emails."
+            yield f"{NOT_FOUND} in your emails."
             return
         yield f"Here it is: {followup['expected_facts'][0]} [1]."
 
-    monkeypatch.setattr(main, "agent_stream_call", write)
+    monkeypatch.setattr("chat.stream_call", write)
     monkeypatch.setattr(harness, "load_questions", lambda: [followup, unanswerable])
     rows = asyncio.run(harness.run_all(main, live=False, replies=True))
 
@@ -83,7 +84,7 @@ def test_written_replies_are_checked_and_only_the_question_is_paid_for(monkeypat
 def test_a_wrong_source_or_a_guess_fails_the_reply_checks():
     found = {"expect": "found", "relevant_ids": ["a"], "expected_facts": ["$5"]}
     events = [{"type": "token", "text": "It was $5."}, {"type": "citation", "n": 1, "id": "b", "quote": "It was $6."}]
-    reply = harness.score_reply(found, main.NOT_FOUND, events)
+    reply = harness.score_reply(found, NOT_FOUND, events)
     assert (reply["cited_right_email"], reply["facts_quoted"], reply["said_not_found"]) == (False, [False], False)
-    guess = harness.score_reply({"expect": "unanswerable"}, main.NOT_FOUND, events)
+    guess = harness.score_reply({"expect": "unanswerable"}, NOT_FOUND, events)
     assert run_retrieval_eval.reply_checks([{"expect": "unanswerable", "reply": guess}])["said_not_found"] == {"yes": 0, "total": 1}

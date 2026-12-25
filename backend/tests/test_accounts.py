@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest import mock
 
+import gmail
 import pytest
 from evals import harness
 from fastapi.testclient import TestClient
@@ -24,7 +25,7 @@ def db(monkeypatch):
     db = AsyncMongoMockClient()["test"]
     asyncio.run(main._ensure_sign_in_indexes(db))
     monkeypatch.setattr(main, "get_db", lambda: db)
-    monkeypatch.setattr(main, "ALLOW_SEED", False)
+    monkeypatch.setattr("search.ALLOW_SEED", False)
     return db
 
 
@@ -215,7 +216,7 @@ def test_connections_made_at_the_same_time_all_survive(db, monkeypatch):
         await asyncio.gather(
             *(main._connect_gmail_account(slow, u, creds) for u in users),
             main.sync_account(slow, ALICE, owner),
-            main._persist_refreshed_credentials(slow, ALICE, main.Credentials(token="refreshed")),
+            gmail.persist_refreshed_credentials(slow, ALICE, main.Credentials(token="refreshed")),
         )
         return await db["gmail_accounts"].find({}).to_list(length=None)
 

@@ -5,9 +5,11 @@ from datetime import UTC, datetime, timedelta
 
 import agent_search
 import pytest
+from email_scope import eligible_filter
 from evals import harness
 from fastapi import HTTPException
 from mongomock_motor import AsyncMongoMockClient
+from search import semantic_search
 
 main = harness.import_main()
 EMAILS = harness.load_emails()
@@ -103,8 +105,7 @@ def test_search_reads_past_the_first_1000_emails(monkeypatch):
         await db["emails"].insert_many(docs)
         await db["gmail_accounts"].insert_one(
             {"email": PRIMARY, "owner_session": harness.SESSION_ID, "token_json": "{}"})
-        monkeypatch.setattr(main, "get_db", lambda: db)
-        return await main._semantic_search(query, harness.SESSION_ID, intent=agent_search._fallback(query))
+        return await semantic_search(db, query, harness.SESSION_ID, intent=agent_search._fallback(query))
 
     result = asyncio.run(scenario())
     assert "bulk-1150" in [r["id"] for r in result["results"]]
@@ -115,13 +116,13 @@ def test_seeded_mock_emails_land_inside_the_window(monkeypatch):
         return harness.SESSION_ID
 
     monkeypatch.setattr(main, "_resolve_session_optional", resolve_session)
-    monkeypatch.setattr(main, "ALLOW_SEED", True)
+    monkeypatch.setattr("search.ALLOW_SEED", True)
 
     async def scenario():
         db = AsyncMongoMockClient()["test"]
         monkeypatch.setattr(main, "get_db", lambda: db)
         inserted = (await main.seed_emails(None, None))["inserted"]
-        visible = await db["emails"].count_documents(main.eligible_filter(harness.SESSION_ID, []))
+        visible = await db["emails"].count_documents(eligible_filter(harness.SESSION_ID, []))
         indexed = await db["email_chunks"].distinct("email_id")
         return inserted, visible, len(indexed)
 

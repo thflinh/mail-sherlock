@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from unittest import mock
 
 import agent_search
+import chat
 from email_parser import parse_message
 from evals import harness
 from mongomock_motor import AsyncMongoMockClient
@@ -46,9 +47,10 @@ def test_chat_results_never_carry_bodies():
             async def understand(query_text, history=None, today=None, mode=mode):
                 return {**agent_search._fallback(query_text), "mode": mode}
 
-            req = main.ChatRequest(messages=[{"role": "user", "content": "my Acme Robotics emails"}], top_k=5)
-            with mock.patch.object(main, "get_db", lambda: db),                     mock.patch.object(main, "understand_query_async", understand),                     mock.patch.object(main, "agent_stream_call", harness._skip_generation):
-                out += [c async for c in main._chat_stream(req, harness.SESSION_ID) if '"type": "meta"' in c]
+            req = chat.ChatRequest(messages=[{"role": "user", "content": "my Acme Robotics emails"}], top_k=5)
+            with mock.patch.object(chat, "understand_query_async", understand), \
+                    mock.patch.object(chat, "stream_call", harness._skip_generation):
+                out += [c async for c in chat.chat_stream(db, req, harness.SESSION_ID) if '"type": "meta"' in c]
         return out
 
     metas = asyncio.run(meta_events())

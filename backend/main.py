@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 import html
@@ -19,42 +19,28 @@ from google.auth.transport.requests import Request as GoogleRequest
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError as GmailHttpError
 import asyncio
-import base64
 import concurrent.futures
-import hashlib
 import logging
 import time
 import threading
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from db import connect_db, close_db, get_db
 from email_parser import parse_message
-from citations import matching_quote, read_marks
-from email_scope import MAIL_TTL, WINDOW, eligible_filter
-from embeddings import encode, warmup
-from agent_search import understand_query_async, rerank_async
-from agent import (
-    NOT_FOUND,
-    stream_call as agent_stream_call,
-    find_prompt,
-    answer_prompt,
-    summarize_prompt,
-    extract_prompt,
-    chitchat_prompt,
-)
-from claude import today_line
+from email_scope import MAIL_TTL, WINDOW
+from embeddings import warmup
+import gmail
+import search
+from chat import ChatRequest, chat_stream
 from reader import get_email_for_reader
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
-from evidence import EVIDENCE_EMAILS, fit_evidence
-from retrieval import rank_emails
 from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_open
 
 logger = logging.getLogger(__name__)
 
-SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 CREDENTIALS_FILE = Path(__file__).parent / "credentials.json"  # local dev fallback
 
 LANDING_FILE = Path(__file__).parent / "static" / "index.html"
@@ -63,15 +49,13 @@ OAUTH_ERROR_FILE = Path(__file__).parent / "static" / "oauth_error.html"
 
 # A user is a Google account: its document in `gmail_accounts` holds the owner ID that all their data
 # is stored under (`owner_session`, `ingest_key`, and the _id in `chat_history`). The cookie holds a
-# random token, and `sessions` says which owner it belongs to and until when. In this file,
+# random token, and `sessions` says which owner it belongs to and until when. In the backend,
 # `session_id` always means the owner ID, never the token.
 OWNER_SESSION_COOKIE = os.getenv("OWNER_SESSION_COOKIE", "ms_owner_session")
 SESSION_COOKIE_MAX_AGE = int(os.getenv("SESSION_COOKIE_MAX_AGE", str(60 * 60 * 24 * 30)))
 LOGIN_STATE_COOKIE = "ms_login_state"
 LOGIN_TIME_LIMIT = timedelta(minutes=10)
 BACKEND_URL = os.getenv("BACKEND_URL", "http://localhost:8000").rstrip("/")
-# Local development only: turns on /emails/seed and lets search run without a connected Gmail.
-ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 # Sync lists only mail the app can read. Anything older would be deleted soon after it was stored
 # (MAIL_TTL), and every sync would download, embed, and label it again.
 SYNC_QUERY = f"newer_than:{WINDOW.days}d"
@@ -141,22 +125,6 @@ def _load_credentials_config() -> dict:
     )
 
 
-async def _get_gmail_account_rows(db, session_id: Optional[str] = None) -> list[dict]:
-    if not session_id:
-        return []
-    return await db["gmail_accounts"].find({"owner_session": session_id}).sort("_id", 1).to_list(length=None)
-
-
-async def _list_connected_emails(db, session_id: Optional[str] = None) -> list[str]:
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
-    out = []
-    for r in rows:
-        e = (r.get("email") or "").strip()
-        if e and e not in out:
-            out.append(e)
-    return out
-
-
 async def _connect_gmail_account(db, email: str, creds: Credentials) -> str:
     """Save the connection and return its owner ID, which is new the first time this address signs in."""
 
@@ -174,17 +142,6 @@ async def _connect_gmail_account(db, email: str, creds: Credentials) -> str:
         # The first sign-in in another browser created the account at the same moment. Now it exists.
         account = await save()
     return account["owner_session"]
-
-
-async def _credentials_from_row(row: dict) -> Optional[Credentials]:
-    tj = row.get("token_json")
-    if not tj:
-        return None
-    return Credentials.from_authorized_user_info(json.loads(tj), SCOPES)
-
-
-async def _persist_refreshed_credentials(db, email: str, creds: Credentials) -> None:
-    await db["gmail_accounts"].update_one({"email": email.strip()}, {"$set": {"token_json": creds.to_json()}})
 
 
 def _revoke_google_access(row: dict) -> None:
@@ -208,40 +165,6 @@ async def _delete_mail(db, session_id: str) -> None:
     await db["email_chunks"].delete_many({"ingest_key": session_id})
     await db["emails"].delete_many({"owner_session": session_id})
     await db["tasks"].delete_many({"owner_session": session_id})
-
-
-async def _fetch_body_from_gmail(
-    db, session_id: str, email_id: str, account_email: str
-) -> str:
-    """Fetch a single email's plain-text body from Gmail on demand for AI features."""
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
-    row = next(
-        (r for r in rows if (r.get("email") or "").strip() == account_email),
-        rows[0] if rows else None,
-    )
-    if not row:
-        return ""
-    creds = await _credentials_from_row(row)
-    if not creds:
-        return ""
-    if creds.expired and creds.refresh_token:
-        try:
-            await asyncio.to_thread(creds.refresh, GoogleRequest())
-            await _persist_refreshed_credentials(db, account_email, creds)
-        except Exception:
-            return ""
-
-    def _do_fetch():
-        svc = build("gmail", "v1", credentials=creds)
-        raw = svc.users().messages().get(userId="me", id=email_id, format="full").execute()
-        return _extract_body(raw.get("payload", {}))
-
-    loop = asyncio.get_running_loop()
-    try:
-        return await loop.run_in_executor(None, _do_fetch)
-    except Exception as exc:
-        logger.warning("_fetch_body_from_gmail failed for %s: %s", email_id, exc)
-        return ""
 
 
 def _oauth_error_html(message: str, status_code: int = 400) -> HTMLResponse:
@@ -336,12 +259,12 @@ async def _sync_window(db, account: dict) -> int:
     Returns how many new emails could not be downloaded. The next sync tries them again.
     """
     email, session_id = account["email"], account["owner_session"]
-    creds = await _credentials_from_row(account)
+    creds = await gmail.credentials_from_row(account)
     if not creds:
         raise RefreshError(f"No saved Google access for {email}")
     if not creds.valid:
         await asyncio.to_thread(creds.refresh, GoogleRequest())
-        await _persist_refreshed_credentials(db, email, creds)
+        await gmail.persist_refreshed_credentials(db, email, creds)
 
     # Gmail's client can't be shared between threads, so each worker thread builds one and reuses it.
     thread = threading.local()
@@ -599,7 +522,7 @@ async def app_status(request: Request, response: Response):
     session_id = await _resolve_session_optional(request)
     db = get_db()
     syncing = session_id in _syncs
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
     accounts = [r["email"] for r in rows]
     account = rows[0] if rows else {}
     try:
@@ -648,7 +571,7 @@ async def delete_account(request: Request, response: Response):
     """Disconnect Gmail, delete everything stored for this user, and sign them out in every browser."""
     session_id = await _resolve_session(request)
     db = get_db()
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
     # The account goes first: a sync that is still running sees that and deletes what it stored.
     await db["gmail_accounts"].delete_many({"owner_session": session_id})
     for row in rows:
@@ -673,7 +596,7 @@ async def auth_login():
         raise HTTPException(status_code=500, detail=str(e))
     flow = Flow.from_client_config(
         config,
-        scopes=SCOPES,
+        scopes=gmail.SCOPES,
         redirect_uri=BACKEND_URL + "/auth/callback",
     )
     # select_account: the Google account picked here decides whose data opens, so always ask.
@@ -718,7 +641,7 @@ async def auth_callback(
         )
     flow = Flow.from_client_config(
         saved["client_config"],
-        scopes=SCOPES,
+        scopes=gmail.SCOPES,
         redirect_uri=saved["redirect_uri"],
     )
     if saved.get("code_verifier"):
@@ -769,133 +692,6 @@ async def auth_callback(
 class QueryRequest(BaseModel):
     query: str
     top_k: int = 5
-
-
-class ChatMessage(BaseModel):
-    role: Literal["user", "assistant"]
-    content: str
-
-
-class FilterOptions(BaseModel):
-    has_attachment: bool = False
-    unread_only: bool = False
-    last_30_days: bool = False
-    account_email: Optional[str] = None
-
-
-class ConversationContext(BaseModel):
-    """Client-owned snapshot of which search results a follow-up refers to."""
-
-    result_ids: list[str] = Field(default_factory=list)  # the list the user last saw
-    active_email_id: Optional[str] = None  # the one email the last reply was about, if there was one
-    mode: str = "find"
-    search_key: Optional[str] = None
-
-
-class ChatRequest(BaseModel):
-    """Multi-turn chat with mode-routing through the Claude agent."""
-
-    messages: list[ChatMessage]
-    top_k: int = 5
-    filters: Optional[FilterOptions] = None
-    active_email_id: Optional[str] = None
-    context: Optional[ConversationContext] = None
-    today: Optional[date] = None  # in the user's time zone
-
-
-def _conversation_search_key(top_k: int, filters: dict | None) -> str:
-    f = filters or {}
-    payload = json.dumps(
-        {"top_k": top_k, "filters": {k: f[k] for k in sorted(f.keys())}},
-        sort_keys=True,
-    )
-    return hashlib.sha256(payload.encode()).hexdigest()[:24]
-
-
-# Refs that name a position in the last result list, as opposed to "the open one" or no ref.
-_ORDINAL_REFS = {"first": 0, "second": 1, "third": 2, "last": -1}
-_VALID_CONTEXT_REFS = frozenset({*_ORDINAL_REFS, "all", "active"})
-
-
-def _normalize_context_ref(raw) -> Optional[str]:
-    if raw is None:
-        return None
-    s = str(raw).strip().lower()
-    if not s or s == "null":
-        return None
-    if s in _VALID_CONTEXT_REFS:
-        return s
-    return None
-
-
-def _resolve_ordinal(ids: list[str], ref: str) -> Optional[str]:
-    """None past the end of the list: there is no answer, so the caller asks which email is meant."""
-    position = _ORDINAL_REFS[ref]
-    return ids[position] if len(ids) > max(position, 0) else None
-
-
-def _context_matches_request(ctx: ConversationContext, top_k: int, filters: dict | None) -> bool:
-    if not ctx.search_key:
-        return False
-    return ctx.search_key == _conversation_search_key(top_k, filters)
-
-
-def _build_chat_context_dict(
-    mode: str,
-    result_ids: list[str],
-    active_email_id: Optional[str],
-    top_k: int,
-    filters: dict | None,
-) -> dict:
-    """What the page sends back with the next message (see ConversationContext)."""
-    return {
-        "result_ids": result_ids,
-        "active_email_id": active_email_id,
-        "mode": mode,
-        "search_key": _conversation_search_key(top_k, filters),
-    }
-
-
-# Stored parsing output. Prompts read it from the database; result lists sent to the browser
-# never carry it (the reader panel fetches its own copy).
-_BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version", "passage")
-_TASK_FIELDS = ("to", "cc", "isPromo", "tasks_checked", "task_failures")  # only tasks.py reads these
-
-
-def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
-    row = {
-        k: v
-        for k, v in doc.items()
-        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS, *_TASK_FIELDS)
-    }
-    row["score"] = score
-    return row
-
-
-async def _fetch_email_doc(db, session_id: str, email_id: str, accounts: list[str]) -> Optional[dict]:
-    """One email this session may read now (see eligible_filter), or None.
-
-    Every lookup by ID goes through here: IDs the browser sends back, the open email, and the
-    reader. `owner_session` stays on the document for internal use; API output strips it.
-    """
-    doc = await db["emails"].find_one(
-        {"id": email_id, **eligible_filter(session_id, accounts)},
-        {"_id": 0, "embedding": 0, "emb_subject": 0, "emb_body": 0},
-    )
-    return doc
-
-
-async def _fetch_emails_by_ids_ordered(
-    db, session_id: str, ids: list[str], accounts: list[str], *, score: float = 0.0
-) -> list[dict]:
-    out: list[dict] = []
-    for eid in ids:
-        if not eid:
-            continue
-        doc = await _fetch_email_doc(db, session_id, str(eid), accounts)
-        if doc:
-            out.append(_strip_email_for_api(doc, score=score))
-    return out
 
 
 class EventCreate(BaseModel):
@@ -974,7 +770,7 @@ async def get_tasks(request: Request):
     """What the Today tab shows. It only reads what tasks.py saved."""
     session_id = await _resolve_session(request)
     db = get_db()
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
     account = rows[0] if rows else {}
     return {
         "on": account.get("tasks_on", False),
@@ -1002,391 +798,17 @@ async def change_task(task_id: str, change: TaskChange, request: Request):
     return {"ok": True}
 
 
-def _latest_user_message(messages: list[ChatMessage]) -> str:
-    """Return the most recent user message — this is the active search intent."""
-    for m in reversed(messages):
-        if m.role == "user" and m.content.strip():
-            return m.content.strip()
-    return ""
-
-
-# Claude date hints narrow the 14-day window; eligible_filter clamps longer ranges to it.
-_DATE_HINTS = {"last_week": timedelta(days=7), "last_month": timedelta(days=30), "last_year": timedelta(days=365)}
-# Added to a normalized relevance score (top result = 1.0): sender matches rank first unless
-# a non-match is much more relevant. A tuning value, not a measured one.
-_SENDER_BOOST = 0.5
-# A follow-up stays on the email being discussed if that scores at least this share of the best match.
-# On the test mail, look-alikes of the right email came to 0.94 or more, and an email that didn't
-# have the answer to 0.88 or less.
-_STAY_SHARE = 0.92
-
-
-def _is_from(email: dict, sender: str) -> bool:
-    """Whether the email is from the person or company the user named. "me" is the user."""
-    if sender == "me":
-        sender = email.get("accountEmail") or "me"
-    # Addresses have no spaces: "Bluefin Labs" writes from bluefinlabs.example.
-    return "".join(sender.lower().split()) in "".join((email.get("sender") or "").lower().split())
-
-
-async def _semantic_search(
-    query_text: str,
-    session_id: str,
-    top_k: int = 5,
-    history: list[dict] | None = None,
-    filters: dict | None = None,
-    intent: dict | None = None,
-    within: list[str] | None = None,
-    discussed: str | None = None,
-) -> dict:
-    """`within` limits the search to these email IDs. `discussed` is the email a follow-up is about:
-    it comes first unless another one is clearly a better match."""
-    db = get_db()
-    connected_accounts = await _list_connected_emails(db, session_id=session_id)
-    gmail_auth_email = connected_accounts[0] if connected_accounts else None
-    q = query_text.strip()
-    # /ask has no check of its own: without Gmail there is nothing to search, so skip Claude.
-    if not q or not (connected_accounts or ALLOW_SEED):
-        return {"results": [], "gmailAuthEmail": gmail_auth_email, "accounts": connected_accounts}
-
-    try:
-        if intent is None:
-            intent = await understand_query_async(q, history=history)
-
-        # If Claude needs clarification, return the question without running a search
-        if intent.get("needs_clarification"):
-            return {
-                "results": [],
-                "gmailAuthEmail": gmail_auth_email,
-                "accounts": connected_accounts,
-                "intent": intent,
-                "clarification": intent.get("clarifying_question"),
-            }
-
-        search_q = intent.get("search_query") or q
-        sender_hint = intent.get("sender") or ""
-
-        # Scope, filter chips, and an explicit date range are hard filters: no match, no results.
-        # A sender Claude inferred only boosts ranking (below), because the guess can be wrong.
-        chips = filters or {}
-        scope = eligible_filter(
-            session_id,
-            connected_accounts,
-            account_email=(chips.get("account_email") or "").strip() or None,
-            unread_only=bool(chips.get("unread_only")),
-            has_attachment=bool(chips.get("has_attachment")),
-            newer_than=_DATE_HINTS.get(intent.get("date_hint")),
-        )
-        if within is not None:
-            scope["id"] = {"$in": within}
-        try:
-            # Search reads chunks instead of bodies. Answer paths load the body of the email they use.
-            # emb_subject and emb_body are on mail stored before search used chunks.
-            candidates = await db["emails"].find(
-                scope, {"_id": 0, "owner_session": 0, "body": 0, "body_sections": 0, "emb_subject": 0, "emb_body": 0}
-            ).to_list(length=None)
-            # Chunks have no scope of their own, so take only those of the emails above. Vectors from
-            # an older model can't be compared with the query's, so mail not indexed again yet has none.
-            indexed = [e["id"] for e in candidates if e.get("index_version") == INDEX_VERSION]
-            chunks = await db["email_chunks"].find(
-                {"ingest_key": session_id, "email_id": {"$in": indexed}},
-                {"_id": 0, "email_id": 1, "text": 1, "embedding": 1},
-            ).to_list(length=None)
-        except PyMongoError as e:
-            raise HTTPException(
-                status_code=503,
-                detail=f"MongoDB unavailable (check MONGODB_URI, network, TLS): {e}",
-            ) from e
-
-        if not candidates:
-            return {
-                "results": [],
-                "gmailAuthEmail": gmail_auth_email,
-                "accounts": connected_accounts,
-                "intent": intent,
-            }
-
-        ranked = await asyncio.to_thread(rank_emails, search_q, encode([search_q])[0], candidates, chunks)
-        for email, (score, passage) in zip(candidates, ranked):
-            if sender_hint and _is_from(email, sender_hint):
-                score += _SENDER_BOOST
-            email["score"], email["passage"] = round(score, 4), passage
-        # The reranker orders the best 30 by reading each one's best chunk. Among 461 test emails, the
-        # best 15 missed the right one for 4 of 122 questions, and the best 30 never did.
-        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:30]
-
-        same = next((e for e in pre_results if e["id"] == discussed), None)
-        if same and same["score"] >= _STAY_SHARE * pre_results[0]["score"]:
-            results = [same, *(e for e in pre_results if e is not same)][:top_k]
-        else:
-            # The question, not the search words: only it says who wrote the email ("what did I tell Maya?").
-            results = await rerank_async(intent.get("question") or q, pre_results, top_k)
-        if logger.isEnabledFor(logging.DEBUG) and results:
-            tops = [round(float(x.get("score", 0)), 4) for x in results[:5]]
-            logger.debug("semantic_search pre_k=%s top_scores=%s", len(pre_results), tops)
-        return {
-            "results": results,
-            "gmailAuthEmail": gmail_auth_email,
-            "accounts": connected_accounts,
-            "intent": intent,
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Search failed: {e}") from e
-
-
 @app.post("/ask")
 async def ask(req: QueryRequest, request: Request):
     session_id = await _resolve_session(request)
-    return await _semantic_search(req.query, session_id, top_k=req.top_k)
-
-
-# message_timestamp is internal; chat SSE uses plain json.dumps, which cannot encode datetimes.
-_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *_BODY_FIELDS}
-
-
-def _results_for_client(docs: list[dict]) -> list[dict]:
-    return [{k: v for k, v in d.items() if k not in _STRIP_FIELDS} for d in docs[:5]]
-
-
-def _sse(data: dict) -> str:
-    return f"data: {json.dumps(data)}\n\n"
-
-
-async def _chat_stream(req: ChatRequest, session_id: str):
-    """SSE generator: meta event → token events → done event, or an error event at any point."""
-    try:
-        async for event in _chat_events(req, session_id):
-            yield event
-    except Exception:
-        # The response has already started, so this can't become an HTTP error.
-        logger.exception("chat reply failed")
-        yield _sse({"type": "error",
-                    "detail": "Sorry, something went wrong and I couldn't finish this reply. Please try again."})
-
-
-async def _chat_events(req: ChatRequest, session_id: str):
-    query_text = _latest_user_message(req.messages)
-    if not query_text:
-        yield _sse({"type": "error", "detail": "Add at least one user message with text."})
-        return
-
-    # Acknowledge immediately — keeps nginx alive and gives the browser instant feedback
-    # while understand_query + semantic_search run (can take a few seconds).
-    yield _sse({"type": "thinking"})
-
-    history = [{"role": m.role, "content": m.content} for m in req.messages[:-1]]
-    filters = req.filters.model_dump() if req.filters else None
-    prior_ok = req.context is not None and _context_matches_request(req.context, req.top_k, filters)
-
-    db = get_db()
-    connected_accounts = await _list_connected_emails(db, session_id=session_id)
-    gmail_auth_email = connected_accounts[0] if connected_accounts else None
-    if not connected_accounts and not ALLOW_SEED:
-        # Checked before any Claude call, so visitors without Gmail can't use up the quota.
-        yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": None,
-                    "clarification": None, "gmailAuthEmail": None,
-                    "accounts": [], "context": None})
-        yield _sse({"type": "token", "text": "Connect your Gmail account first, then I can search your emails."})
-        yield _sse({"type": "done"})
-        return
-    intent = await understand_query_async(query_text, history=history, today=req.today)
-    question = intent.get("question") or query_text  # makes sense without the conversation
-
-    if intent.get("needs_clarification"):
-        ctx_out = req.context.model_dump() if prior_ok else None
-        clarify_q = intent.get("clarifying_question") or "Could you give me more details?"
-        yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
-                    "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
-                    "accounts": connected_accounts, "context": ctx_out})
-        yield _sse({"type": "token", "text": clarify_q})
-        yield _sse({"type": "done"})
-        return
-
-    mode = intent.get("mode") or "find"
-    uses_prior = bool(intent.get("uses_prior_context"))
-    context_ref = _normalize_context_ref(intent.get("context_ref"))
-    candidates: list[dict] = []
-    preloaded_email: Optional[dict] = None
-
-    # If the user has an email open, treat ambiguous "chitchat" as a question about that email.
-    # e.g. "what is 10 concepts" while reading an email should use answer mode, not chitchat.
-    if mode == "chitchat" and (req.active_email_id or "").strip():
-        mode = "answer"
-        uses_prior = True
-
-    if mode == "chitchat":
-        ctx_out = req.context.model_dump() if prior_ok else None
-        yield _sse({"type": "meta", "mode": "chitchat", "results": [], "intent": intent,
-                    "clarification": None, "gmailAuthEmail": gmail_auth_email,
-                    "accounts": connected_accounts, "context": ctx_out})
-        system, user_p, max_tok = chitchat_prompt(query_text)
-        async for chunk in agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok):
-            yield _sse({"type": "token", "text": chunk})
-        yield _sse({"type": "done"})
-        return
-
-    # Only find shows a list, so other replies keep the one ordinals already count in.
-    shown_ids = list(req.context.result_ids)[: req.top_k] if prior_ok else []
-    summarize_shown = False
-
-    # Follow-up: which of the emails already discussed does the user mean?
-    if uses_prior and prior_ok and mode in ("answer", "extract", "summarize"):
-        tid: Optional[str] = None
-        if context_ref in _ORDINAL_REFS:
-            # "The second one" names a result explicitly, so it beats the email open in the reader.
-            tid = _resolve_ordinal(shown_ids, context_ref)
-        elif mode == "summarize" and context_ref == "all":
-            candidates = await _fetch_emails_by_ids_ordered(db, session_id, shown_ids, connected_accounts)
-            summarize_shown = bool(candidates)
-        else:
-            discussed = req.context.active_email_id
-            tid = (req.active_email_id or "").strip() or (discussed if mode == "summarize" else None)
-            if not tid:
-                # After an answer, "is it coming today?" can need another email about the same order.
-                # After a list, "the onsite one" describes one of the emails in it.
-                sr = await _semantic_search(query_text, session_id, req.top_k, filters=filters, intent=intent,
-                                            within=None if discussed else shown_ids, discussed=discussed)
-                candidates = list(sr.get("results") or [])
-                tid = candidates[0]["id"] if candidates else None
-        if tid:
-            preloaded_email = await _fetch_email_doc(db, session_id, tid, connected_accounts)
-        if context_ref in _ORDINAL_REFS and not preloaded_email:
-            # Never answer from a different email than the one the user pointed at.
-            n = len(shown_ids)
-            clarify_q = (
-                f"I only showed {n} email{'' if n == 1 else 's'} last time. Which one do you mean?"
-                if tid is None
-                else f"I can't open that email anymore. Sherlock only covers the last {WINDOW.days} days of your connected accounts."
-            )
-            yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
-                        "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
-                        "accounts": connected_accounts, "context": req.context.model_dump()})
-            yield _sse({"type": "token", "text": clarify_q})
-            yield _sse({"type": "done"})
-            return
-
-    # Everything else is a new search.
-    if not preloaded_email and not summarize_shown:
-        sr = await _semantic_search(query_text, session_id, req.top_k,
-                                    history=history, filters=filters, intent=intent)
-        candidates = list(sr.get("results") or [])
-        gmail_auth_email = sr.get("gmailAuthEmail", gmail_auth_email)
-        connected_accounts = list(sr.get("accounts") or connected_accounts)
-
-    # Build prompt per mode
-    system: str = ""
-    user_p: str = ""
-    fitted: list[dict] = []
-    max_tok: int = 512
-    ctx_dict: dict = {}
-    results_for_meta: list[dict] = candidates
-
-    if mode in ("answer", "extract"):
-        # The email pointed at or open goes first, then the search results, best first.
-        open_id = (req.active_email_id or "").strip()
-        first = preloaded_email["id"] if preloaded_email else open_id
-        ids = [i for i in dict.fromkeys([first, *(c["id"] for c in candidates)]) if i]
-        evidence = []
-        for email_id in ids[:EVIDENCE_EMAILS]:
-            doc = await _fetch_email_doc(db, session_id, email_id, connected_accounts)
-            if not doc:
-                continue  # it left the 14 days, or its account was disconnected, since the search
-            if doc.get("body") is None:  # synced before bodies were stored
-                doc["body"] = await _fetch_body_from_gmail(db, session_id, email_id, doc.get("accountEmail", ""))
-            evidence.append(doc)
-        if not evidence:
-            ctx_dict = _build_chat_context_dict(mode, shown_ids, None, req.top_k, filters)
-            yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
-                        "clarification": None, "gmailAuthEmail": gmail_auth_email,
-                        "accounts": connected_accounts, "context": ctx_dict})
-            yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from."})
-            yield _sse({"type": "done"})
-            return
-        fitted = await fit_evidence(db, question, evidence)
-        logger.info("rag_context mode=%s emails=%s stored_chars=%s sent_chars=%s", mode, len(fitted),
-                    sum(len(e.get("body") or "") for e in evidence), sum(len(e["body"]) for e in fitted))
-        write_prompt = answer_prompt if mode == "answer" else extract_prompt
-        system, user_p, max_tok = write_prompt(question, fitted, open_id)
-        # The best email goes first: the page builds its suggestions from it.
-        results_for_meta = evidence
-        best_id = evidence[0]["id"]
-        ctx_dict = _build_chat_context_dict(mode, shown_ids or [best_id], best_id, req.top_k, filters)
-
-    elif mode == "summarize":
-        one = preloaded_email
-        if not one and not summarize_shown and (req.active_email_id or "").strip():
-            one = await _fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
-        emails_to_summarize = [one] if one else candidates[:5]
-        enriched = []
-        for e in emails_to_summarize:
-            if not e.get("body"):
-                stored = await _fetch_email_doc(db, session_id, e["id"], connected_accounts)
-                # Mail synced before bodies were stored still needs Gmail until the next sync.
-                fetched = (stored or {}).get("body") or await _fetch_body_from_gmail(
-                    db, session_id, e["id"], e.get("accountEmail", ""))
-                enriched.append({**e, "body": fetched} if fetched else e)
-            else:
-                enriched.append(e)
-        emails_to_summarize = enriched
-        max_raw = max((len(e.get("body") or "") for e in emails_to_summarize), default=0)
-        logger.info("rag_context mode=summarize email_count=%s max_raw_body_len=%s",
-                    len(emails_to_summarize), max_raw)
-        system, user_p, max_tok = summarize_prompt(emails_to_summarize, question)
-        results_for_meta = emails_to_summarize
-        ids = [e["id"] for e in emails_to_summarize]
-        ctx_dict = _build_chat_context_dict("summarize", shown_ids or ids, ids[0] if len(ids) == 1 else None,
-                                            req.top_k, filters)
-
-    else:  # find (default)
-        if not candidates:
-            ctx_dict = _build_chat_context_dict("find", [], None, req.top_k, filters)
-            yield _sse({"type": "meta", "mode": "find", "results": [], "intent": intent,
-                        "clarification": None, "gmailAuthEmail": gmail_auth_email,
-                        "accounts": connected_accounts, "context": ctx_dict})
-            yield _sse({"type": "token", "text": "I couldn't find any emails matching that description. Try rephrasing or adding more details."})
-            yield _sse({"type": "done"})
-            return
-        ctx_dict = _build_chat_context_dict("find", [c["id"] for c in candidates], None, req.top_k, filters)
-        system, user_p, max_tok = find_prompt(question, candidates)
-
-    # Send meta (results + context) before text starts streaming
-    yield _sse({"type": "meta", "mode": mode, "results": _results_for_client(results_for_meta),
-                "intent": intent, "clarification": None, "gmailAuthEmail": gmail_auth_email,
-                "accounts": connected_accounts, "context": ctx_dict})
-
-    said = ""
-    cited: list[str] = []  # the emails cited, in the order the reply first uses them
-    reply = agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok)
-    async for piece in read_marks(reply) if fitted else reply:
-        if isinstance(piece, str):
-            said += piece
-            yield _sse({"type": "token", "text": piece})
-            continue
-        number, claim = piece
-        if not 1 <= number <= len(fitted):
-            continue
-        email_id = fitted[number - 1]["id"]
-        if email_id not in cited:
-            cited.append(email_id)
-        # The quote is copied from the email, not written by Claude, so the user can check the claim against it.
-        yield _sse({"type": "citation", "n": cited.index(email_id) + 1, "id": email_id,
-                    "quote": matching_quote(claim, fitted[number - 1]["body"])})
-
-    if cited:
-        # Follow-ups continue from the email the answer came from, not the best search result.
-        ctx_dict = _build_chat_context_dict(mode, shown_ids or cited[:1], cited[0], req.top_k, filters)
-    elif mode in ("answer", "extract") and said and not said.startswith(NOT_FOUND):
-        yield _sse({"type": "token", "text": "\n\nI couldn't link this answer to an email, so check it before you rely on it."})
-    yield _sse({"type": "done", "context": ctx_dict})
+    return await search.semantic_search(get_db(), req.query, session_id, top_k=req.top_k)
 
 
 @app.post("/chat")
 async def chat(req: ChatRequest, request: Request):
     session_id = await _resolve_session(request)
     return StreamingResponse(
-        _chat_stream(req, session_id),
+        chat_stream(get_db(), req, session_id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
@@ -1397,13 +819,13 @@ async def get_email(email_id: str, request: Request):
     """Fetch full email content for the in-app reading panel."""
     session_id = await _resolve_session(request)
     db = get_db()
-    accounts = await _list_connected_emails(db, session_id=session_id)
+    accounts = await gmail.list_connected_emails(db, session_id=session_id)
     # The only caller of get_email_for_reader, so this check scopes the reader too. An expired
     # email gets the same 404 as a missing one and is never fetched from Gmail.
-    meta = await _fetch_email_doc(db, session_id, email_id, accounts)
+    meta = await search.fetch_email_doc(db, session_id, email_id, accounts)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Email {email_id} not found.")
-    body = await _fetch_body_from_gmail(db, session_id, email_id, meta.get("accountEmail", ""))
+    body = await gmail.fetch_body(db, session_id, email_id, meta.get("accountEmail", ""))
     doc = await get_email_for_reader(email_id, db, session_id=session_id, body_override=body)
     if not doc:
         raise HTTPException(status_code=404, detail=f"Email {email_id} not found.")
@@ -1415,7 +837,7 @@ async def get_accounts(request: Request, response: Response):
     """Return all connected accounts with status, email count, and last-synced time."""
     session_id = await _resolve_session_optional(request)
     db = get_db()
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
 
     # Determine the active account (explicitly set or first in list), scoped per session
     active_doc_id = f"active_account:{session_id}" if session_id else "active_account"
@@ -1454,7 +876,7 @@ async def switch_account(request: Request, response: Response, body: dict):
 
     session_id = await _resolve_session_optional(request)
     db = get_db()
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
     connected = [(r.get("email") or "").strip() for r in rows]
     if email not in connected:
         raise HTTPException(status_code=404, detail=f"Account {email} not connected")
@@ -1585,33 +1007,12 @@ async def health():
         ) from e
 
 
-def _extract_body(payload: dict) -> str:
-    """Safely extract plain-text body from a Gmail message payload (handles nested parts)."""
-    parts = payload.get("parts") or []
-    for part in parts:
-        mime = part.get("mimeType", "")
-        if mime == "text/plain":
-            data = part.get("body", {}).get("data")
-            if data:
-                return base64.urlsafe_b64decode(data).decode("utf-8", errors="ignore")
-        # recurse into multipart/* containers
-        if mime.startswith("multipart/"):
-            nested = _extract_body(part)
-            if nested:
-                return nested
-    # top-level body fallback (non-multipart messages)
-    data = payload.get("body", {}).get("data")
-    if data:
-        return base64.urlsafe_b64decode(data).decode("utf-8", errors="ignore")
-    return ""
-
-
 @app.post("/emails/sync")
 async def sync_emails(request: Request):
     """Start syncing this user's Gmail. /status says when it is done and how it went."""
     session_id = await _resolve_session(request)
     db = get_db()
-    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
     if not rows:
         raise HTTPException(
             status_code=401,
@@ -1624,7 +1025,7 @@ async def sync_emails(request: Request):
 @app.post("/emails/seed")
 async def seed_emails(request: Request, response: Response):
     """Replace the caller's emails with mock ones. Local development only."""
-    if not ALLOW_SEED:
+    if not search.ALLOW_SEED:
         raise HTTPException(status_code=403, detail="Seeding is off. Set ALLOW_SEED=1 to allow it.")
     db = get_db()
     session_id = await _resolve_session_optional(request)
