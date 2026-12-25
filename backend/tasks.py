@@ -23,6 +23,7 @@ from evidence import squeeze, without_repeated_quotes
 
 logger = logging.getLogger(__name__)
 
+LOOK_BACK = timedelta(days=3)  # older mail is read only if its conversation has newer mail to check
 CALLS_PER_DAY = 100  # for each user, newest mail first
 CALLS_AT_ONCE = 5
 EMAIL_CHARS = 6_000
@@ -224,14 +225,19 @@ async def _check_conversation(db, mine: dict, thread: str, name: str, now: datet
     return True
 
 
-def _mail_to_check(account: dict, now: datetime) -> dict:
-    """The user's mail that can have tasks in it, checked or not."""
+def _mail_to_read(account: dict, now: datetime, newer_than: timedelta | None = None) -> dict:
+    """The user's mail that Claude may get, checked or not."""
     address = account["email"]
-    return {**eligible_filter(account["owner_session"], [address], now=now, account_email=address), "isPromo": {"$ne": True}}
+    mine = eligible_filter(account["owner_session"], [address], now=now, account_email=address, newer_than=newer_than)
+    return {**mine, "isPromo": {"$ne": True}}
+
+
+def _mail_to_check(account: dict, now: datetime) -> dict:
+    return {**_mail_to_read(account, now, LOOK_BACK), **_UNCHECKED}
 
 
 async def count_unchecked(db, account: dict) -> int:
-    return await db["emails"].count_documents({**_mail_to_check(account, datetime.now(UTC)), **_UNCHECKED})
+    return await db["emails"].count_documents(_mail_to_check(account, datetime.now(UTC)))
 
 
 async def list_open(db, account: dict) -> list[dict]:
@@ -260,8 +266,7 @@ async def check_new_mail(db, account: dict, now: datetime | None = None) -> None
     if not client:
         return
     now = now or datetime.now(UTC)
-    mine = _mail_to_check(account, now)
-    unchecked = await db["emails"].find({**mine, **_UNCHECKED}, {"threadId": 1}).sort("message_timestamp", -1).to_list(length=None)
+    unchecked = await db["emails"].find(_mail_to_check(account, now), {"threadId": 1}).sort("message_timestamp", -1).to_list(length=None)
     today = now.date().isoformat()
     used = (account.get("task_calls") or {}).get(today, 0)
     threads = list(dict.fromkeys(e["threadId"] for e in unchecked))[: max(CALLS_PER_DAY - used, 0)]
@@ -270,6 +275,7 @@ async def check_new_mail(db, account: dict, now: datetime | None = None) -> None
     by_me = {"owner_session": account["owner_session"], "sender": {"$regex": re.escape(account["email"]), "$options": "i"}}
     sent = await db["emails"].find_one(by_me, {"sender": 1})
     name = getaddresses([sent["sender"]])[0][0] if sent else ""
+    mine = _mail_to_read(account, now)
     limit = asyncio.Semaphore(CALLS_AT_ONCE)
 
     async def check(thread: str) -> bool:

@@ -163,7 +163,7 @@ def test_the_user_can_only_wait_for_what_they_asked(app):
 
 
 def test_a_later_email_can_finish_a_task_or_move_its_deadline(app):
-    app.receive("m1", LEASE, age_days=5)
+    app.receive("m1", LEASE, age_days=2.5)
     app.sync({"items": [item(LEASE, due=day(1)), item("signed lease", what="Sign the lease")]})
     app.receive("m2", "You can have until Monday.", age_days=2)
     claude = app.sync({"finished": [0, 9], "items": [item("You can have until Monday", email=2, due=day(4), replaces=1),
@@ -182,7 +182,7 @@ def test_a_later_email_can_finish_a_task_or_move_its_deadline(app):
 
 def test_only_new_mail_adds_tasks(app):
     """Otherwise a task the user finished would come back with the next email."""
-    app.receive("m1", LEASE, age_days=3)
+    app.receive("m1", LEASE, age_days=2)
     app.sync({"items": [item(LEASE)]})
     app.receive("m2", "Lovely weather today.")
     claude = app.sync({"items": [item(LEASE)]})
@@ -229,7 +229,7 @@ def test_the_senders_own_date_counts_unless_it_cannot_be_right():
 
 def test_a_long_conversation_is_cut_from_its_oldest_end(app):
     for i in range(6):
-        app.receive(f"m{i}", f"start{i} " + f"word{i} " * 3000 + f"end{i}", age_days=9 - i)
+        app.receive(f"m{i}", f"start{i} " + f"word{i} " * 3000 + f"end{i}", age_days=6 - i)
     [prompt] = app.sync().prompts
     assert len(prompt) < tasks.CONVERSATION_CHARS + 2000
     assert "start5" in prompt and "start3" in prompt and "start0" not in prompt and "end5" not in prompt
@@ -257,10 +257,21 @@ def test_one_call_per_conversation_and_none_without_new_mail(app):
     assert app.sync().calls == []
 
 
+def test_only_the_last_three_days_are_checked(app, browser):
+    app.receive("old", LEASE, age_days=3.1)
+    app.receive("before", "Can we meet on Monday?", thread="t2", age_days=10)
+    app.receive("recent", "Yes, at noon.", thread="t2", age_days=2.9)
+    assert len(app.sync(BUSY).calls) == 1
+    assert browser.get("/tasks").json()["unchecked"] == 1
+    [prompt] = app.sync().prompts
+    assert "Can we meet on Monday?" in prompt and "Yes, at noon." in prompt  # an answer needs its question
+    assert browser.get("/tasks").json()["unchecked"] == 0 and app.sync().calls == []
+
+
 def test_the_daily_limit_keeps_the_newest_mail_first(app, monkeypatch):
     monkeypatch.setattr(tasks, "CALLS_PER_DAY", 3)
     for i in range(5):
-        app.receive(f"m{i}", f"Email number {i}.", thread=f"t{i}", age_days=i + 1)
+        app.receive(f"m{i}", f"Email number {i}.", thread=f"t{i}", age_days=(i + 1) / 2)
     checked = "".join(app.sync().prompts)
     assert [i for i in range(5) if f"Email number {i}." in checked] == [0, 1, 2]
     assert app.sync().calls == []
@@ -307,13 +318,13 @@ def test_without_a_key_nothing_is_asked(app, monkeypatch):
 
 
 def test_a_task_is_kept_until_a_week_after_its_deadline(app):
-    app.receive("m1", LEASE, age_days=10)
+    app.receive("m1", LEASE, age_days=2)
     app.sync({"items": [item(LEASE, due=due) for due in (day(-9), day(-8), day(-7), day(40), None)]})
     assert [t["due"] for t in app.saved()] == [day(-7), day(40), None]
     today = NOW.replace(hour=0, minute=0, second=0, microsecond=0)
     expiry = [t["expires_at"].replace(tzinfo=UTC) for t in app.saved()]
     assert expiry[:2] == [today + timedelta(days=1), today + timedelta(days=48)]
-    assert abs(expiry[2] - (NOW + timedelta(days=5))) < timedelta(seconds=2)  # with its email
+    assert abs(expiry[2] - (NOW + timedelta(days=13))) < timedelta(seconds=2)  # with its email
 
     app.run(app.db["tasks"].update_one({"due": day(-7)}, {"$set": {"expires_at": NOW - timedelta(seconds=1)}}))
     app.run(tasks.ensure_task_indexes(app.db))
@@ -385,6 +396,7 @@ def test_the_tab_shows_what_is_open(app, browser):
 
 
 def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
+    app.monkeypatch.setattr(tasks, "LOOK_BACK", tasks.WINDOW)  # these were checked when they were new
     question = "When can I pick up the keys?"
     for name, age in (("new", 2.9), ("late", 3.1), ("old", 12), ("ancient", 13)):
         app.receive(name, question, age_days=age, thread=name, sender=f"Alice <{ME}>", labels=("SENT",),

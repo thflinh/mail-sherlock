@@ -191,8 +191,9 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           </div>
           <p>Sherlock can list the tasks and appointments in your email, with the day and the reason, and who owes you a reply.</p>
           <p>
-            For this, the text of your emails from the last 14 days, and of new ones as they arrive, is sent to
-            Anthropic's Claude. Promotions and social mail are not. You can turn it off at any time.{" "}
+            For this, the text of your emails from the last 3 days, and of new ones as they arrive, is sent to
+            Anthropic's Claude, with earlier emails from the same conversations. Promotions and social mail are not.
+            You can turn it off at any time.{" "}
             <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
           </p>
           <button type="button" className="db-event-submit" onClick={() => turn(true)}>Turn on</button>

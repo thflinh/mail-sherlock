@@ -60,8 +60,8 @@ export default function Privacy() {
               question, the recent messages in that chat, and the relevant parts of your emails. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
               If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
-              date, and text of your emails from the last 14 days and of new ones as they arrive, except those Gmail
-              marks as promotions or social. It finds what you have to do and who owes you a reply, and we store that
+              date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails
+              from the same conversations, except those Gmail marks as promotions or social. It finds what you have to do and who owes you a reply, and we store that
               with the sentence it comes from. You can turn it off again in the Today tab. We then stop sending your emails for this,
               and keep the tasks found so far until they are deleted as described below.
               Anthropic handles this data under

@@ -28,6 +28,7 @@ from collections import defaultdict
 from datetime import timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from mongomock_motor import AsyncMongoMockClient
 
@@ -196,7 +197,8 @@ async def run_all(main, split: str | None) -> list[dict]:
                 "way": "step by step" if step_by_step else "first sync", **score(answers, checks)}
 
     wanted = [a for a in harness.load_tasks() if split in (None, a["split"])]
-    with harness.mail_window():
+    everything = mock.patch.object(importlib.import_module("tasks"), "LOOK_BACK", timedelta(days=harness.WINDOW_DAYS))
+    with harness.mail_window(), everything:
         return await asyncio.gather(*(run(a, True) for a in wanted),
                                     *(run(a, False) for a in wanted if len(threads[a["thread"]]) > 1))
 
