@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: step 1 done. Next: step 2.
+Status: steps 1 and 2 done. Next: step 3.
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -88,6 +88,11 @@ One commit each.
    - The test mailbox now has 42 saved tasks, appointments, and unanswered questions.
 2. **Build the tools.** New file `backend/mail_tools.py`, the limits for days in `email_scope.py`, and the UTC offset from the page. No Claude yet.
    - Done when: with the right filters, `list_emails` returns exactly the right emails for all 26 list, count, and "not there" questions. Other tests show that no tool returns another user's mail, or mail older than 14 days. Free.
+   - **Done on 2026-12-25.** `list_emails` returns exactly the right emails for all 26. No tool shows another user's mail, mail older than 14 days, or mail from a disconnected account, and no tool writes to the database.
+   - The chat doesn't use the tools yet, so its replies are the same as before.
+   - A sender has to match from the start of a word. Otherwise "Lee" would also count mail from "Sleep Co".
+   - The page sends one UTC offset. In the two weeks after the clocks change, an email from around midnight can land on the wrong day.
+   - `search_emails` still asks Claude to order its results, as the chat does now. Step 3 measures if that is worth its cost.
 3. **Build the loop.** New file `backend/mail_agent.py`: the prompt, the runner, the limits, and the numbers for sources. The tests send each question straight to it. Saved answers have to work with the runner too, so that scoring a finished run again stays free.
    - The prompt says who the user is. Now some replies talk about them as someone else ("Alex is driving everyone").
    - Start with `low` effort, as now. At that level this model sometimes skips a search. If that happens, compare it with `medium`.

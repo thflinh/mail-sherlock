@@ -58,6 +58,7 @@ class ChatRequest(BaseModel):
     active_email_id: Optional[str] = None
     context: Optional[ConversationContext] = None
     today: Optional[date] = None  # in the user's time zone
+    utc_offset: int = Field(0, ge=-14 * 60, le=14 * 60)  # minutes, of the user's clock
 
 
 def _conversation_search_key(top_k: int, filters: dict | None) -> str:

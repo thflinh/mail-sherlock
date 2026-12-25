@@ -105,6 +105,15 @@ def test_each_mistake_is_noticed(question, mistake, noticed):
     assert not result["passed"] and result["failed"] == [noticed]
 
 
+def test_emails_from_the_same_minute_can_be_in_either_order():
+    q = QUESTIONS["monday"]
+    ids = expected(q)
+    i = ids.index("pos-01")
+    assert BY_ID["pos-01"]["at"] == BY_ID["pha-01"]["at"] and ids[i + 1] == "pha-01"
+    swapped = [*ids[:i], "pha-01", "pos-01", *ids[i + 2:]]
+    assert everyday.score(q, {**perfect(q), "cards": swapped}, EMAILS)["passed"]
+
+
 def test_a_broken_reply_never_passes():
     q = QUESTIONS["from-netflix"]
     assert not everyday.score(q, {**perfect(q), "error": "Something went wrong"}, EMAILS)["passed"]

@@ -201,6 +201,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
           // Lets "the second one" mean an email from the last results.
           context: [...messages].reverse().find((m) => m.context)?.context,
           today: toLocalDateStr(new Date()),
+          utc_offset: -new Date().getTimezoneOffset(),
         }),
       });
       if (!res.ok) throw new Error(`Server error ${res.status}`);

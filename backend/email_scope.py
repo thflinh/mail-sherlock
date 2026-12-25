@@ -21,15 +21,20 @@ def eligible_filter(
     unread_only: bool = False,
     has_attachment: bool = False,
     newer_than: timedelta | None = None,
+    after: datetime | None = None,
+    before: datetime | None = None,
 ) -> dict:
     """MongoDB filter for the emails this owner may read at `now` (default: the current time).
 
     `accounts` are the owner's connected Gmail accounts; mail from any other account is
-    excluded. `newer_than` narrows the window and can never widen it. An email without a
-    `message_timestamp` never matches.
+    excluded. `newer_than`, `after`, and `before` narrow the window and can never widen it. An email
+    at `after` itself matches, and one at `before` doesn't. An email without a `message_timestamp`
+    never matches.
     """
     now = now or datetime.now(UTC)
     since = now - min(newer_than or WINDOW, WINDOW)
+    if after:
+        since = max(since, after)
     if account_email:
         allowed = [a for a in accounts if a == account_email]
     else:
@@ -39,6 +44,8 @@ def eligible_filter(
         "accountEmail": {"$in": allowed},
         "message_timestamp": {"$gte": since, "$lte": now},
     }
+    if before:
+        query["message_timestamp"]["$lt"] = before
     if unread_only:
         query["isUnread"] = True
     if has_attachment:

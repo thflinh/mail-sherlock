@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import importlib
 import json
 import re
@@ -121,6 +122,13 @@ def matching(rule: dict, emails: list[dict]) -> list[str]:
             if NOW - e["at"] <= email_scope.WINDOW and fits(e)]
 
 
+def newest_first(ids: list[str], emails: list[dict]) -> bool:
+    """Two emails from the same minute can be in either order."""
+    arrived = {e["id"]: e["at"] for e in emails}
+    times = [arrived[i] for i in ids]
+    return times == sorted(times, reverse=True)
+
+
 def says(text: str, wordings: list[str]) -> bool:
     """Is one of the wordings in the text? "lease" isn't in "please"."""
     return any(re.search(rf"(?<!\w){re.escape(w)}", text.casefold()) for w in wordings)
@@ -144,8 +152,7 @@ def score(q: dict, reply: dict, emails: list[dict]) -> dict:
         checks["complete"] = set(right) <= set(shown)
         checks["nothing wrong shown"] = set(shown) <= {*right, *may}
         if reply["cards"]:
-            order = [e["id"] for e in sorted(emails, key=lambda e: e["at"], reverse=True)]
-            checks["newest first"] = shown == sorted(shown, key=order.index)
+            checks["newest first"] = newest_first(shown, emails)
     elif q["kind"] == "count":
         checks["right number"] = len(right) in numbers_in(reply["text"])
     elif q["kind"] == "nothing":
@@ -200,23 +207,33 @@ class _Clock(datetime):
         return NOW
 
 
-async def run_all(main, split: str | None = None) -> list[dict]:
+@contextlib.asynccontextmanager
+async def mailbox(main):
+    """The database at NOW, with the mail and tasks the app would have saved by then."""
     emails = load_emails()
     db = AsyncMongoMockClient()["everyday_eval"]
+    # Sorting new mail into labels would ask Claude too, and no question is about labels.
+    with (mock.patch.object(email_scope, "datetime", _Clock),
+          mock.patch.object(importlib.import_module("tasks"), "datetime", _Clock),
+          mock.patch.object(importlib.import_module("labels"), "_client", None)):
+        fakes = await harness.ingest(main, db, emails, NOW)
+        await db["tasks"].insert_many(saved_tasks(emails))
+        await db["gmail_accounts"].update_many({}, {"$set": {"tasks_on": True}})
+        with harness.fake_google(main, fakes):
+            yield db
+
+
+async def run_all(main, split: str | None = None) -> list[dict]:
+    emails = load_emails()
     limit = asyncio.Semaphore(AT_ONCE)
 
-    async def run(q: dict) -> dict:
+    async def run(db, q: dict) -> dict:
         async with limit:
             reply = await ask(db, q)
         return {**{k: q[k] for k in ("id", "split", "kind", "question")}, **score(q, reply, emails), **reply}
 
-    # Sorting new mail into labels would ask Claude too, and no question is about labels.
-    with (mock.patch.object(email_scope, "datetime", _Clock),
-          mock.patch.object(importlib.import_module("labels"), "_client", None)):
-        fakes = await harness.ingest(main, db, emails, NOW)
-        await db["tasks"].insert_many(saved_tasks(emails))
-        with harness.fake_google(main, fakes):
-            return await asyncio.gather(*(run(q) for q in load_questions() if split in (None, q["split"])))
+    async with mailbox(main) as db:
+        return await asyncio.gather(*(run(db, q) for q in load_questions() if split in (None, q["split"])))
 
 
 def main() -> None:

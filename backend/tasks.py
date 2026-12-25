@@ -17,7 +17,7 @@ from anthropic import APIError
 from pydantic import BaseModel
 from pymongo.errors import PyMongoError
 
-from claude import SETTINGS, client, parsed, today_line, written_by
+from claude import SETTINGS, client, parsed, sent_to, today_line, written_by
 from email_scope import MAIL_TTL, WINDOW, eligible_filter
 from evidence import squeeze, without_repeated_quotes
 
@@ -95,17 +95,6 @@ def _sent(email: dict) -> datetime:
     return sent if abs(sent - received) < timedelta(days=1) else received  # the sender can write any date
 
 
-def _sent_to(email: dict) -> str:
-    """The To and Cc of the prompt. Mail that only copies the user in usually asks someone else."""
-    me = (email.get("accountEmail") or "").lower()
-    out = ""
-    for field in ("to", "cc"):
-        people = getaddresses([email.get(field) or ""])[:10]
-        names = ", ".join("you" if address.lower() == me else name or address for name, address in people if address)
-        out += f" | {field.title()}: {names}" if names else ""
-    return out
-
-
 def _texts(emails: list[dict]) -> list[str]:
     """Each email's text, without quotes of the other emails, cut to fit. The newest ones get room first."""
     texts, included = [], ""
@@ -132,7 +121,7 @@ def _prompt(emails: list[dict], still_open: list[dict], over: list[dict], name: 
             parts.append("\n".join([title, *(f"{f'{n}.' if numbered else '-'} {s['what']} ({s['kind']}, {s['due'] or 'no date'})"
                                              for n, s in enumerate(saved, 1))]))
     for n, (e, at, text) in enumerate(zip(emails, sent, _texts(emails)), 1):
-        parts.append(f"[{n}]{'' if e.get('tasks_checked') else ' NEW'} From: {written_by(e)}{_sent_to(e)}"
+        parts.append(f"[{n}]{'' if e.get('tasks_checked') else ' NEW'} From: {written_by(e)}{sent_to(e)}"
                      f" | Sent: {at:%a} {at:%Y-%m-%d %H:%M} | Subject: {e.get('subject', '')}\n{text}")
     return "\n\n".join(parts)
 

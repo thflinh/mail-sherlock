@@ -1,0 +1,164 @@
+"""What Claude can look up in the user's mail. Every tool only reads, and only what eligible_filter allows.
+
+Claude never gets an email's ID. The first email a tool finds is [1], the next new one is [2], and so on,
+so Claude can only open or cite emails that a tool found for this question.
+
+The docstrings of the tools are written for Claude.
+"""
+
+import re
+from datetime import UTC, date, datetime, time, timedelta, timezone
+
+import gmail
+import tasks
+from claude import sent_to, written_by
+from email_scope import eligible_filter
+from evidence import fit_evidence
+from search import fetch_email_doc, semantic_search
+
+LISTED = 50  # emails in one list. The count above it is always the real one
+FOUND = 10  # emails from one search
+READ_AT_ONCE = 5
+_NO_TEXT = {"_id": 0, "body": 0, "body_sections": 0}
+
+
+def _sender_pattern(name: str) -> str:
+    """Matches a sender by part of the name or address, but not from the middle of a word: "Lee" isn't in "Sleep Co".
+    Addresses have no spaces: "Bluefin Labs" writes from bluefinlabs.example."""
+    return r"(?<!\w)" + r"\s*".join(re.escape(c) for c in "".join(name.split()))
+
+
+class MailTools:
+    """The tools for one question. The session comes from the request, never from Claude."""
+
+    def __init__(self, db, session_id: str, question: str, utc_offset: int = 0):
+        """`utc_offset` is in minutes: a day in the tools is the user's day."""
+        self.db, self.session_id, self.question = db, session_id, question
+        self.user_time = timezone(timedelta(minutes=utc_offset))
+        self.ids: list[str] = []  # the email with the number 1 is ids[0]
+
+    async def list_emails(
+        self,
+        first_day: date | None = None,
+        last_day: date | None = None,
+        unread: bool = False,
+        attachment: bool = False,
+        sender: str | None = None,
+        account: str | None = None,
+        sent: bool = False,
+    ) -> str:
+        """List the emails that fit every limit you set, newest first, with their exact number. Use it for days, unread mail, attachments, everything from someone, and every "how many".
+
+        Args:
+            first_day: the first day to include, like 2026-01-31
+            last_day: the last day to include. For a single day, the same as first_day
+            unread: only emails the user hasn't opened
+            attachment: only emails with a file attached
+            sender: only emails from this person or company, by any part of the name or address
+            account: only emails in this account of the user, by its full address
+            sent: the emails the user wrote, instead of the ones they got
+        """
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        query = eligible_filter(
+            self.session_id, accounts, account_email=account, unread_only=unread, has_attachment=attachment,
+            after=self._start_of(first_day) if first_day else None,
+            before=self._start_of(last_day + timedelta(days=1)) if last_day else None,
+        )
+        by_user = [{"accountEmail": a, "sender": {"$regex": re.escape(a), "$options": "i"}} for a in accounts]
+        if by_user:
+            query["$or" if sent else "$nor"] = by_user
+        if sender:
+            query["sender"] = {"$regex": _sender_pattern(sender), "$options": "i"}
+        count = await self.db["emails"].count_documents(query)
+        emails = await self.db["emails"].find(query, _NO_TEXT).sort("message_timestamp", -1).limit(LISTED).to_list(length=None)
+        title = f"Emails that fit: {count}" + (f". These are the newest {LISTED}:" if count > LISTED else "")
+        return "\n\n".join([title, *(self._entry(e, e.get("snippet") or "") for e in emails)])
+
+    async def search_emails(self, words: str, sender: str | None = None) -> str:
+        """Find emails by what they are about. You get the 10 closest, best first, each with the part that fits best. Some can have nothing to do with it, and there can be more.
+
+        Args:
+            words: what the email says, in a few words
+            sender: the person or company who wrote it, if you know. "me" is the user
+        """
+        # The question is the one Claude has now. The user's can be about something that is already found.
+        found = await semantic_search(self.db, words, self.session_id, top_k=FOUND,
+                                      intent={"search_query": words, "question": words, "sender": sender})
+        if not found["results"]:
+            return "No emails found."
+        return "\n\n".join(self._entry(e, e.get("passage") or e.get("snippet") or "") for e in found["results"])
+
+    async def read_emails(self, numbers: list[int]) -> str:
+        """Read the text of up to 5 emails. A very long one is cut to the parts that fit the user's question.
+
+        Args:
+            numbers: the numbers of the emails, from the results of other tools
+        """
+        if not 1 <= len(numbers) <= READ_AT_ONCE or not all(self._is_known(n) for n in numbers):
+            return f"Give 1 to {READ_AT_ONCE} numbers of emails that you already have."
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        ids = [self.ids[n - 1] for n in dict.fromkeys(numbers)]
+        return await self._read([await fetch_email_doc(self.db, self.session_id, i, accounts) for i in ids])
+
+    async def read_conversation(self, number: int) -> str:
+        """Read all emails of one conversation, oldest first, with the user's own replies. Use it to see if something was answered, changed, or done.
+
+        Args:
+            number: the number of any email in it
+        """
+        if not self._is_known(number):
+            return "Give the number of an email that you already have."
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        email = await fetch_email_doc(self.db, self.session_id, self.ids[number - 1], accounts)
+        if not email:
+            return await self._read([])
+        mine = eligible_filter(self.session_id, accounts, account_email=email.get("accountEmail"))
+        emails = self.db["emails"].find({**mine, "threadId": email["threadId"]}, {"_id": 0})
+        return await self._read(await emails.sort("message_timestamp", 1).to_list(length=None))
+
+    async def get_tasks(self) -> str:
+        """Get the user's open tasks, appointments, and questions that nobody has answered. The app found them in the emails and saved them. Use it for what the user has to do, what is due, and who owes them a reply."""
+        rows = await gmail.get_account_rows(self.db, session_id=self.session_id)
+        if not rows or not rows[0].get("tasks_on"):
+            return "Task finding is off, so nothing is saved. The user can turn it on in the Today tab."
+        items = await tasks.list_open(self.db, rows[0])
+        # A task can outlive its email, and then there is nothing left to open or cite.
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        mine = {**eligible_filter(self.session_id, accounts), "id": {"$in": [i["email_id"] for i in items]}}
+        stored = {e["id"] for e in await self.db["emails"].find(mine, {"id": 1}).to_list(length=None)}
+        lines = []
+        for i in sorted(items, key=lambda i: (i["due"] or "9999", i["time"] or "")):
+            number = f" [{self._number(i['email_id'])}]" if i["email_id"] in stored else ""
+            if i["kind"] == "waiting":
+                details = f"asked {', '.join(i['to'])} {i['days']} days ago, no answer yet"
+            else:
+                day = f"{date.fromisoformat(i['due']):%a} {i['due']} {i['time'] or ''}".strip() if i["due"] else "no date"
+                sender = "you" if any(a.lower() in i["sender"].lower() for a in accounts) else i["sender"]
+                details = " | ".join(filter(None, [day, i["why"], f"From: {sender}"]))
+            lines.append(f"- {i['kind']}: {i['what']} | {details}{number}")
+        return "\n".join(lines) or "Nothing is open."
+
+    def _start_of(self, day: date) -> datetime:
+        return datetime.combine(day, time(), self.user_time).astimezone(UTC)
+
+    def _is_known(self, number: int) -> bool:
+        return 1 <= number <= len(self.ids)
+
+    def _number(self, email_id: str) -> int:
+        if email_id not in self.ids:
+            self.ids.append(email_id)
+        return self.ids.index(email_id) + 1
+
+    def _entry(self, email: dict, text: str) -> str:
+        at = email["message_timestamp"].replace(tzinfo=UTC).astimezone(self.user_time)
+        about = [f"[{self._number(email['id'])}] From: {written_by(email)}{sent_to(email)}", f"Sent: {at:%a} {at:%Y-%m-%d %H:%M}",
+                 f"Subject: {email.get('subject', '')}"]
+        if email.get("isUnread"):
+            about.append("unread")
+        if email.get("hasAttachment"):
+            about.append(f"Attached: {', '.join(email.get('attachment_names') or ['a file'])}")
+        return f"{' | '.join(about)}\n{text}"
+
+    async def _read(self, emails: list[dict | None]) -> str:
+        fitted = await fit_evidence(self.db, self.question, [e for e in emails if e])
+        return "\n\n".join(self._entry(e, e["body"]) for e in fitted) or "The app doesn't have this email anymore."

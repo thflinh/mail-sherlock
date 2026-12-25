@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, date, datetime
+from email.utils import getaddresses
 
 import anthropic
 
@@ -32,3 +33,14 @@ def written_by(email: dict) -> str:
     """The sender, or "you" for mail the user wrote, so Claude can tell who said what."""
     account, sender = email.get("accountEmail") or "", email.get("sender", "")
     return "you" if account and account.lower() in sender.lower() else sender
+
+
+def sent_to(email: dict) -> str:
+    """The To and Cc of the prompt. Mail that only copies the user in usually asks someone else."""
+    me = (email.get("accountEmail") or "").lower()
+    out = ""
+    for field in ("to", "cc"):
+        people = getaddresses([email.get(field) or ""])[:10]
+        names = ", ".join("you" if address.lower() == me else name or address for name, address in people if address)
+        out += f" | {field.title()}: {names}" if names else ""
+    return out
