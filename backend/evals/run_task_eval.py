@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import hashlib
 import importlib
 import json
@@ -37,7 +38,12 @@ from evals import harness
 PRICE = {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}  # dollars per token, claude-haiku-5-5
 SPLITS = ("dev", "heldout", "fresh")
 AT_ONCE = 5
+LONGEST_PROMPT = 8000  # characters
 SAME_WORDS = 0.5  # share of the shorter quote's words that the other one has too
+
+
+def _hash(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 class SavedAnswers:
@@ -50,24 +56,52 @@ class SavedAnswers:
         self.cost = 0.0  # of this run
         self.used: list[dict] = []
 
-    async def parse(self, **call):
-        # A hash shows that the instructions changed without repeating them on every line.
-        key = hashlib.sha256(call["system"].encode()).hexdigest()[:16], call["messages"][0]["content"]
+    async def _answer(self, call: dict, ask) -> dict:
+        """The saved answer to this call. `ask` gets a new one, as (response, answer)."""
+        messages = call["messages"]
+        prompt = messages[0]["content"] if len(messages) == 1 else json.dumps(messages, ensure_ascii=False)
+        # A hash shows that the instructions changed without repeating them on every line, and keeps
+        # prompts with whole emails in them out of the file.
+        key = _hash(call["system"])[:16], prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt)
         if key not in self.saved:
             if self.cost >= self.max_cost:
                 raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}")
-            response = await self.client.messages.parse(**call)
+            response, answer = await ask()
             usage = {k: getattr(response.usage, k) for k in PRICE}
             self.cost += sum(usage[k] * PRICE[k] for k in PRICE)
-            answer = response.parsed_output.model_dump(mode="json") if response.parsed_output else None
             self.saved[key] = {"system": key[0], "prompt": key[1], "stop_reason": response.stop_reason,
                                "answer": answer, "usage": usage}
             with self.path.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
-        saved = self.saved[key]
-        self.used.append(saved["usage"])
+        self.used.append(self.saved[key]["usage"])
+        return self.saved[key]
+
+    async def parse(self, **call):
+        async def ask():
+            response = await self.client.messages.parse(**call)
+            return response, response.parsed_output.model_dump(mode="json") if response.parsed_output else None
+
+        saved = await self._answer(call, ask)
         answer = call["output_format"].model_validate(saved["answer"]) if saved["answer"] else None
         return SimpleNamespace(stop_reason=saved["stop_reason"], parsed_output=answer)
+
+    @contextlib.asynccontextmanager
+    async def stream(self, **call):
+        """A written reply. It arrives in one piece."""
+        async def ask():
+            async with self.client.messages.stream(**call) as stream:
+                text = "".join([piece async for piece in stream.text_stream])
+                return await stream.get_final_message(), text
+
+        saved = await self._answer(call, ask)
+
+        async def text_stream():
+            yield saved["answer"]
+
+        async def get_final_message():
+            return SimpleNamespace(stop_reason=saved["stop_reason"])
+
+        yield SimpleNamespace(text_stream=text_stream(), get_final_message=get_final_message)
 
 
 async def replay(main, emails: list[dict], *, step_by_step: bool) -> list[dict]:

@@ -1,0 +1,67 @@
+[
+  {
+    "id": "eve-01", "thread": "t-cabin", "account": "alex.rivera@example.com", "sent": "2026-12-25T01:30Z",
+    "from": "Lena Fischer <lena.fischer@mail.example>",
+    "subject": "Re: Ski weekend?",
+    "labels": ["INBOX", "UNREAD"],
+    "text": "Got your share, thanks! The owner says the heating in the cabin is broken, but it will be repaired before we arrive. Bring a warm sweater just in case.\n\nLena"
+  },
+  {
+    "id": "eve-02", "thread": "t-projector", "account": "arivera@univ.example", "sent": "2026-12-25T02:45Z",
+    "from": "Omar Haddad <omar.haddad@mail.example>",
+    "subject": "Re: Movie night",
+    "labels": ["INBOX"],
+    "text": "Perfect! Could you bring an HDMI cable too? Mine is too short.\n\nOmar"
+  },
+  {
+    "id": "xmas-01", "thread": "t-greeting", "account": "alex.rivera@example.com", "sent": "2026-12-25T13:15Z",
+    "from": "Nadia Karim <nadia.karim@mail.example>",
+    "subject": "Merry Christmas!",
+    "labels": ["INBOX"],
+    "text": "Merry Christmas, Alex! I hope you're having a lovely day with your family.\n\nNadia"
+  },
+  {
+    "id": "xmas-02", "thread": "t-exchange", "account": "alex.rivera@example.com", "sent": "2026-12-25T14:40Z",
+    "from": "Lumen Outfitters <orders@lumenoutfitters.example>",
+    "subject": "Your exchange has shipped",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nThe ski gloves you exchanged are on their way in size L. They should arrive on Tuesday.\n\nExchange #LO-60777\n\nLumen Outfitters"
+  },
+  {
+    "id": "xmas-03", "thread": "t-poster", "account": "arivera@univ.example", "sent": "2026-12-25T16:00Z",
+    "from": "Sam Okoro <sam.okoro@univ.example>",
+    "subject": "Re: Poster session: who does what",
+    "labels": ["INBOX", "UNREAD"],
+    "text": "Hi team,\n\nThe first draft of the poster is attached. Please send me your comments by Sunday evening.\n\nSam",
+    "attachments": [{"filename": "poster-draft.pdf", "mimeType": "application/pdf"}]
+  },
+  {
+    "id": "xmas-04", "thread": "t-train", "account": "alex.rivera@example.com", "sent": "2026-12-25T18:20Z",
+    "from": "Coastline Rail <tickets@coastlinerail.example>",
+    "subject": "Your trip on Sunday: please come early",
+    "labels": ["INBOX", "UNREAD"],
+    "text": "Booking 7GH2K\n\nWe expect long lines at South Station this weekend. Please be there 45 minutes before your train leaves.\n\nCoastline Rail"
+  },
+  {
+    "id": "xmas-05", "thread": "t-greeting", "account": "alex.rivera@example.com", "sent": "2026-12-25T19:00Z",
+    "from": "Alex Rivera <alex.rivera@example.com>", "to": "nadia.karim@mail.example",
+    "subject": "Re: Merry Christmas!",
+    "labels": ["SENT"],
+    "text": "Merry Christmas to you too! See you at the party.\n\nAlex"
+  },
+  {
+    "id": "xmas-06", "thread": "t-outage", "account": "alex.rivera@example.com", "sent": "2026-12-25T20:10Z",
+    "from": "City Light & Power <service@citylight.example>",
+    "subject": "Planned power cut on your street",
+    "labels": ["INBOX", "UNREAD"],
+    "text": "Hello,\n\nWe're replacing a cable, so there will be no electricity in your building tomorrow from 9 to 11 AM. We're sorry for the trouble.\n\nCity Light & Power"
+  },
+  {
+    "id": "xmas-07", "thread": "t-photo", "account": "arivera@univ.example", "sent": "2026-12-25T21:30Z",
+    "from": "Maya Lin <maya.lin@univ.example>",
+    "subject": "Our team photo",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nHere's the photo from the robot contest. We look so proud! Is it OK if I put it on the club website?\n\nMaya",
+    "attachments": [{"filename": "team-photo.jpg", "mimeType": "image/jpeg"}]
+  }
+]

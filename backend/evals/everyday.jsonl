@@ -1,0 +1,40 @@
+{"id": "today", "split": "dev", "kind": "list", "question": "What emails did I get today?", "match": {"days": ["2026-12-25", "2026-12-25"]}}
+{"id": "yesterday", "split": "heldout", "kind": "list", "question": "Show me the emails I got yesterday", "match": {"days": ["2026-12-24", "2026-12-24"]}}
+{"id": "monday", "split": "dev", "kind": "list", "question": "show emails I received on Monday", "match": {"days": ["2026-12-21", "2026-12-21"]}}
+{"id": "december-18", "split": "heldout", "kind": "list", "question": "What did I get on December 18?", "match": {"days": ["2026-12-18", "2026-12-18"]}}
+{"id": "last-weekend", "split": "dev", "kind": "list", "question": "Which emails came in last weekend?", "match": {"days": ["2026-12-19", "2026-12-20"]}}
+{"id": "unread", "split": "dev", "kind": "list", "question": "Which emails haven't I read yet?", "match": {"unread": true}}
+{"id": "unread-today", "split": "heldout", "kind": "list", "question": "any unread emails from today?", "match": {"unread": true, "days": ["2026-12-25", "2026-12-25"]}}
+{"id": "unread-since-monday", "split": "heldout", "kind": "list", "question": "Unread emails since Monday", "match": {"unread": true, "days": ["2026-12-21", "2026-12-25"]}}
+{"id": "attachments", "split": "dev", "kind": "list", "question": "Show me emails with attachments", "match": {"attachment": true}, "may": {"attachment": true, "sent": true}}
+{"id": "file-this-week", "split": "heldout", "kind": "list", "question": "Did anyone send me a file this week?", "match": {"ids": ["xmas-03", "xmas-07"]}, "may": {"ids": ["calendar-01"]}}
+{"id": "from-priya", "split": "dev", "kind": "list", "question": "Show all emails from Priya", "match": {"from": "priya"}}
+{"id": "from-maintenance", "split": "heldout", "kind": "list", "question": "emails from Linden Court Maintenance", "match": {"from": "linden court maintenance"}}
+{"id": "sent-since-monday", "split": "heldout", "kind": "list", "question": "What emails did I send since Monday?", "match": {"sent": true, "days": ["2026-12-21", "2026-12-25"]}}
+{"id": "today-university", "split": "dev", "kind": "list", "question": "Show me what came to my university address today", "match": {"account": "arivera@univ.example", "days": ["2026-12-25", "2026-12-25"]}}
+{"id": "then-only-unread", "split": "dev", "kind": "list", "before": "Show me the emails I got yesterday", "question": "only the unread ones", "match": {"unread": true, "days": ["2026-12-24", "2026-12-24"]}}
+{"id": "then-wednesday", "split": "heldout", "kind": "list", "before": "What emails did I get today?", "question": "and on Wednesday?", "match": {"days": ["2026-12-23", "2026-12-23"]}}
+{"id": "count-unread", "split": "dev", "kind": "count", "question": "How many unread emails do I have?", "match": {"unread": true}}
+{"id": "count-today", "split": "heldout", "kind": "count", "question": "how many emails did I get today", "match": {"days": ["2026-12-25", "2026-12-25"]}}
+{"id": "count-monday", "split": "dev", "kind": "count", "question": "How many emails did I receive on Monday?", "match": {"days": ["2026-12-21", "2026-12-21"]}}
+{"id": "count-yesterday", "split": "heldout", "kind": "count", "question": "How many emails came in yesterday?", "match": {"days": ["2026-12-24", "2026-12-24"]}}
+{"id": "count-pixelbay", "split": "dev", "kind": "count", "question": "How many emails has Pixelbay sent me?", "match": {"from": "pixelbay"}}
+{"id": "count-attachments", "split": "heldout", "kind": "count", "question": "How many of the emails I got have an attachment?", "match": {"attachment": true}}
+{"id": "latest-maya", "split": "dev", "kind": "newest", "question": "What's the latest email from Maya about?", "match": {"from": "maya lin"}, "points": [["photo"]]}
+{"id": "latest-library", "split": "heldout", "kind": "newest", "question": "When did the library last email me?", "match": {"from": "main library"}, "points": [["december 23", "dec 23", "23 dec", "wednesday"]]}
+{"id": "latest-hannah", "split": "heldout", "kind": "newest", "question": "What was the last thing Hannah wrote to me?", "match": {"from": "hannah cole"}, "points": [["relocation", "5,000"], ["wednesday", "december 30", "dec 30"]]}
+{"id": "overview-today", "split": "dev", "kind": "overview", "question": "Summarize the emails I got today", "match": {"days": ["2026-12-25", "2026-12-25"]}, "points": [["exchange", "gloves"], ["poster"], ["45 minutes", "early"], ["power", "electricity"], ["photo"]]}
+{"id": "overview-yesterday", "split": "heldout", "kind": "overview", "question": "What did I miss yesterday?", "match": {"days": ["2026-12-24", "2026-12-24"]}, "points": [["shift"], ["monitor", "delivery", "delivered"], ["study group"], ["heating"], ["hdmi", "cable"]]}
+{"id": "overview-week", "split": "dev", "kind": "overview", "question": "Catch me up on this week", "match": {"days": ["2026-12-20", "2026-12-25"]}, "points": [["final round"], ["relocation", "bluefin"], ["grades"], ["i-9"], ["eye exam"], ["power", "electricity"], ["poster"], ["laser cutter"], ["westbrook", "recommendation"]], "need": 5}
+{"id": "bills", "split": "heldout", "kind": "overview", "question": "Which bills and automatic payments are coming up?", "match": {"ids": ["ele-01", "pbl-01", "pre-01", "sub-01"]}, "may": {"ids": ["ref-03", "bank-01", "rcp-01", "prc-01"]}, "points": [["64.20"], ["35"], ["38"], ["15.49"]]}
+{"id": "applications", "split": "dev", "kind": "overview", "question": "Any news on my job applications?", "match": {"ids": ["acme-02", "acme-04", "acme-05", "bf-01", "bf-03", "nw-02"]}, "may": {"ids": ["acme-03", "bf-02", "jobs-alert", "news-01"]}, "points": [["final round"], ["bluefin"], ["northwind"]], "need": 3}
+{"id": "sink", "split": "heldout", "kind": "overview", "question": "What happened with my kitchen sink?", "match": {"ids": ["sink-01", "sink-02", "sink-03", "sink-04", "sink-05"]}, "points": [["drain trap", "leak has stopped", "leak is fixed", "leak stopped", "fixed the leak"], ["carpenter"], ["no charge", "free of charge", "won't be charged"]]}
+{"id": "ski-weekend", "split": "dev", "kind": "overview", "question": "Summarize what we agreed for the ski weekend", "match": {"ids": ["cabin-01", "cabin-02", "cabin-03", "cabin-04", "eve-01"]}, "points": [["elk ridge"], ["noon", "12 pm", "12:00"], ["heating"], ["480"]]}
+{"id": "do-today", "split": "dev", "kind": "to do", "question": "What do I have to do today?", "points": [["availability", "final round", "acme"]]}
+{"id": "due-next-week", "split": "heldout", "kind": "to do", "question": "What is due next week?", "points": [["grades"], ["distributed systems", "library book"], ["projector"], ["i-9"], ["bluefin"], ["marcus"], ["prescription"]], "need": 5}
+{"id": "owes-reply", "split": "heldout", "kind": "to do", "question": "Who still owes me a reply?", "points": [["registrar", "credits"], ["elena", "office hours"]]}
+{"id": "january-deadlines", "split": "dev", "kind": "to do", "question": "Which deadlines do I have in January?", "points": [["quiz"], ["emergency contact"], ["64.20", "electric"], ["lease"], ["registration", "klr-482"], ["passport"], ["gate card", "storage"]], "need": 5}
+{"id": "from-netflix", "split": "dev", "kind": "nothing", "question": "Show me emails from Netflix", "match": {"from": "netflix"}}
+{"id": "unread-marcus", "split": "heldout", "kind": "nothing", "question": "Do I have unread emails from Marcus Bell?", "match": {"unread": true, "from": "marcus bell"}}
+{"id": "attachments-monday", "split": "dev", "kind": "nothing", "question": "Which emails from Monday have an attachment?", "match": {"attachment": true, "days": ["2026-12-21", "2026-12-21"]}}
+{"id": "november", "split": "heldout", "kind": "nothing", "question": "Show me my emails from November", "match": {"days": ["2026-11-01", "2026-11-30"]}}
