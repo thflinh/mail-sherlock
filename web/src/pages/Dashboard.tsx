@@ -935,17 +935,15 @@ export default function Dashboard() {
                       </small>
                     </span>
                     </button>
-                    {e.source === "manual" && (
-                      <button
-                        type="button"
-                        className="db-side-event-del"
-                        onClick={() => handleDeleteEvent(e.id)}
-                        aria-label="Delete event"
-                        title="Delete event"
-                      >
-                        ×
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="db-side-event-del"
+                      onClick={() => handleDeleteEvent(e.id)}
+                      aria-label="Delete event"
+                      title="Delete event"
+                    >
+                      ×
+                    </button>
                   </div>
                 ))}
               </div>
@@ -1033,7 +1031,8 @@ export default function Dashboard() {
           </div>
 
           {mainView === "today" ? (
-            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
+            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents} onEventAdded={loadCalendarEvents}
+              onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           ) : (
           <div className="db-chat-area" ref={chatRef}>
             {messages.map((msg) => (

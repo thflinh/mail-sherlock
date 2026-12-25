@@ -1727,9 +1727,9 @@ button.db-cite:hover {
 }
 .db-today-item > input:checked::before { clip-path: inset(-2px); }
 
+.db-today-body { flex: 1; min-width: 0; }
 .db-today-main {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   border: none;
   background: transparent;
   text-align: left;
@@ -1765,6 +1765,16 @@ button.db-cite:hover {
   overflow: hidden;
 }
 .db-today-main small { font-size: 14px; color: var(--muted); }
+.db-today-more > .db-today-calendar { flex-flow: row wrap; align-items: center; gap: 0 18px; }
+.db-today-calendar::before { display: none; }
+.db-today-calendar > * { margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.db-today-calendar button { border: 1.5px solid var(--accent); border-radius: 999px; padding: 6px 16px; background: transparent; transition: background 0.2s, border-color 0.2s; }
+.db-today-calendar button:enabled:hover { background: var(--primary-soft); border-color: var(--primary); }
+.db-today-calendar button.added { background: var(--primary-soft); border-color: transparent; }
+.db-today-calendar button.failed { color: #a32d2d; border-color: currentColor; }
+.db-today-calendar a { padding: 6px 0; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.db-today-calendar a:hover { text-decoration-color: currentColor; }
+.db .db-today-calendar :focus-visible { outline-offset: -3px; } /* the box around them hides what is outside it */
 .db-today-remove, .db-today-undo, .db-today-off { border: none; background: transparent; color: var(--muted); font-size: 15px; }
 .db-today-remove { flex-shrink: 0; width: 32px; height: 32px; margin-top: -2px; padding-bottom: 3px; border-radius: 50%; font-size: 24px; line-height: 1; transition: background 0.2s, color 0.2s, transform 0.35s var(--spring); }
 .db-today-remove:hover { background: #fbeaea; color: #a32d2d; transform: rotate(90deg); }
@@ -1815,6 +1825,10 @@ button.db-cite:hover {
 }
 @media (max-width: 480px) {
   .db-today { padding: 4px 12px 0; }
+  .db-today-body > .db-today-more { margin-right: -44px; } /* also uses the space below the × */
+  .db-today-more > .db-today-calendar { column-gap: 12px; }
+  .db-today-calendar > * { font-size: 14px; }
+  .db-today-calendar button { padding: 6px 12px; }
   .db-view-tabs button { font-size: 15px; padding: 7px 14px; }
   .db-input-wrap { padding-left: 18px; }
   .db-input-wrap input { font-size: 16px; text-overflow: ellipsis; }

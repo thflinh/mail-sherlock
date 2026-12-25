@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { createEvent, type CalendarEvent } from "../api/events";
 import { getTasks, setTaskFinding, setTaskStatus, type Task, type TaskStatus } from "../api/tasks";
 import { parseLocalDate, toLocalDateStr } from "../dates";
 
@@ -6,6 +7,7 @@ type Row = Task & { status: TaskStatus };
 
 const WAITING = "Waiting for a reply";
 const GROUPS = ["Overdue", "Today", "Next 7 days", "Later", "No date", WAITING];
+const AHEAD = ["Today", "Next 7 days", "Later"]; // the groups that can go in a calendar
 
 function inAWeek(): Date {
   const now = new Date();
@@ -59,10 +61,63 @@ function orderOf({ kind, due, time, days }: Task): string {
   return kind === "waiting" ? String(1000 - days!) : `${due ?? "9"} ${time ?? "99"}`;
 }
 
+/** The address, because a fake email can carry any name. */
+function addressOf(sender: string): string {
+  return /<([^<>]+)>\s*$/.exec(sender)?.[1] ?? sender;
+}
+
+/** Opens Google Calendar with the event filled in. The user saves it there, so this app needs no access. */
+function googleLink({ what, due, time, sender }: Task): string {
+  const start = parseLocalDate(due!);
+  const end = parseLocalDate(due!);
+  if (time) {
+    const [hour, minute] = time.split(":").map(Number);
+    start.setHours(hour, minute);
+    end.setHours(hour + 1, minute);
+  } else {
+    end.setDate(end.getDate() + 1); // an all-day event ends on the next day
+  }
+  // No time zone in the link means the user's own.
+  const stamp = (at: Date) => (toLocalDateStr(at) + (time ? `T${at.toTimeString().slice(0, 5)}00` : "")).replace(/[-:]/g, "");
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({
+    action: "TEMPLATE",
+    text: what,
+    dates: `${stamp(start)}/${stamp(end)}`,
+    details: `From an email by ${addressOf(sender).replace(/[<>]/g, "")}`, // Google shows HTML here
+  })}`;
+}
+
+function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean; onAdded: () => Promise<void> }) {
+  const [state, setState] = useState<"" | "saving" | "failed">("");
+
+  async function add() {
+    setState("saving");
+    try {
+      await createEvent({ title: task.what, date: task.due!, time: task.time ?? undefined, source_email_id: task.email_id });
+      await onAdded();
+      setState("");
+    } catch {
+      setState("failed");
+    }
+  }
+
+  const [mark, label] = added ? ["✓ ", "In your calendar"] : state === "failed" ? ["", "Couldn't save. Try again"] : ["+ ", "Add to calendar"];
+  return (
+    <span className="db-today-calendar">
+      <button type="button" className={added ? "added" : state} disabled={added || state === "saving"} onClick={add} aria-label={`${label}: ${task.what}`}>
+        {mark}{label}
+      </button>
+      <a href={googleLink(task)} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
+    </span>
+  );
+}
+
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
-export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmail }: {
+export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail }: {
   syncing: boolean;
   lastSyncedAt: number | undefined;
+  events: CalendarEvent[];
+  onEventAdded: () => Promise<void>;
   onTurnOn: () => void;
   onOpenEmail: (id: string) => void;
 }) {
@@ -180,20 +235,30 @@ export default function TodayPanel({ syncing, lastSyncedAt, onTurnOn, onOpenEmai
                     <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
                   </svg>
                 )}
-                <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email">
-                  <span className="db-today-title">
-                    <span><strong>{r.what}</strong></span>
-                    {whenOf(r) && <span className="db-today-when">{whenOf(r)}</span>}
-                  </span>
-                  <span className="db-today-more">
-                    <span>
-                      {r.why && <span>{r.why}</span>}
-                      <q>{r.quote}</q>
-                      {/* The address, because a fake email can carry any name. */}
-                      <small>{r.to ? `To ${r.to.join(", ")}` : /<([^<>]+)>\s*$/.exec(r.sender)?.[1] ?? r.sender}</small>
+                <div className="db-today-body">
+                  <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email">
+                    <span className="db-today-title">
+                      <span><strong>{r.what}</strong></span>
+                      {whenOf(r) && <span className="db-today-when">{whenOf(r)}</span>}
                     </span>
-                  </span>
-                </button>
+                    <span className="db-today-more">
+                      <span>
+                        {r.why && <span>{r.why}</span>}
+                        <q>{r.quote}</q>
+                        <small>{r.to ? `To ${r.to.join(", ")}` : addressOf(r.sender)}</small>
+                      </span>
+                    </span>
+                  </button>
+                  {AHEAD.includes(group) && (
+                    <div className="db-today-more">
+                      <CalendarButtons
+                        task={r}
+                        added={events.some((e) => e.source_email_id === r.email_id && e.date === r.due && e.title === r.what.trim())}
+                        onAdded={onEventAdded}
+                      />
+                    </div>
+                  )}
+                </div>
                 {r.status === "open" ? (
                   <button type="button" className="db-today-remove" onClick={() => change(r, "removed")} aria-label={`Remove: ${r.what}`} title="Remove">×</button>
                 ) : (

@@ -90,6 +90,18 @@ def test_signing_out_ends_this_session_only_and_keeps_the_data(db, sign_in):
     assert visible(sign_in(ALICE, laptop)) == visible(phone)
 
 
+def test_an_event_from_an_email_can_only_be_deleted_by_its_owner(db, sign_in):
+    alice, bob = sign_in(ALICE), sign_in(BOB)
+    task = {"title": "Send the receipt", "date": "2026-12-27", "source_email_id": "m1"}
+    event = alice.post("/events", json=task).json()["event"]
+    assert event["source"] == "from_email"
+    bob.delete(f"/events/{event['id']}")
+    [saved] = alice.get("/events").json()["events"]
+    assert {key: saved[key] for key in task} == task
+    alice.delete(f"/events/{event['id']}")
+    assert alice.get("/events").json()["events"] == []
+
+
 def test_sessions_expire(sign_in, monkeypatch):
     # No indexes here, because MongoDB can take a minute to delete an expired session.
     db = AsyncMongoMockClient()["test"]

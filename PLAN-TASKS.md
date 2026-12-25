@@ -1,7 +1,7 @@
 # Plan: tasks, waiting for a reply, calendar
 
 Date: 2026-12-25  
-Status: steps 1 to 4 done. Next: step 5.
+Status: steps 1 to 5 done. Next: step 6.
 
 **Goal:** open the app and see what you have to do, by when, and why, without asking.
 
@@ -10,7 +10,7 @@ A new **Today** tab next to the chat shows:
 - **To do:** each task with its deadline, the reason, and the sentence from the email that says so. Click it to open the email, tick it when it's done, or remove it if it's wrong.
 - **Appointments:** interviews, bookings, visits, and personal invitations, with their day and time. Not events that a newsletter tells everyone about.
 - **Waiting for a reply:** people who owe you an answer. An answer *you* owe is a task ("Tell Lena whether you're in"), so it's under To do and isn't listed twice.
-- **Add to calendar:** one click on any task with a date.
+- **Add to calendar:** one click on any task with a date that hasn't passed.
 
 ## How it works
 
@@ -69,7 +69,10 @@ One commit each.
 4. ~~**Waiting for a reply.**~~ Done. It's the last group in the same tab. Someone appears on it after 3 days without an answer, longest wait first, with the question you asked and the address you sent it to.
    - It disappears when an answer arrives. "We'll get back to you" isn't an answer. If they answered by phone, tick it.
    - In step 2's test, checking email by email, 12 of 12 were found, and 1 of 13 shown was wrong: it stayed open after the question was settled.
-5. **Calendar.** A button that saves to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
+5. ~~**Calendar.**~~ Done. Each task or appointment from today on has a button that saves it to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
+   - In Google Calendar, an event with a time lasts an hour, and one without a time lasts all day. You can change it there before saving.
+   - Events saved from an email can now be deleted in the Calendar panel. Then the button comes back.
+   - An event doesn't follow its task: if a deadline moves, delete the old event and add the new one.
 6. **Try it on real mail** for a week, and turn each mistake into a test.
 
 ## Decisions
