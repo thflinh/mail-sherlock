@@ -331,7 +331,7 @@ async def _store_emails(db, session_id: str, emails: list[dict]) -> None:
 
 
 async def _sync_window(db, account: dict) -> int:
-    """Make the stored mail of one account match the last 30 days of Gmail.
+    """Make the stored mail of one account match the last 14 days of Gmail.
 
     Returns how many new emails could not be downloaded. The next sync tries them again.
     """
@@ -391,7 +391,7 @@ async def _sync_window(db, account: dict) -> int:
         for is_unread in (True, False):
             changed = [i for i, d in stored.items() if (i in unread) == is_unread and d.get("isUnread") != is_unread]
             await db["emails"].update_many({**mine, "id": {"$in": changed}}, {"$set": {"isUnread": is_unread}})
-        # A task can outlive the 30 days its email is listed, so ask Gmail whether the email still exists.
+        # A task can outlive the 14 days its email is listed, so ask Gmail whether the email still exists.
         for email_id in await db["tasks"].distinct("email_id", {"owner_session": session_id}):
             if email_id not in listed and await loop.run_in_executor(pool, is_deleted, email_id):
                 await db["tasks"].delete_many({"owner_session": session_id, "email_id": email_id})
@@ -523,7 +523,12 @@ async def _start_mail_retention(db) -> None:
             # Records saved before this field existed never expire, so delete them here. The next
             # sync downloads the mail again and rebuilds the chunks.
             await db[name].delete_many({"message_timestamp": None})
-            await db[name].create_index("message_timestamp", expireAfterSeconds=int(MAIL_TTL.total_seconds()))
+            # MongoDB refuses to create an index that exists with another time limit, and keeps the old limit.
+            seconds = int(MAIL_TTL.total_seconds())
+            index = (await db[name].index_information()).get("message_timestamp_1")
+            if index and index.get("expireAfterSeconds") != seconds:
+                await db[name].drop_index("message_timestamp_1")
+            await db[name].create_index("message_timestamp", expireAfterSeconds=seconds)
     except PyMongoError as exc:
         logger.warning("mail retention setup failed: %s", exc)
 
@@ -1005,7 +1010,7 @@ def _latest_user_message(messages: list[ChatMessage]) -> str:
     return ""
 
 
-# Claude date hints narrow the 30-day window; eligible_filter clamps longer ranges to it.
+# Claude date hints narrow the 14-day window; eligible_filter clamps longer ranges to it.
 _DATE_HINTS = {"last_week": timedelta(days=7), "last_month": timedelta(days=30), "last_year": timedelta(days=365)}
 # Added to a normalized relevance score (top result = 1.0): sender matches rank first unless
 # a non-match is much more relevant. A tuning value, not a measured one.
@@ -1253,7 +1258,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
             clarify_q = (
                 f"I only showed {n} email{'' if n == 1 else 's'} last time. Which one do you mean?"
                 if tid is None
-                else "I can't open that email anymore. Sherlock only covers the last 30 days of your connected accounts."
+                else f"I can't open that email anymore. Sherlock only covers the last {WINDOW.days} days of your connected accounts."
             )
             yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
                         "clarification": clarify_q, "gmailAuthEmail": gmail_auth_email,
@@ -1287,7 +1292,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
         for email_id in ids[:EVIDENCE_EMAILS]:
             doc = await _fetch_email_doc(db, session_id, email_id, connected_accounts)
             if not doc:
-                continue  # it left the 30 days, or its account was disconnected, since the search
+                continue  # it left the 14 days, or its account was disconnected, since the search
             if doc.get("body") is None:  # synced before bodies were stored
                 doc["body"] = await _fetch_body_from_gmail(db, session_id, email_id, doc.get("accountEmail", ""))
             evidence.append(doc)
@@ -1629,7 +1634,7 @@ async def seed_emails(request: Request, response: Response):
     path = Path(__file__).parent / "emails.json"
     emails = json.loads(path.read_text())
     # The mock dates are from 2024. Move them so the newest is today, keeping their spacing,
-    # so they stay inside the 30-day window.
+    # so they stay inside the 14-day window.
     newest = max(datetime.fromisoformat(e["date"]) for e in emails)
     now = datetime.now(timezone.utc)
     for e in emails:

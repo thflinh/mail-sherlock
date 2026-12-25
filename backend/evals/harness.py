@@ -54,6 +54,7 @@ from email.utils import format_datetime
 from pathlib import Path
 from unittest import mock
 
+import email_scope
 import httplib2
 import numpy as np
 from googleapiclient.errors import HttpError
@@ -74,7 +75,7 @@ if "sort" not in inspect.signature(BulkOperationBuilder.add_update).parameters:
 
 EVALS_DIR = Path(__file__).parent
 SESSION_ID = "eval-session"
-WINDOW_DAYS = 30
+WINDOW_DAYS = 30  # of the test mailbox, see mail_window
 TOP_K = 5  # results the app shows; pass/fail is judged on these
 RANK_DEPTH = 10  # ranking metrics look this deep
 FACT_CHUNKS = 3  # the fact check looks at this many top chunks
@@ -256,6 +257,13 @@ def fake_google(main, fakes: dict[str, FakeGmail]):
         return fakes[credentials.account]
 
     with mock.patch.object(main, "build", build), mock.patch.object(main, "_credentials_from_row", credentials_from_row):
+        yield
+
+
+@contextlib.contextmanager
+def mail_window():
+    """Let the app read the whole test mailbox. It was written when the app kept 30 days of mail, not 14."""
+    with mock.patch.object(email_scope, "WINDOW", timedelta(days=WINDOW_DAYS)):
         yield
 
 
@@ -519,6 +527,7 @@ async def run_all(main, *, live: bool, replies: bool = False, now: datetime | No
     db = AsyncMongoMockClient()["sherlock_eval"]
     fakes = await ingest(main, db, emails, now)
     rows = []
-    for q in load_questions():
-        rows.append(await run_question(main, db, q, ages, fakes, live=live, replies=replies))
+    with mail_window():
+        for q in load_questions():
+            rows.append(await run_question(main, db, q, ages, fakes, live=live, replies=replies))
     return rows

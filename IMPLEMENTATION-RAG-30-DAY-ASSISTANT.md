@@ -29,7 +29,7 @@ Pass authentication scope explicitly to functions. No generic service hierarchy,
 
 Landed in PR #15:
 
-- `email_scope.eligible_filter()`: owner, connected accounts, rolling 30-day window, filter chips, dates that only narrow.
+- `email_scope.eligible_filter()`: owner, connected accounts, rolling 14-day window (30 days until 2026-12-25; the evals still use a 30-day mailbox), filter chips, dates that only narrow.
 - `message_timestamp` from Gmail `internalDate` at ingest, plus `scripts/backfill_message_timestamps.py` for existing records.
 - Scope on search, the reader endpoint, and prior-result references. Hard filters return zero when nothing matches; an inferred sender only boosts.
 - No 1,000-record cap; BM25 built per request instead of a count-keyed cache.
@@ -212,7 +212,7 @@ Not solved: "the one before that" (q93), which works in some runs only. An email
 
 Results: `evals/results/2026-12-24-stage4-live.json`, and `-stage4-techniques.json` for the options. The run counts above come from one-off scripts that aren't in the repo. All mail is synthetic.
 
-Model output never supplies ownership or widens the 30-day scope.
+Model output never supplies ownership or widens the 14-day scope.
 
 Acceptance met: each technique's delta committed; only the ones that help stay on.
 
@@ -382,7 +382,7 @@ Not part of the RAG stages. The previous detailed specs are in git history: `git
 
 - ~~**Page-open reconciliation**~~ Done 2026-12-24 as a background sync: `sync_account` in `main.py` lists the whole window, updates read status with one extra listing, and removes deleted or trashed mail. It runs after signing in, every 10 minutes, and from the Sync button, one at a time per user.
 - **Recipients:** store who each email was sent to, so Claude can tell who the user wrote to (q128).
-- **Retention:** cleanup of dependent turns and caches. Mail and chunks already expire 31 days after the mail arrived (`_start_mail_retention` in `main.py`).
+- **Retention:** cleanup of dependent turns and caches. Mail and chunks already expire 15 days after the mail arrived (`_start_mail_retention` in `main.py`).
 - **Server-owned conversations:** the request sends `conv_id`; the server stores turns with their source IDs and builds prompt history itself.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists with coverage checks.
 - **Operations:** AWS/Atlas cost, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups, `/status` count, `/emails/seed` wiping every user's accounts.

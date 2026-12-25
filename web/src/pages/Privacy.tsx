@@ -45,7 +45,7 @@ export default function Privacy() {
             </p>
             <p>
               While you are signed in, we check your Gmail every 10 minutes and store your emails from the last
-              30 days in our database: sender, recipients, subject, date, text, read status, labels, and attachment names.
+              14 days in our database: sender, recipients, subject, date, text, read status, labels, and attachment names.
               We do not store the attachments themselves. We also store a search index built from that text,
               your Gmail address, and the access token Google gives us.
             </p>
@@ -60,7 +60,7 @@ export default function Privacy() {
               question, the recent messages in that chat, and the relevant parts of your emails. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
               If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
-              date, and text of your emails from the last 30 days and of new ones as they arrive, except those Gmail
+              date, and text of your emails from the last 14 days and of new ones as they arrive, except those Gmail
               marks as promotions or social. It finds what you have to do and who owes you a reply, and we store that
               with the sentence it comes from. You can turn it off again in the Today tab. We then stop sending your emails for this,
               and keep the tasks found so far until they are deleted as described below.
@@ -78,7 +78,7 @@ export default function Privacy() {
 
             <h3>5. Retention and deletion</h3>
             <p>
-              We delete each email and its search index 31 days after it was sent or received, or at the next
+              We delete each email and its search index 15 days after it was sent or received, or at the next
               sync if you delete it in Gmail. A task found in an email is deleted a week after its deadline, or with
               the email if it has no deadline. If you delete the email in Gmail, its tasks are deleted at the next
               sync. We keep your Gmail address, your 20 most recent chats (which can

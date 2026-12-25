@@ -1,4 +1,4 @@
-"""Syncing makes the stored mail match the last 30 days of Gmail, whatever goes wrong on the way."""
+"""Syncing makes the stored mail match the last 14 days of Gmail, whatever goes wrong on the way."""
 
 import asyncio
 import time
@@ -27,7 +27,7 @@ class Mailbox(harness.FakeGmail):
         super().__init__([])
         self.address, self.downloads, self.errors = address, [], {}
         for i in range(count):
-            self.receive(f"m{i:03}", age_days=i % 28)
+            self.receive(f"m{i:03}", age_days=i % 14)
 
     def receive(self, email_id: str, age_days: float = 0, labels: tuple = ("INBOX",)):
         fixture = {"id": email_id, "thread": email_id, "account": self.address, "age_days": age_days,

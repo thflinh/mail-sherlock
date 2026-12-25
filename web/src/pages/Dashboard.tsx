@@ -549,14 +549,14 @@ export default function Dashboard() {
               ];
             } else if (count === 0) {
               suggestions = [
-                { label: "Try: invoice or receipt", query: "invoice or receipt from last month" },
+                { label: "Try: invoice or receipt", query: "invoice or receipt" },
                 { label: "Search by sender", query: `emails from "${msg}"` },
                 { label: "New search", query: "" },
               ];
             } else {
               suggestions = [
                 { label: "Filter attachments", query: "Show only emails with attachments" },
-                { label: "Narrow by date", query: "Emails from the last month" },
+                { label: "Narrow by date", query: "Emails from the last week" },
                 { label: "New search", query: "" },
               ];
             }
@@ -1264,7 +1264,7 @@ export default function Dashboard() {
               </div>
             </>
           ) : openEmailId ? (
-            <div className="db-reader-empty">Could not load this email. Sherlock only covers the last 30 days.</div>
+            <div className="db-reader-empty">Could not load this email. Sherlock only covers the last 14 days.</div>
           ) : null}
         </aside>
       </div>
@@ -1294,7 +1294,7 @@ export default function Dashboard() {
                   </div>
                   <h3 className="db-onboard-slide-title">Your inbox syncs by itself</h3>
                   <p className="db-onboard-slide-desc">
-                    Mail Sherlock imports your last 30 days of email, newest first, and indexes it so you can search by meaning. A big inbox takes a few minutes, but you can start asking right away. After that, it checks for new mail every 10 minutes.
+                    Mail Sherlock imports your last 14 days of email, newest first, and indexes it so you can search by meaning. A big inbox takes a few minutes, but you can start asking right away. After that, it checks for new mail every 10 minutes.
                   </p>
                   <div className="db-onboard-slide-status">
                     {syncing && (
@@ -1349,7 +1349,7 @@ export default function Dashboard() {
                     Type a natural-language question in the chat. Sherlock finds emails by meaning, not just keywords.
                   </p>
                   <div className="db-onboard-slide-examples">
-                    <span className="db-onboard-example">"emails about invoices from last month"</span>
+                    <span className="db-onboard-example">"emails about invoices from last week"</span>
                     <span className="db-onboard-example">"messages from my manager about the project"</span>
                     <span className="db-onboard-example">"any receipts from Amazon"</span>
                   </div>

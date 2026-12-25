@@ -27,12 +27,12 @@ def _matching(docs: list[dict], **kwargs) -> list[str]:
 
 def test_window_edges():
     docs = [
-        _email("exactly-30-days", age=WINDOW),
+        _email("exactly-the-window", age=WINDOW),
         _email("one-second-older", age=WINDOW + timedelta(seconds=1)),
         _email("now", age=timedelta(0)),
         _email("one-second-ahead", age=-timedelta(seconds=1)),
     ]
-    assert _matching(docs) == ["exactly-30-days", "now"]
+    assert _matching(docs) == ["exactly-the-window", "now"]
 
 
 def test_missing_or_null_timestamp_never_matches():
@@ -75,7 +75,7 @@ def test_chips_match_when_set():
 
 
 def test_date_range_narrows_but_never_widens():
-    docs = [_email("3-days", age=timedelta(days=3)), _email("20-days", age=timedelta(days=20))]
-    docs.append(_email("40-days", age=timedelta(days=40)))
+    docs = [_email("3-days", age=timedelta(days=3)), _email("10-days", age=timedelta(days=10))]
+    docs.append(_email("20-days", age=timedelta(days=20)))
     assert _matching(docs, newer_than=timedelta(days=7)) == ["3-days"]
-    assert _matching(docs, newer_than=timedelta(days=365)) == ["20-days", "3-days"]
+    assert _matching(docs, newer_than=timedelta(days=365)) == ["10-days", "3-days"]

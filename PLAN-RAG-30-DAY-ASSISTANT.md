@@ -5,7 +5,7 @@ Status: Milestone 1 (PR #15) and Stages 0–8 done. Next: the [deferred work](#d
 
 ## Purpose
 
-**Ask about your last 30 days of email.**
+**Ask about your last 14 days of email** (30 days until 2026-12-25).
 
 Sherlock has two goals: learn advanced RAG by building it, and ship it as a product. The work goes through the RAG pipeline one stage at a time. Each stage is upgraded, measured against the evaluation set, and kept only if the numbers hold or improve. Work that isn't part of the RAG pipeline (refresh UI, retention, conversation storage, extra modes, hosting checks) is deferred; see [Deferred](#deferred-non-rag-work).
 
@@ -86,7 +86,7 @@ The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, p
 Picked up after the RAG stages, or sooner if a stage depends on it:
 
 - ~~**Page-open reconciliation**~~ Done 2026-12-24 as a background sync, every 10 minutes while the user is signed in.
-- **Retention:** cleanup of dependent turns. Mail and chunks already expire after 31 days.
+- **Retention:** cleanup of dependent turns. Mail and chunks already expire after 15 days.
 - **Server-owned conversations:** the server stores turns and builds prompt history; client text never enters a prompt.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists.
 - **Operations:** AWS and Atlas cost check, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups.

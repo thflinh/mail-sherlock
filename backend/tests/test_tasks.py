@@ -307,13 +307,13 @@ def test_without_a_key_nothing_is_asked(app, monkeypatch):
 
 
 def test_a_task_is_kept_until_a_week_after_its_deadline(app):
-    app.receive("m1", LEASE, age_days=20)
+    app.receive("m1", LEASE, age_days=10)
     app.sync({"items": [item(LEASE, due=due) for due in (day(-9), day(-8), day(-7), day(40), None)]})
     assert [t["due"] for t in app.saved()] == [day(-7), day(40), None]
     today = NOW.replace(hour=0, minute=0, second=0, microsecond=0)
     expiry = [t["expires_at"].replace(tzinfo=UTC) for t in app.saved()]
     assert expiry[:2] == [today + timedelta(days=1), today + timedelta(days=48)]
-    assert abs(expiry[2] - (NOW + timedelta(days=11))) < timedelta(seconds=2)  # with its email
+    assert abs(expiry[2] - (NOW + timedelta(days=5))) < timedelta(seconds=2)  # with its email
 
     app.run(app.db["tasks"].update_one({"due": day(-7)}, {"$set": {"expires_at": NOW - timedelta(seconds=1)}}))
     app.run(tasks.ensure_task_indexes(app.db))
@@ -326,7 +326,7 @@ def test_deleting_the_email_deletes_its_tasks_but_getting_old_does_not(app):
     app.sync(*({"items": [item(LEASE, due=day(40))]} for _ in range(6)))
     assert len(app.saved()) == 6
 
-    app.receive("old", LEASE, thread="old", age_days=45)  # left the 30 days the app lists
+    app.receive("old", LEASE, thread="old", age_days=45)  # left the 14 days the app lists
     app.receive("trashed", LEASE, thread="trashed", age_days=45, labels=("TRASH",))
     app.receive("spam", LEASE, thread="spam", labels=("SPAM",))
     app.receive("unknown", LEASE, thread="unknown", age_days=45)
@@ -386,14 +386,14 @@ def test_the_tab_shows_what_is_open(app, browser):
 
 def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
     question = "When can I pick up the keys?"
-    for name, age in (("new", 2.9), ("late", 3.1), ("old", 12), ("ancient", 29)):
+    for name, age in (("new", 2.9), ("late", 3.1), ("old", 12), ("ancient", 13)):
         app.receive(name, question, age_days=age, thread=name, sender=f"Alice <{ME}>", labels=("SENT",),
                     to=f'"Cole, Dana" <dana@mail.example>, {ME.title()}, omar@mail.example')
     app.sync(*({"items": [item(question, what="Pickup time", kind="waiting")]} for _ in range(4)))
-    app.run(app.db["emails"].delete_one({"id": "ancient"}))  # left the 30 days that are stored
+    app.run(app.db["emails"].delete_one({"id": "ancient"}))  # left the 14 days that are stored
 
     listed = {t.pop("email_id"): t for t in browser.get("/tasks").json()["tasks"]}
-    assert {i: t["days"] for i, t in listed.items()} == {"late": 3, "old": 12, "ancient": 30}
+    assert {i: t["days"] for i, t in listed.items()} == {"late": 3, "old": 12, "ancient": 14}
     listed["old"].pop("id")
     assert listed["old"] == {"kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
                              "sender": f"Alice <{ME}>", "to": ["dana@mail.example", "omar@mail.example"], "days": 12}

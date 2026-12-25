@@ -196,8 +196,9 @@ async def run_all(main, split: str | None) -> list[dict]:
                 "way": "step by step" if step_by_step else "first sync", **score(answers, checks)}
 
     wanted = [a for a in harness.load_tasks() if split in (None, a["split"])]
-    return await asyncio.gather(*(run(a, True) for a in wanted),
-                                *(run(a, False) for a in wanted if len(threads[a["thread"]]) > 1))
+    with harness.mail_window():
+        return await asyncio.gather(*(run(a, True) for a in wanted),
+                                    *(run(a, False) for a in wanted if len(threads[a["thread"]]) > 1))
 
 
 def main() -> None:

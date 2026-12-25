@@ -10,6 +10,7 @@ from pydantic import BaseModel
 
 from claude import SETTINGS, parsed, today_line, written_by
 from claude import client as _client
+from email_scope import WINDOW
 from passage_select import extract_relevant_passage
 
 logger = logging.getLogger(__name__)
@@ -36,7 +37,7 @@ class Intent(BaseModel):
     date_hint: Literal["last_week", "last_month", "last_year"] | None
 
 
-_UNDERSTAND_SYSTEM = """You turn a user's message to Sherlock, their email assistant, into a search of their own mailbox (the last 30 days). Assume every question is about something in their email, even if it doesn't mention email.
+_UNDERSTAND_SYSTEM = f"""You turn a user's message to Sherlock, their email assistant, into a search of their own mailbox (the last {WINDOW.days} days). Assume every question is about something in their email, even if it doesn't mention email.
 
 question: the latest message, rewritten so it makes sense without the conversation. Replace words like "it", "they", "there", or "the other one" with what they refer to. A position in a list goes in context_ref, not here: "What does the second one say about rent?" -> "What does this email say about rent?". Keep the user's own words, names, numbers, and language otherwise. If it is already clear, copy it.
 

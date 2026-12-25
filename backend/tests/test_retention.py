@@ -1,4 +1,4 @@
-"""Stored mail is deleted 31 days after it arrived, and syncing doesn't bring it back."""
+"""Stored mail is deleted 15 days after it arrived, and syncing doesn't bring it back."""
 
 import asyncio
 from datetime import UTC, datetime, timedelta
@@ -11,11 +11,11 @@ from pymongo.errors import PyMongoError
 main = harness.import_main()
 EMAILS = harness.load_emails()
 PRIMARY = "alex.rivera@example.com"
-KEPT = {e["id"] for e in EMAILS if e["age_days"] < 31}
+KEPT = {e["id"] for e in EMAILS if e["age_days"] < 15}
 
 
 async def _mailbox():
-    """Every fixture stored with its chunks, including mail older than 31 days."""
+    """Every fixture stored with its chunks, including mail older than 15 days."""
     db = AsyncMongoMockClient()["test"]
     await harness.ingest(main, db, EMAILS, datetime.now(UTC))
     return db
@@ -25,7 +25,7 @@ async def _stored_ids(db) -> tuple[set[str], set[str]]:
     return set(await db["emails"].distinct("id")), set(await db["email_chunks"].distinct("email_id"))
 
 
-def test_mail_and_its_chunks_are_deleted_after_31_days():
+def test_mail_and_its_chunks_are_deleted_after_15_days():
     async def scenario():
         db = await _mailbox()
         before = await _stored_ids(db)
@@ -36,6 +36,20 @@ def test_mail_and_its_chunks_are_deleted_after_31_days():
     assert emails_before == {e["id"] for e in EMAILS} and len(KEPT) < len(EMAILS)
     assert emails_after == KEPT
     assert chunks_after == chunks_before & KEPT and chunks_after < chunks_before
+
+
+def test_a_database_from_when_mail_was_kept_longer_gets_the_new_limit():
+    async def scenario():
+        db = AsyncMongoMockClient()["test"]
+        for name in ("emails", "email_chunks"):
+            await db[name].create_index("message_timestamp", expireAfterSeconds=31 * 86400)
+            await db[name].insert_one({"message_timestamp": datetime.now(UTC) - timedelta(days=20)})
+        await main._start_mail_retention(db)
+        await main._start_mail_retention(db)  # every start
+        return [((await db[name].index_information())["message_timestamp_1"]["expireAfterSeconds"],
+                 await db[name].count_documents({})) for name in ("emails", "email_chunks")]
+
+    assert asyncio.run(scenario()) == [(15 * 86400, 0)] * 2
 
 
 def test_records_without_a_timestamp_are_deleted():
@@ -133,5 +147,5 @@ def test_sync_stores_the_window_and_never_downloads_deleted_mail_again(monkeypat
         return stored, await db["gmail_accounts"].find_one({})
 
     stored, account = asyncio.run(scenario())
-    assert set(stored) == {e["id"] for e in EMAILS if e["account"] == PRIMARY and e["age_days"] <= 30}
+    assert set(stored) == {e["id"] for e in EMAILS if e["account"] == PRIMARY and e["age_days"] < 14}
     assert account["sync_failed"] == 0 and account["sync_problem"] is None

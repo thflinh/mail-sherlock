@@ -41,7 +41,7 @@ Saved tasks are never rewritten, so one you ticked doesn't come back. When a dea
 
 ## Cost
 
-Measured in step 2: $0.0004 per conversation, so around **$0.10 per user per month** for 500 emails, half of them promotions. The first sync of 30 days costs about the same, once.
+Measured in step 2: $0.0004 per conversation, so around **$0.10 per user per month** for 500 emails, half of them promotions. The first sync of 14 days costs about half of that, once.
 
 ## Steps
 
@@ -78,7 +78,7 @@ One commit each.
 ## Decisions
 
 1. **Off until the user turns it on** (decided 2026-12-25). Today Claude sees a short preview of some new emails, and full text only when you ask a question. This feature sends it the text of most new mail automatically, so it needs a yes.
-2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 31 days, but a deadline can be later. A task without a date goes when its email does. Deleting the email in Gmail always deletes its tasks.
+2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 15 days, but a deadline can be later. A task without a date goes when its email does. Deleting the email in Gmail always deletes its tasks.
 3. **Appointments are shown too** (decided 2026-12-25). An interview or a dentist visit isn't a task, but you'd want to see it, and it's what a calendar button is most useful for.
 
 ## Later

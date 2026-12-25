@@ -55,6 +55,12 @@ class FakeClaude:
         return SimpleNamespace(stop_reason="end_turn", parsed_output=None)
 
 
+@pytest.fixture(autouse=True)
+def whole_mailbox():
+    with harness.mail_window():
+        yield
+
+
 @pytest.fixture
 def chat(monkeypatch):
     """Send one message through the real chat path on the synthetic mailbox; returns the events."""

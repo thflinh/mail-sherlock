@@ -3,7 +3,7 @@
     "id": "001",
     "subject": "Lease Renewal Confirmation",
     "sender": "landlord@realty.com",
-    "date": "2024-11-15",
+    "date": "2024-11-22",
     "body": "Hi, I'm confirming that your lease renewal has been processed. Your monthly rent will remain at $1,450 starting January 1st. Please sign the attached documents."
   },
   {
@@ -24,7 +24,7 @@
     "id": "004",
     "subject": "Interview Invitation - Software Engineer Role",
     "sender": "recruiting@techcorp.io",
-    "date": "2024-11-20",
+    "date": "2024-11-24",
     "body": "We reviewed your application and would like to invite you to a technical interview for the Software Engineer position. Please select a time slot that works for you."
   },
   {
@@ -38,7 +38,7 @@
     "id": "006",
     "subject": "Flight Booking Confirmation - NYC to LAX",
     "sender": "noreply@delta.com",
-    "date": "2024-11-10",
+    "date": "2024-11-22",
     "body": "Your flight DL204 from New York JFK to Los Angeles LAX on December 22nd has been confirmed. Seat 14B. Check-in opens 24 hours before departure."
   },
   {
@@ -73,7 +73,7 @@
     "id": "011",
     "subject": "Refund Processed - Order #9823",
     "sender": "support@shopify-store.com",
-    "date": "2024-11-18",
+    "date": "2024-11-23",
     "body": "We've processed a full refund of $89.99 for your returned jacket. The amount should appear on your card within 3-5 business days."
   },
   {

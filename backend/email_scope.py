@@ -1,14 +1,14 @@
 """Which stored emails a request may read.
 
 Every read of the `emails` collection builds its query here, so ownership, account
-connection, and the rolling 30-day window are enforced in one place.
+connection, and the rolling 14-day window are enforced in one place.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-WINDOW = timedelta(days=30)
+WINDOW = timedelta(days=14)
 MAIL_TTL = WINDOW + timedelta(days=1)  # MongoDB deletes stored mail this long after it arrived
 
 
