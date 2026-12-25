@@ -230,6 +230,60 @@ def test_the_email_named_is_the_one_the_answer_came_from(chat):
     assert reply["results"][0]["id"] == "parking-01"
 
 
+# ── Which emails a reply uses ─────────────────────────────────────────────────
+
+
+def prompt(chat, question, intent, **request) -> tuple[str, dict]:
+    fake = FakeClaude()
+    reply = meta(chat(question, intent, claude=fake, **request))
+    return fake.calls[0]["messages"][0]["content"], reply
+
+
+def test_a_reply_can_use_several_emails(chat):
+    for mode in ("answer", "extract"):
+        text, reply = prompt(chat, "When is the plumber coming for the kitchen sink?", {"mode": mode})
+        assert "Wednesday between 1 and 3 PM" in text and "Friday between 9 and 11 AM" in text
+        assert text.count("Email from: ") == 5
+        assert "Email from: you | Date: " in text  # the user's own messages
+        assert reply["context"]["active_email_id"] == reply["results"][0]["id"]
+        assert len(reply["results"]) == 5 and not any("body" in r for r in reply["results"])
+
+
+def test_an_email_named_by_position_is_the_only_one_used(chat):
+    intent = {"mode": "answer", "uses_prior_context": True, "context_ref": "second"}
+    text, _ = prompt(chat, "What does the second one say?", intent, context=shown())
+    assert "Next steps after your Acme Robotics interview" in text and text.count("Email from: ") == 1
+
+
+def test_the_open_email_goes_first_and_is_marked(chat):
+    text, reply = prompt(chat, "When is my dental appointment?", {"mode": "answer"}, active_email_id="parking-01")
+    _, first, second, *others = text.split("Email from: ")
+    assert "Parking permit renewal reminder" in first and "Dr. Patel" in second
+    assert "The user is reading the first email now." in text.split("\n\n")[-2]  # outside the emails
+    assert len(others) == 3  # five in all, not five more
+    assert reply["results"][0]["id"] == "parking-01"
+    text, _ = prompt(chat, "When is my dental appointment?", {"mode": "answer"})
+    assert "is reading" not in text
+
+
+def test_mail_that_left_the_scope_since_the_search_is_not_used(chat, monkeypatch):
+    async def search(*_args, **_kwargs):
+        # The first is older than 30 days, and the second belongs to nobody here.
+        return {"results": [{"id": i, "score": 1.0} for i in ids], "accounts": ["alex.rivera@example.com"]}
+
+    monkeypatch.setattr(main, "_semantic_search", search)
+    ids = ["lease-old", "someone-elses", "building-01"]
+    text, reply = prompt(chat, "What is my rent?", {"mode": "answer"})
+    assert text.count("Email from: ") == 1 and "$1,450" not in text
+    assert [r["id"] for r in reply["results"]] == ["building-01"]
+
+    ids = ["lease-old"]
+    fake = FakeClaude()
+    events = chat("What is my rent?", {"mode": "answer"}, claude=fake)
+    assert not fake.calls and meta(events)["results"] == []
+    assert events[-1]["type"] == "done"
+
+
 # ── What Claude receives ──────────────────────────────────────────────────────
 
 

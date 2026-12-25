@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–6 done. Next: Stage 7.
+Status: Milestone 1 and Stages 0–7 done. Next: Stage 8.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -20,7 +20,7 @@ Keep existing modules and routes. Add a module only when a stage needs one.
 | 4 Query understanding | `agent_search.py` |
 | 5 Retrieval | New `retrieval.py`; `_semantic_search` in `main.py`; `email_scope.py` |
 | 6 Reranking | `agent_search.py` (`rerank`), `retrieval.py` |
-| 7 Context assembly | `chunk_index.py` (`merged_chunk_body_for_query`), `passage_select.py` |
+| 7 Context assembly | `evidence.py`, `chunk_index.py` (`merged_chunk_body_for_query`), `passage_select.py` |
 | 8 Generation | `agent.py`, `_chat_stream` in `main.py`, dashboard citation UI |
 
 Pass authentication scope explicitly to functions. No generic service hierarchy, adapter facades, or API v2.
@@ -206,7 +206,7 @@ Live, with Claude for understanding and rerank:
 - A follow-up such as "What does the second one say?" is passed on as "What does this email say?". The reply prompt gets only that email, and Claude used to answer that there was no second one.
 - Understanding takes about 0.8 to 1.1 s and rerank 0.7 to 0.8 s. A whole reply takes about 2.5 s and costs about $0.0006.
 
-Most of the misses left pick the wrong email in the right conversation (Stage 6). Claude also sometimes writes about the user in the third person ("Alex told Maya"), because the reply prompt doesn't say whose mailbox it is (Stage 8).
+Most of the misses left pick the wrong email in the right conversation (Stage 6). Claude also sometimes writes about the user in the third person ("Alex told Maya"), because the reply prompt doesn't say whose mailbox it is (mostly fixed in Stage 7).
 
 Not solved: "the one before that" (q93), which works in some runs only. An email open in the reader still answers every question, even one about something else.
 
@@ -300,21 +300,41 @@ Acceptance: the chosen option improves dev nDCG@10 without a heldout regression,
 
 ## 10. Stage 7 — Context assembly
 
-Now: answers use one email: its body fetched from Gmail, trimmed by `passage_select.body_for_llm` (or seed-data chunks), then cut to 8,000 characters in `agent.py`.
+Answers used one email, the first search result. Now `evidence.fit_evidence` prepares up to five for `answer` and `extract`: an email the user pointed at or has open first, then the search results, best first.
 
-- [ ] Evidence can come from several emails.
-- [ ] Small-to-big: retrieve small chunks, expand to neighbouring chunks before prompting.
-- [ ] Merge overlapping spans; drop quoted text that duplicates an email already in the evidence.
-- [ ] Select by score within a token budget, then order (by score or by date; compare). Never sort then truncate away the best evidence.
-- [ ] Label each block with sender, date, subject, and a local source ID.
-- [ ] Recheck readiness and scope while assembling.
-- [ ] Metric: context recall, meaning the expected fact reaches the prompt.
+- [x] Evidence comes from up to five emails. "The second one" still uses only that email.
+- [x] They share 12,000 characters (about 3,000 tokens). The best email can use 5,200, and each of the others an equal share of the rest. An email that fits stays whole, and what it doesn't use goes to the next.
+- [x] A longer email keeps the chunks closest to the question, overlaps merged. The best chunk is picked first, so it can't be cut.
+- [x] A quoted paragraph is dropped when an email already included has it. Replies usually quote the whole conversation.
+- [x] Each email is labelled with sender ("you" for the user's own mail), date, and subject. Source IDs wait for Stage 8: without citations, Claude wrote "(S1)" into 12 of 135 replies.
+- [x] Every email is checked against the current scope again. Before, an email that failed that check was still used, as its preview.
+- [x] Measured and left out: expanding to neighbouring chunks, the rest of the conversation, and ordering by date.
 
-Acceptance: context recall reported; budget respected; no out-of-scope evidence.
+| Emails sent to Claude | Expected facts included | Average text |
+| --- | --- | --- |
+| 1 (before) | 115 of 123 | 1,157 characters |
+| 2 | 119 | 2,274 |
+| 3 | 121 | 3,135 |
+| 1 + the rest of its conversation | 120 | 1,585 |
+| **5** | **123** | 5,628, or about 3,100 after trimming |
+
+- Nine questions that need two emails each were added ("What did my monitor cost and when does it get here?"): 149 questions, 79 dev / 70 heldout. All 18 of their facts reach Claude.
+- Neighbouring chunks took space from better ones: with 1,400 characters per email, the best chunks alone kept 123 facts, and with neighbours 122. The chunks already follow paragraphs, and only one test email is longer than 5,200 characters, so check again if real long emails cause trouble.
+- Best first and oldest first gave equally good replies on 53 questions, so there is no extra sorting.
+
+Replies: Claude wrote one for each of the 135 questions that get an answer, and each was read by hand. 133 are right, including all 8 questions whose first search result is the wrong email. The other two give the right information but sound unsure (q52, q91). "Passed" (141 of 149) still judges only the first email, so from here on the replies are the better measure.
+
+With an email open, "What are the key dates or deadlines?" first got the deadlines in the other emails. Claude is now told to answer from the open email alone unless it doesn't have the answer. The note has to be next to the question: inside the email it was ignored, because Claude is told not to follow instructions in emails. Checked on 9 cases, plus 2 with an email that tries to give Claude instructions.
+
+A reply now takes about 1,500 tokens in instead of 530, which adds about $0.0001 per message. The paid calls for this stage cost $0.09.
+
+Offline, without Claude: 112 of 121 facts reach the prompt on the Stage 6 questions, against 81 before. Results: `evals/results/2026-12-24-stage7-live.json`, `-stage7-offline.json`, and `-stage7-replies.json`. All mail is synthetic.
+
+Acceptance: context recall reported; budget respected; no out-of-scope evidence. Met.
 
 ## 11. Stage 8 — Generation and citations
 
-Now: Claude answers from one email's text, with no citations.
+Now: Claude answers from up to five emails and names the sender and day in the text, with no citations.
 
 1. Resolve explicit references and validate current scope.
 2. Assemble evidence (Stage 7) with local IDs `S1`, `S2`, …; the server keeps the map to real messages and offsets.
@@ -352,5 +372,5 @@ Before inviting real testers: record the Claude data-sharing decision and verify
 - [x] Stage 5: hybrid chunk retrieval, with added scores instead of rank fusion.
 - [x] Stage 4: measured query rewriting techniques.
 - [x] Stage 6: reranker chosen by measurement.
-- [ ] Stage 7: multi-email evidence within a token budget.
+- [x] Stage 7: multi-email evidence within a size budget.
 - [ ] Stage 8: validated citations and abstention, with answer metrics.

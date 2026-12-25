@@ -45,8 +45,8 @@ from agent import (
 from claude import today_line
 from reader import get_email_for_reader
 from labels import assign_labels_bulk
-from chunk_index import INDEX_VERSION, ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
-from passage_select import body_for_llm, log_rag_passage_context
+from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
+from evidence import EVIDENCE_EMAILS, fit_evidence
 from retrieval import rank_emails
 
 logger = logging.getLogger(__name__)
@@ -1066,26 +1066,6 @@ async def _semantic_search(
         raise HTTPException(status_code=500, detail=f"Search failed: {e}") from e
 
 
-async def _augment_email_body_for_llm(
-    db,
-    email_doc: dict,
-    passage_query: str,
-) -> tuple[dict, dict, dict]:
-    """Prefer persisted chunk embeddings; else sliding-window passage selection."""
-    raw = email_doc.get("body") or email_doc.get("snippet") or ""
-    chunk_text, cmeta = await merged_chunk_body_for_query(db, email_doc, passage_query)
-    if chunk_text:
-        pmeta = {
-            "raw_body_len": len(raw),
-            "sent_len": len(chunk_text),
-            "truncated_vs_raw": len(chunk_text) < len(raw),
-            "strategy": "chunk_embeddings",
-        }
-        return {**email_doc, "body": chunk_text}, pmeta, cmeta
-    body, pmeta = body_for_llm(raw, passage_query)
-    return {**email_doc, "body": body}, pmeta, cmeta
-
-
 @app.post("/ask")
 async def ask(req: QueryRequest, request: Request):
     session_id = await _resolve_session(request)
@@ -1232,18 +1212,20 @@ async def _chat_events(req: ChatRequest, session_id: str):
     ctx_dict: dict = {}
     results_for_meta: list[dict] = candidates
 
-    if mode == "answer":
-        # preloaded_email is the referenced result (already preferring an explicit ordinal).
-        email_doc: Optional[dict] = preloaded_email
-        if not email_doc and (req.active_email_id or "").strip():
-            email_doc = await _fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
-        if not email_doc and candidates:
-            top_id = candidates[0].get("id")
-            if top_id:
-                email_doc = await _fetch_email_doc(db, session_id, str(top_id), connected_accounts)
-            if not email_doc:
-                email_doc = candidates[0]
-        if not email_doc:
+    if mode in ("answer", "extract"):
+        # The email pointed at or open goes first, then the search results, best first.
+        open_id = (req.active_email_id or "").strip()
+        first = preloaded_email["id"] if preloaded_email else open_id
+        ids = [i for i in dict.fromkeys([first, *(c["id"] for c in candidates)]) if i]
+        evidence = []
+        for email_id in ids[:EVIDENCE_EMAILS]:
+            doc = await _fetch_email_doc(db, session_id, email_id, connected_accounts)
+            if not doc:
+                continue  # it left the 30 days, or its account was disconnected, since the search
+            if doc.get("body") is None:  # synced before bodies were stored
+                doc["body"] = await _fetch_body_from_gmail(db, session_id, email_id, doc.get("accountEmail", ""))
+            evidence.append(doc)
+        if not evidence:
             ctx_dict = _build_chat_context_dict(mode, shown_ids, None, req.top_k, filters)
             yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
@@ -1251,18 +1233,15 @@ async def _chat_events(req: ChatRequest, session_id: str):
             yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from."})
             yield _sse({"type": "done"})
             return
-        if not email_doc.get("body"):
-            fetched = await _fetch_body_from_gmail(db, session_id, email_doc["id"], email_doc.get("accountEmail", ""))
-            if fetched:
-                email_doc = {**email_doc, "body": fetched}
-        top_score = float(candidates[0].get("score", 0)) if candidates else None
-        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, question)
-        log_rag_passage_context("answer", str(email_doc.get("id")), pmeta,
-                                top_retrieval_score=top_score, chunk_meta=cmeta)
-        system, user_p, max_tok = answer_prompt(question, email_llm)
-        # The email the reply comes from goes first: the page builds its suggestions from it.
-        results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
-        ctx_dict = _build_chat_context_dict("answer", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
+        fitted = await fit_evidence(db, question, evidence)
+        logger.info("rag_context mode=%s emails=%s stored_chars=%s sent_chars=%s", mode, len(fitted),
+                    sum(len(e.get("body") or "") for e in evidence), sum(len(e["body"]) for e in fitted))
+        write_prompt = answer_prompt if mode == "answer" else extract_prompt
+        system, user_p, max_tok = write_prompt(question, fitted, open_id)
+        # The best email goes first: the page builds its suggestions from it.
+        results_for_meta = evidence
+        best_id = evidence[0]["id"]
+        ctx_dict = _build_chat_context_dict(mode, shown_ids or [best_id], best_id, req.top_k, filters)
 
     elif mode == "summarize":
         one = preloaded_email
@@ -1288,38 +1267,6 @@ async def _chat_events(req: ChatRequest, session_id: str):
         ids = [e["id"] for e in emails_to_summarize]
         ctx_dict = _build_chat_context_dict("summarize", shown_ids or ids, ids[0] if len(ids) == 1 else None,
                                             req.top_k, filters)
-
-    elif mode == "extract":
-        # preloaded_email is the referenced result (already preferring an explicit ordinal).
-        email_doc = preloaded_email
-        if not email_doc and (req.active_email_id or "").strip():
-            email_doc = await _fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
-        if not email_doc and candidates:
-            top_id = candidates[0].get("id")
-            if top_id:
-                email_doc = await _fetch_email_doc(db, session_id, str(top_id), connected_accounts)
-            if not email_doc:
-                email_doc = candidates[0]
-        if not email_doc:
-            ctx_dict = _build_chat_context_dict(mode, shown_ids, None, req.top_k, filters)
-            yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
-                        "clarification": None, "gmailAuthEmail": gmail_auth_email,
-                        "accounts": connected_accounts, "context": ctx_dict})
-            yield _sse({"type": "token", "text": "I couldn't find a relevant email to extract from."})
-            yield _sse({"type": "done"})
-            return
-        if not email_doc.get("body"):
-            fetched = await _fetch_body_from_gmail(db, session_id, email_doc["id"], email_doc.get("accountEmail", ""))
-            if fetched:
-                email_doc = {**email_doc, "body": fetched}
-        top_score = float(candidates[0].get("score", 0)) if candidates else None
-        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, question)
-        log_rag_passage_context("extract", str(email_doc.get("id")), pmeta,
-                                top_retrieval_score=top_score, chunk_meta=cmeta)
-        system, user_p, max_tok = extract_prompt(question, email_llm)
-        # The email the reply comes from goes first: the page builds its suggestions from it.
-        results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
-        ctx_dict = _build_chat_context_dict("extract", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
 
     else:  # find (default)
         if not candidates:

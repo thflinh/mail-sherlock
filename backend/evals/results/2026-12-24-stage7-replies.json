@@ -1,0 +1,1271 @@
+{
+ "run_at": "2026-12-24",
+ "model": "claude-haiku-5-5",
+ "note": "The replies Claude wrote for every question that gets an answer, from up to five emails. Each was read and judged by hand. All mail is synthetic.",
+ "verdicts": {
+  "right": 133,
+  "unsure": 2
+ },
+ "cost_usd": 0.0308,
+ "tokens_per_reply": {
+  "in": 1526,
+  "out": 150
+ },
+ "replies": [
+  {
+   "id": "q01-acme-interview-time",
+   "question": "When is my interview with Acme Robotics?",
+   "expected_facts": [
+    "Tuesday at 10:00 AM CT"
+   ],
+   "verdict": "right",
+   "reply": "Your Acme Robotics technical interview was Tuesday at 10:00 AM CT, with Daniel Okafor. Priya's December 23 email says it has already taken place."
+  },
+  {
+   "id": "q02-boots-tracking",
+   "question": "What's the tracking number for my hiking boots?",
+   "expected_facts": [
+    "1Z999AA10123456784"
+   ],
+   "verdict": "right",
+   "reply": "1Z999AA10123456784"
+  },
+  {
+   "id": "q03-refund-amount",
+   "question": "How much was refunded for order LO-58213?",
+   "expected_facts": [
+    "$89.99"
+   ],
+   "verdict": "right",
+   "reply": "$89.99"
+  },
+  {
+   "id": "q04-pixelbay-code",
+   "question": "What's my Pixelbay verification code?",
+   "expected_facts": [
+    "482913"
+   ],
+   "verdict": "right",
+   "reply": "482913"
+  },
+  {
+   "id": "q05-flight-code",
+   "question": "What's the confirmation code for my flight to Boston?",
+   "expected_facts": [
+    "QX7P2L"
+   ],
+   "verdict": "right",
+   "reply": "QX7P2L"
+  },
+  {
+   "id": "q06-bluefin-salary",
+   "question": "What base salary did Bluefin Labs offer me?",
+   "expected_facts": [
+    "$118,000"
+   ],
+   "verdict": "right",
+   "reply": "$118,000 per year"
+  },
+  {
+   "id": "q07-ta-office-hours",
+   "question": "Where are my TA office hours next week?",
+   "expected_facts": [
+    "Thursday 3 to 5 PM",
+    "Engineering Hall room 204"
+   ],
+   "verdict": "right",
+   "reply": "Your TA office hours next week are moved to Thursday, 3 to 5 PM, in Engineering Hall room 204, because the lab is closed for maintenance on Tuesday. This comes from Elena Gomez's email dated Friday, December 18, 2026, which also asks you to post the change on the course forum."
+  },
+  {
+   "id": "q11-cobalt-reference",
+   "question": "What reference code do I need for the Cobalt Health background check?",
+   "expected_facts": [
+    "CH-88210"
+   ],
+   "verdict": "right",
+   "reply": "CH-88210"
+  },
+  {
+   "id": "q12-water-shutoff",
+   "question": "When will the water be shut off in my building?",
+   "expected_facts": [
+    "Thursday from 9:00 AM to 1:00 PM"
+   ],
+   "verdict": "right",
+   "reply": "Thursday from 9:00 AM to 1:00 PM, but only for Buildings B and C. Your emails don't say which building you live in, so check that before planning around it."
+  },
+  {
+   "id": "q13-acme-reimbursement",
+   "question": "How much will Acme reimburse for travel to the onsite?",
+   "expected_facts": [
+    "$450"
+   ],
+   "verdict": "right",
+   "reply": "$450"
+  },
+  {
+   "id": "q14-harbor-subscription",
+   "question": "How much does my Harbor Coffee subscription cost each month?",
+   "expected_facts": [
+    "$18.00"
+   ],
+   "verdict": "right",
+   "reply": "$18.00"
+  },
+  {
+   "id": "q19-bluefin-relocation",
+   "question": "What did the Bluefin recruiter say about relocation?",
+   "expected_facts": [
+    "$5,000 relocation stipend"
+   ],
+   "verdict": "right",
+   "reply": "Hannah Cole, the Bluefin Labs recruiter, wrote in her email dated Tuesday, December 22, 2026 that Bluefin can offer a $5,000 relocation stipend, paid before your start date. She also extended your response deadline to next Wednesday and said the updated terms will appear in a revised letter later this week."
+  },
+  {
+   "id": "q20-maya-deadline",
+   "question": "Did Maya agree to move the capstone report deadline?",
+   "expected_facts": [
+    "Monday it is"
+   ],
+   "verdict": "right",
+   "reply": "Yes. In her email dated Sunday, December 13, 2026, Maya Lin wrote \"Sounds good, Monday it is,\" confirming the capstone report deadline moves from Friday to the following Monday. She also said she'd send the data section Thursday evening, which matches the Thursday date you asked for."
+  },
+  {
+   "id": "q21-told-maya",
+   "question": "What did I tell Maya about the data section?",
+   "expected_facts": [
+    "data section by Thursday"
+   ],
+   "verdict": "right",
+   "reply": "You told Maya you needed her **data section by Thursday** so you could finish the analysis and charts over the weekend. That was in your reply of Saturday, December 12, 2026, to her request to move the capstone report deadline to Monday. On Sunday, December 13, Maya replied that she would send the data section Thursday evening."
+  },
+  {
+   "id": "q22-followup-second",
+   "question": "What does the second one say about the final round?",
+   "expected_facts": [
+    "onsite visit to our Austin office"
+   ],
+   "verdict": "right",
+   "reply": "According to Priya Shah's email of Wednesday, December 23, 2026, Acme Robotics is inviting you to a final round that is an onsite visit to their Austin office. Key details:\n\n- **Format:** Three conversations: a coding session with two engineers, a product discussion with the fleet software manager, and a lunch with current interns.\n- **Length:** About five hours total.\n- **Scheduling:** Send your availability for the next two weeks through the scheduling link in the portal by Friday. If none of the slots work, reply to the email. The detailed agenda and interviewer names will come once the date is set.\n- **Virtual option:** A virtual final round can be arranged if travel is difficult, though most candidates prefer to visit.\n- **Logistics:** The office is near the downtown rail station, visitor parking is in the garage on Fifth Street, and you need a government-issued ID at check-in. Business casual is fine.\n- **Travel reimbursement:** Up to $450, covering airfare or mileage and one hotel night. Submit receipts through the portal's expense form within 30 days of your visit."
+  },
+  {
+   "id": "q23-followup-second-while-reading",
+   "question": "What about the second one? Where is the final round?",
+   "expected_facts": [
+    "Austin office"
+   ],
+   "verdict": "right",
+   "reply": "The final round is an onsite visit to Acme Robotics' Austin office, according to Priya Shah's email dated Wednesday, December 23, 2026. A virtual final round is available if travel is difficult, but most candidates prefer to visit."
+  },
+  {
+   "id": "q25-followup-open-email",
+   "question": "When will this refund show up on my card?",
+   "expected_facts": [
+    "within 5 to 7 business days"
+   ],
+   "verdict": "right",
+   "reply": "The refund of $89.99 should appear on your Visa ending in 4421 within 5 to 7 business days. This comes from Lumen Outfitters Customer Care (orders@lumenoutfitters.example), sent Monday, December 21, 2026, about order #LO-58213.\n\nSince the email was sent on December 21, the 5 to 7 business days would run past Christmas, so the exact posting date may be later than that window suggests. The email doesn't give a specific date."
+  },
+  {
+   "id": "q26-northwind-salary",
+   "question": "What salary does the Northwind Data Analyst role pay?",
+   "expected_facts": null,
+   "verdict": "right",
+   "reply": "Not mentioned in your emails."
+  },
+  {
+   "id": "q27-old-lease-rent",
+   "question": "What will my rent be after the lease renewal?",
+   "expected_facts": null,
+   "verdict": "right",
+   "reply": "Not mentioned in your emails."
+  },
+  {
+   "id": "q28-gym-freeze",
+   "question": "Did my gym membership freeze go through?",
+   "expected_facts": null,
+   "verdict": "right",
+   "reply": "I can't find an answer to that in your emails. None of the six emails mention a gym membership or a freeze. The closest items are the Maple Court notice (Thu, Dec 17) about the fitness center renovation and the Riverside Community Center fall program guide (Wed, Dec 16), but neither refers to a membership freeze. You may want to check directly with your gym or its account page."
+  },
+  {
+   "id": "q29-parking-permit",
+   "question": "What's my campus parking permit number?",
+   "expected_facts": [
+    "P-3390"
+   ],
+   "verdict": "right",
+   "reply": "P-3390"
+  },
+  {
+   "id": "q30-first-acme-contact",
+   "question": "When did I first hear from Acme Robotics?",
+   "expected_facts": [
+    "Thanks for applying"
+   ],
+   "verdict": "right",
+   "reply": "December 4, 2026 (the application confirmation from Acme Robotics Careers)."
+  },
+  {
+   "id": "q31-library-hours",
+   "question": "What time does the main library close now?",
+   "expected_facts": [
+    "close at 10 PM"
+   ],
+   "verdict": "right",
+   "reply": "10 PM on weekdays."
+  },
+  {
+   "id": "q32-career-fair-location",
+   "question": "Where is the fall career fair being held?",
+   "expected_facts": [
+    "Recreation Center gym"
+   ],
+   "verdict": "right",
+   "reply": "The Recreation Center gym"
+  },
+  {
+   "id": "q33-pottery-price",
+   "question": "How much does the pottery class at the community center cost?",
+   "expected_facts": [
+    "$145"
+   ],
+   "verdict": "right",
+   "reply": "Pottery Wheel Basics costs $145 (6 weeks, clay included), per the Riverside Community Center fall program guide."
+  },
+  {
+   "id": "q34-meeting-priya",
+   "question": "Where am I meeting Priya on Saturday?",
+   "expected_facts": [
+    "Blue Door Cafe"
+   ],
+   "verdict": "right",
+   "reply": "Blue Door Cafe on 5th Street, at 2 PM."
+  },
+  {
+   "id": "q35-bike-room-access",
+   "question": "How do I get access to the bike storage room in my building?",
+   "expected_facts": [
+    "leasing office"
+   ],
+   "verdict": "right",
+   "reply": "According to the Linden Court Resident Services handbook email (sent Sat, 05 Dec 2026), key fobs for the bike room are issued at the leasing office on weekdays between 10 AM and 4 PM. The bike room is in the garage, level P1, next to the elevator lobby. Each apartment can register up to two bikes, so label yours with your apartment number."
+  },
+  {
+   "id": "q36-reworded-acme-01",
+   "question": "Did the robot company get my job application?",
+   "expected_facts": [
+    "Thanks for applying"
+   ],
+   "verdict": "right",
+   "reply": "Yes. Acme Robotics Careers (careers@acmerobotics.example) emailed you on Friday, December 4, 2026, confirming it received your application for the Software Engineer Intern role (requisition AR-4471). Since then, recruiter Priya Shah has moved you forward: she scheduled a technical interview, and on December 23, 2026 she invited you to the final onsite round in Austin."
+  },
+  {
+   "id": "q37-reworded-acme-02",
+   "question": "Which times did the recruiter propose for the tech screen?",
+   "expected_facts": [
+    "Monday at 2:00 PM CT"
+   ],
+   "verdict": "right",
+   "reply": "Monday at 2:00 PM CT and Tuesday at 10:00 AM CT"
+  },
+  {
+   "id": "q38-reworded-acme-03",
+   "question": "What slot did I end up with for the tech screen?",
+   "expected_facts": [
+    "Tuesday at 10:00 AM CT"
+   ],
+   "verdict": "right",
+   "reply": "You got **Tuesday at 10:00 AM CT**. Priya Shah, the Acme Robotics recruiter, confirmed it in her email of Tue, 15 Dec 2026. The 45-minute interview with Daniel Okafor, Senior Software Engineer, was held on Zoom."
+  },
+  {
+   "id": "q39-reworded-acme-04",
+   "question": "Who is going to interview me on Tuesday?",
+   "expected_facts": [
+    "Daniel Okafor"
+   ],
+   "verdict": "right",
+   "reply": "Daniel Okafor, Senior Software Engineer on the fleet software team, will interview you on Tuesday at 10:00 AM CT. This comes from Priya Shah's email of Tuesday, December 15, 2026, confirming the interview."
+  },
+  {
+   "id": "q40-reworded-acme-04",
+   "question": "What topics should I prepare for the technical interview?",
+   "expected_facts": [
+    "system design discussion"
+   ],
+   "verdict": "right",
+   "reply": "For the Acme Robotics technical interview, Priya Shah's December 15 email said to prepare for:\n\n- **System design:** scheduling tasks across a fleet of warehouse robots.\n- **Coding:** a short Python exercise.\n- **Questions for the team:** bring two or three.\n\nThat interview appears to have already happened. Priya's December 23 email thanks you for interviewing with Daniel \"last week\" and invites you to a final round in Austin. That round includes a coding session with two engineers, so the Python practice still applies. The email also praised your approach to batching robot task assignments, so be ready to discuss that again."
+  },
+  {
+   "id": "q41-reworded-acme-05",
+   "question": "Where do I have to travel for the last round of interviews?",
+   "expected_facts": [
+    "Austin office"
+   ],
+   "verdict": "right",
+   "reply": "The final round is an onsite visit to Acme Robotics' **Austin office**, according to Priya Shah's email of Wednesday, 23 December 2026. She also notes a virtual final round is possible if travel is difficult."
+  },
+  {
+   "id": "q42-reworded-nw-01",
+   "question": "How long is the online test for the analytics job?",
+   "expected_facts": [
+    "90-minute"
+   ],
+   "verdict": "right",
+   "reply": "The online assessment for the Northwind Analytics Data Analyst role is 90 minutes, covering SQL and Python. It was described in the email from Northwind Analytics Recruiting dated Monday, December 7, 2026. You must complete it in one sitting because the timer cannot be paused.\n\nNote that this process has already ended: Northwind's email of Wednesday, December 16, 2026 says they have decided to move forward with other candidates."
+  },
+  {
+   "id": "q43-reworded-nw-01",
+   "question": "Can I stop the clock during the data analyst test?",
+   "expected_facts": [
+    "you cannot pause the timer"
+   ],
+   "verdict": "right",
+   "reply": "No. The Northwind Analytics recruiting email from Mon, 07 Dec 2026 says the 90-minute SQL and Python assessment must be completed in one sitting, and you cannot pause the timer."
+  },
+  {
+   "id": "q44-reworded-nw-02",
+   "question": "Which company turned me down?",
+   "expected_facts": [
+    "move forward with other candidates"
+   ],
+   "verdict": "right",
+   "reply": "Northwind Analytics turned you down. Their recruiting team sent the rejection for the Data Analyst position on Wednesday, December 16, 2026, saying they had decided to move forward with other candidates."
+  },
+  {
+   "id": "q45-reworded-bf-01",
+   "question": "How much is the sign-on bonus?",
+   "expected_facts": [
+    "$10,000"
+   ],
+   "verdict": "right",
+   "reply": "$10,000"
+  },
+  {
+   "id": "q46-reworded-bf-01",
+   "question": "When would I begin work at the new job?",
+   "expected_facts": [
+    "January 12"
+   ],
+   "verdict": "right",
+   "reply": "January 12"
+  },
+  {
+   "id": "q47-reworded-bf-01",
+   "question": "How many days a week would I have to be in the office?",
+   "expected_facts": [
+    "hybrid three days a week"
+   ],
+   "verdict": "right",
+   "reply": "According to Hannah Cole's offer email from Bluefin Labs (Sat, 19 Dec 2026), the Boston office role is hybrid, with three days a week in the office. Her follow-up on Tue, 22 Dec 2026 doesn't change the schedule; it only adds a $5,000 relocation stipend and extends your response deadline to next Wednesday."
+  },
+  {
+   "id": "q48-reworded-bf-02",
+   "question": "Did I ask for help with moving costs?",
+   "expected_facts": [
+    "relocation support"
+   ],
+   "verdict": "right",
+   "reply": "Yes. In your email to Hannah Cole at Bluefin Labs, dated Sun, 20 Dec 2026, you asked whether Bluefin offers any relocation support, since you'd be relocating from Austin."
+  },
+  {
+   "id": "q49-reworded-bf-03",
+   "question": "By when do I have to decide on the job offer now?",
+   "expected_facts": [
+    "next Wednesday"
+   ],
+   "verdict": "right",
+   "reply": "Next Wednesday (the deadline was extended in Hannah Cole's email of December 22, 2026, which doesn't state an exact date; the original deadline was seven days from the December 19 offer)."
+  },
+  {
+   "id": "q50-reworded-building-01",
+   "question": "When can I pick up parcels at Maple Court?",
+   "expected_facts": [
+    "7:00 AM to 10:00 PM"
+   ],
+   "verdict": "right",
+   "reply": "You can pick up parcels at the Maple Court package room every day from 7:00 AM to 10:00 PM. The hours started Monday, December 21, according to the Maple Court Apartments management notice sent Thursday, December 17, 2026. Packages left more than ten days are returned to the carrier, so pick them up promptly."
+  },
+  {
+   "id": "q51-reworded-building-01",
+   "question": "What happens to parcels I don't collect at Maple Court?",
+   "expected_facts": [
+    "returned to the carrier"
+   ],
+   "verdict": "right",
+   "reply": "According to the Maple Court Apartments community notice (sent Thursday, December 17, 2026), packages left more than ten days will be returned to the carrier.\n\nNote that this notice is titled \"November community notice,\" and it's the only Maple Court email you have, so this policy comes from that message."
+  },
+  {
+   "id": "q52-reworded-cobalt-01",
+   "question": "Which remote data jobs with patient records are open?",
+   "expected_facts": [
+    "Clinical Data Engineer"
+   ],
+   "verdict": "unsure",
+   "reply": "Based on your emails, two remote data roles at Cobalt Health appear open, but neither clearly involves patient records:\n\n- **Clinical Data Engineer (Boston or remote):** Builds pipelines that move *de-identified* clinical data into a research warehouse. This is the closest match to patient data, but the records are de-identified. The role is listed in the Cobalt Health Talent Team digest from Thursday, December 10, 2026.\n- **Junior Data Engineer (remote):** Supports the analytics platform team with data quality checks and dashboard maintenance. The posting doesn't mention patient records. It appears in the Cobalt Health digest from December 10 and the CareerHub alert from Wednesday, December 16, 2026.\n\nThe Data Analyst role at Northwind Analytics is not open to you. Northwind rejected your application on December 16, 2026.\n\nThe emails don't confirm whether these postings are still open today, so check the Cobalt Health candidate portal."
+  },
+  {
+   "id": "q53-reworded-order-01",
+   "question": "Which courier is bringing my new shoes?",
+   "expected_facts": [
+    "UPS"
+   ],
+   "verdict": "right",
+   "reply": "**UPS** shipped your Lumen Outfitters order #LO-58213 on Dec 17, 2026, but the boots were later returned. Lumen's Dec 21 refund email says it received the returned Trailhead Waterproof Hiking Boots and refunded $89.99 to your Visa ending in 4421. So the emails don't show any shoes on the way now.\n\nThe Merino Hiking Socks from that order aren't mentioned in the refund, so they may still be coming via UPS (tracking 1Z999AA10123456784), but the emails don't confirm this.\n\nThe Pixelbay package arriving today is a monitor, not shoes."
+  },
+  {
+   "id": "q54-reworded-order-02",
+   "question": "When will I get my money back for the footwear I returned?",
+   "expected_facts": [
+    "5 to 7 business days"
+   ],
+   "verdict": "right",
+   "reply": "Within 5 to 7 business days of the December 21, 2026 refund, so roughly December 28 to 30, 2026."
+  },
+  {
+   "id": "q55-reworded-order-02",
+   "question": "Do I get the delivery fee back for the boots?",
+   "expected_facts": [
+    "Shipping charges are not refundable"
+   ],
+   "verdict": "right",
+   "reply": "Based on the Lumen Outfitters email from Monday, December 21, 2026 (order #LO-58213), no, the delivery fee isn't refunded. The email says the $89.99 refund covers the boots, and \"Shipping charges are not refundable.\" The shipping charge on that order was $20.00."
+  },
+  {
+   "id": "q56-reworded-promo-01",
+   "question": "Is there a discount code for shoes right now?",
+   "expected_facts": [
+    "TRAIL30"
+   ],
+   "verdict": "right",
+   "reply": "Yes. A Lumen Outfitters email dated Monday, December 21, 2026 offers **30% off all boots and trail shoes with code TRAIL30**, valid \"through Sunday.\" It also includes free shipping on orders over $75. The email doesn't give a calendar date for that Sunday, so check the code at checkout to confirm it's still active."
+  },
+  {
+   "id": "q57-reworded-harbor-01",
+   "question": "What did my coffee beans cost?",
+   "expected_facts": [
+    "$18.00"
+   ],
+   "verdict": "right",
+   "reply": "$18.00"
+  },
+  {
+   "id": "q58-reworded-promo-02",
+   "question": "What does the new holiday coffee taste like?",
+   "expected_facts": [
+    "dark chocolate, orange peel, and clove"
+   ],
+   "verdict": "right",
+   "reply": "The Winter Solstice blend from Harbor Coffee Roasters tastes of dark chocolate, orange peel, and clove. The email came from news@harborcoffee.example on Tuesday, December 15, 2026."
+  },
+  {
+   "id": "q59-reworded-order-04",
+   "question": "What did I pay for the computer screen?",
+   "expected_facts": [
+    "$249.00"
+   ],
+   "verdict": "right",
+   "reply": "$249.00"
+  },
+  {
+   "id": "q60-reworded-order-05",
+   "question": "Is something being delivered to me today?",
+   "expected_facts": [
+    "out for delivery today"
+   ],
+   "verdict": "right",
+   "reply": "Yes. Pixelbay emailed you on Thursday, December 24, 2026 to say your order #PB-771-0042, a 27-inch 4K monitor (UltraView 27U), is out for delivery today, Friday, December 25, and should arrive by 8 PM."
+  },
+  {
+   "id": "q61-reworded-order-05",
+   "question": "What time is my computer screen arriving?",
+   "expected_facts": [
+    "by 8 PM"
+   ],
+   "verdict": "right",
+   "reply": "Your 27-inch 4K monitor (UltraView 27U, order #PB-771-0042) is out for delivery today, Friday, December 25, 2026, and should arrive by 8 PM. This comes from Pixelbay's shipping email dated Thursday, December 24, 2026."
+  },
+  {
+   "id": "q62-reworded-sub-01",
+   "question": "How much will my video streaming plan charge me?",
+   "expected_facts": [
+    "$15.49"
+   ],
+   "verdict": "right",
+   "reply": "$15.49"
+  },
+  {
+   "id": "q63-reworded-maya-01",
+   "question": "Why did my teammate want more time for our project?",
+   "expected_facts": [
+    "taking longer than I expected"
+   ],
+   "verdict": "right",
+   "reply": "Your teammate, Maya Lin, wanted more time because the data pipeline was taking longer than she expected. She asked on Saturday, December 12, 2026 to move the capstone report deadline from Friday to the following Monday, and said she'd still like to share drafts with Professor Gomez before then."
+  },
+  {
+   "id": "q64-reworded-maya-01",
+   "question": "Is the professor supposed to see drafts of our project?",
+   "expected_facts": [
+    "share drafts with Professor Gomez"
+   ],
+   "verdict": "right",
+   "reply": "Yes. In Maya Lin's email of Saturday, December 12, 2026, she said she'd still like the group to share drafts with Professor Gomez before the report is due. That email proposed moving the deadline from Friday to the following Monday, and her December 13 reply confirmed Monday. The emails don't say exactly when the drafts are due."
+  },
+  {
+   "id": "q65-reworded-maya-02",
+   "question": "When did I say I need my teammate's part of the report?",
+   "expected_facts": [
+    "by Thursday"
+   ],
+   "verdict": "right",
+   "reply": "Thursday"
+  },
+  {
+   "id": "q66-reworded-maya-03",
+   "question": "What did my teammate answer about handing in the project later?",
+   "expected_facts": [
+    "Monday it is"
+   ],
+   "verdict": "right",
+   "reply": "Your teammate Maya Lin agreed to the later deadline. In her email of Sunday, December 13, 2026, she wrote \"Sounds good, Monday it is. I'll send the data section Thursday evening.\" So the capstone report is now due Monday rather than Friday."
+  },
+  {
+   "id": "q67-reworded-jordan-01",
+   "question": "Which friend wants feedback on a presentation?",
+   "expected_facts": [
+    "look over my slides"
+   ],
+   "verdict": "right",
+   "reply": "Jordan Reyes wants feedback on a presentation. In an email dated Sat, 19 Dec 2026, Jordan asked you to review their slides for the networking workshop before Wednesday, focusing on the opening and the timeline slide."
+  },
+  {
+   "id": "q68-reworded-reg-01",
+   "question": "When can I sign up for next semester's classes?",
+   "expected_facts": [
+    "next Monday at 8:00 AM"
+   ],
+   "verdict": "right",
+   "reply": "The emails don't give an exact date for sign-ups. The Office of the Registrar sent \"Spring registration opens soon\" on Wednesday, December 9, 2026. It says registration opens \"next Monday at 8:00 AM,\" which would have been December 14 from that email's date, so that date has already passed. Check your student portal for your assigned time slot and the current opening date. Students with an advising hold must meet their advisor before registering."
+  },
+  {
+   "id": "q69-reworded-reg-01",
+   "question": "Who do I need to see before I can enroll in courses?",
+   "expected_facts": [
+    "advisor"
+   ],
+   "verdict": "right",
+   "reply": "You need to meet your advisor first only if you have an advising hold. The Office of the Registrar's email \"Spring registration opens soon,\" sent Wednesday, December 9, 2026, says students with an advising hold must meet their advisor before registering. The email doesn't say who else needs to see someone, so check your student portal to see whether you have a hold."
+  },
+  {
+   "id": "q70-reworded-finaid-01",
+   "question": "What tax paperwork does the school need from me?",
+   "expected_facts": [
+    "tax return transcript"
+   ],
+   "verdict": "right",
+   "reply": "The school needs your tax return transcript for financial aid verification. The Financial Aid Office (finaid@univ.example) asked for it in an email dated Monday, November 30, 2026, and you should upload it through the student portal within 14 days to avoid a delay in your aid disbursement. Since that was about 25 days ago, the deadline may have already passed, so check the portal or contact the office."
+  },
+  {
+   "id": "q71-reworded-finaid-01",
+   "question": "How long do I have to send the documents for my student aid?",
+   "expected_facts": [
+    "within 14 days"
+   ],
+   "verdict": "right",
+   "reply": "You have 14 days to upload your tax return transcript for verification. The Financial Aid Office (finaid@univ.example) sent this on Mon, 30 Nov 2026, asking you to upload it through the student portal to avoid a delay in your aid disbursement.\n\nCounting from November 30, that window ended around December 14, 2026, so it has already passed as of today (December 25, 2026). The emails don't show whether you uploaded the transcript, so check the student portal or contact the Financial Aid Office to confirm your status."
+  },
+  {
+   "id": "q72-reworded-parking-01",
+   "question": "When does my spot to leave my car at school run out?",
+   "expected_facts": [
+    "end of the term"
+   ],
+   "verdict": "right",
+   "reply": "The campus parking permit (P-3390, Lot 7) expires at the end of the term. Your emails don't give a specific date."
+  },
+  {
+   "id": "q73-reworded-news-01",
+   "question": "How much money did the warehouse robot startup get from investors?",
+   "expected_facts": [
+    "$120 million"
+   ],
+   "verdict": "right",
+   "reply": "$120 million (a Series C raise, per the Robotics Weekly newsletter)."
+  },
+  {
+   "id": "q76-reworded-travel-01",
+   "question": "What time does my plane leave?",
+   "expected_facts": [
+    "7:15 AM"
+   ],
+   "verdict": "right",
+   "reply": "7:15 AM (SkyLark Air flight SL 1482 from Austin to Boston, confirmation code QX7P2L)."
+  },
+  {
+   "id": "q77-reworded-travel-01",
+   "question": "Which seat do I have on the plane?",
+   "expected_facts": [
+    "14C"
+   ],
+   "verdict": "right",
+   "reply": "You have seat 14C on flight SL 1482 from Austin (AUS) to Boston (BOS). The confirmation came from SkyLark Air (reservations@skylarkair.example) on Sunday, December 6, 2026."
+  },
+  {
+   "id": "q78-reworded-calendar-01",
+   "question": "What should I bring to the group homework session?",
+   "expected_facts": [
+    "practice problems from week 10"
+   ],
+   "verdict": "right",
+   "reply": "You should bring the **week 10 practice problems** to the Algorithms study group. Sam Okoro sent the invitation on Thursday, December 24, 2026. The session is Thursday, 6:00 to 8:00 PM CT, in Library room 3B."
+  },
+  {
+   "id": "q79-reworded-dental-01",
+   "question": "When am I getting my teeth cleaned?",
+   "expected_facts": [
+    "next Thursday at 3:30 PM"
+   ],
+   "verdict": "right",
+   "reply": "Your dental cleaning with Dr. Patel was scheduled for **3:30 PM on Thursday, December 10, 2026**, according to a reminder from Bright Smile Dental sent on December 3. That date has already passed, and none of your emails mention a rescheduled or newer appointment. If you still need a cleaning, call Bright Smile Dental to check."
+  },
+  {
+   "id": "q80-reworded-dental-01",
+   "question": "How do I tell the dentist I'm coming?",
+   "expected_facts": [
+    "Reply C to confirm"
+   ],
+   "verdict": "right",
+   "reply": "To confirm the dental cleaning, reply **C** to the reminder from Bright Smile Dental (appointments@brightsmile.example), sent Thursday, December 3, 2026. You can also call them to confirm or reschedule.\n\nThe reminder doesn't give a calendar date, only \"next Thursday at 3:30 PM\" with Dr. Patel. Since it was sent three weeks ago, that appointment may already have passed, so check with the office by phone if you're unsure."
+  },
+  {
+   "id": "q81-reworded-ta-01",
+   "question": "Why were my teaching assistant hours moved?",
+   "expected_facts": [
+    "closed for maintenance"
+   ],
+   "verdict": "right",
+   "reply": "Your TA office hours were moved because the lab is closed for maintenance on Tuesday. Elena Gomez (egomez@univ.example) gave this reason in her email of Friday, December 18, 2026. Your office hours moved to Thursday, 3 to 5 PM, in Engineering Hall room 204. She also asked you to post the change on the course forum."
+  },
+  {
+   "id": "q82-reworded-ta-01",
+   "question": "What room do I meet my students in?",
+   "expected_facts": [
+    "room 204"
+   ],
+   "verdict": "right",
+   "reply": "Engineering Hall room 204, for your office hours (Thursday 3 to 5 PM, per Elena Gomez's email)."
+  },
+  {
+   "id": "q83-reworded-grading-01",
+   "question": "When do I have to hand in the students' midterm marks?",
+   "expected_facts": [
+    "Monday at noon"
+   ],
+   "verdict": "right",
+   "reply": "According to the CS Department Office's email dated Tuesday, December 22, 2026, TAs must submit midterm grades for their sections in the grading portal by Monday at noon. Since today is Friday, December 25, that means this coming Monday, December 28, 2026."
+  },
+  {
+   "id": "q84-reworded-rec-01",
+   "question": "What does the morning yoga course cost?",
+   "expected_facts": [
+    "$80"
+   ],
+   "verdict": "right",
+   "reply": "$80"
+  },
+  {
+   "id": "q85-reworded-rec-01",
+   "question": "Is there family swimming on the weekend?",
+   "expected_facts": [
+    "Saturday family swim"
+   ],
+   "verdict": "right",
+   "reply": "Yes. The Riverside Community Center fall program guide, sent Wednesday, December 16, 2026, says the center is offering a new Saturday family swim this season. It doesn't list a time or fee, so check with the center for those details."
+  },
+  {
+   "id": "q86-reworded-digest-01",
+   "question": "Where can I learn to cite sources properly?",
+   "expected_facts": [
+    "citation tools workshop"
+   ],
+   "verdict": "right",
+   "reply": "You can learn to cite sources properly at the Library research workshop on citation tools, which the Main Library research team runs on Wednesday at 4 PM in the library classroom. It covers collecting sources, formatting a bibliography, and sharing a reference library. No registration is needed.\n\nThis comes from the Campus Weekly email sent Monday, December 21, 2026."
+  },
+  {
+   "id": "q87-reworded-priya-01",
+   "question": "Which cafe did I suggest for seeing my friend on the weekend?",
+   "expected_facts": [
+    "Blue Door Cafe"
+   ],
+   "verdict": "right",
+   "reply": "The Blue Door Cafe on 5th Street, at 2 PM on Saturday. You suggested it in your reply to Priya Shah, which was sent on Tuesday, December 22, 2026 (the message quoted \"Alex Rivera\" saying \"Saturday works. How about Blue Door Cafe on 5th Street at 2 PM?\")."
+  },
+  {
+   "id": "q88-reworded-handbook-01",
+   "question": "When do I have to be quiet in my apartment building?",
+   "expected_facts": [
+    "10 PM to 8 AM"
+   ],
+   "verdict": "right",
+   "reply": "According to the Linden Court Resident Handbook (sent by Linden Court Resident Services on Sat, 05 Dec 2026), quiet hours run from 10 PM to 8 AM every day. Residents should keep music, televisions, and conversations in hallways at a low volume during that time."
+  },
+  {
+   "id": "q89-reworded-handbook-01",
+   "question": "Where do I throw away garbage in my building?",
+   "expected_facts": [
+    "Trash chutes"
+   ],
+   "verdict": "right",
+   "reply": "Trash goes down the **trash chutes**, which are on every floor next to the elevators. Recycling goes in the **blue bins in the ground-floor collection room**. Flatten cardboard boxes first, and never leave bags in the hallway.\n\nSource: Linden Court Resident Services handbook email, Saturday, December 5, 2026."
+  },
+  {
+   "id": "q90-reworded-handbook-01",
+   "question": "What are the house rules where I live?",
+   "expected_facts": null,
+   "verdict": "right",
+   "reply": "Your building is Linden Court, based on the resident handbook sent to you by Linden Court Resident Services on Saturday, December 5, 2026. The key house rules are:\n\n- **Quiet hours:** 10 PM to 8 AM daily.\n- **Trash and recycling:** Use the chutes on each floor. Recycling goes in the blue bins in the ground-floor collection room. Flatten cardboard, and never leave bags in the hallway.\n- **Packages:** Delivered to the lobby smart lockers. Packages that don't fit are held at the front desk for up to seven days.\n- **Laundry:** Laundry rooms are on floors 2 and 5. Remove clothes promptly when a cycle ends.\n- **Guests:** Up to 14 nights in a row. Register overnight guests with the front desk.\n- **Maintenance:** Routine requests go through the resident portal. Emergencies (leaks, no heat, broken entry door) go to the 24-hour maintenance line by phone.\n- **Parking:** Garage spaces are assigned. Six guest spaces on street level allow up to four hours. Fire-lane vehicles will be towed.\n- **Fitness room:** Second floor, open 5 AM to 11 PM. Wipe down equipment and keep the door closed.\n- **Pets:** Up to two per apartment. Dogs must be leashed in common areas.\n- **Moving:** Reserve the freight elevator 48 hours ahead. Moves are allowed 9 AM to 6 PM, Monday through Saturday.\n- **Keys and lockouts:** After-hours lockouts cost $50 between 11 PM and 7 AM.\n- **Bikes:** Bike room is in the garage, level P1. Up to two bikes per apartment, labeled with your apartment number.\n- **Smoke-free:** No smoking or vaping inside the building, on balconies, or within 25 feet of any entrance."
+  },
+  {
+   "id": "q91-followup-courier",
+   "question": "And which courier brought them to me?",
+   "expected_facts": [
+    "Carrier: UPS"
+   ],
+   "verdict": "unsure",
+   "reply": "I can't tell from these emails. The Lumen Outfitters shipping notice (sent Thu, 17 Dec 2026) says the order was shipped via UPS, with tracking number 1Z999AA10123456784, and estimated delivery in 3 to 5 business days. However, there's no email confirming that the package was actually delivered.\n\nAlso, a later email from Lumen Outfitters Customer Care (Mon, 21 Dec 2026) says the returned boots were refunded $89.99 to your Visa ending in 4421, so the boots were sent back after shipping. The UPS notice is the only courier mentioned for this order."
+  },
+  {
+   "id": "q92-followup-permit-expiry",
+   "question": "When does it run out?",
+   "expected_facts": [
+    "expires at the end of the term"
+   ],
+   "verdict": "right",
+   "reply": "At the end of the term."
+  },
+  {
+   "id": "q93-followup-one-before",
+   "question": "What was I told to prepare for the one before that?",
+   "expected_facts": [
+    "system design discussion"
+   ],
+   "verdict": "right",
+   "reply": "You were told to prepare for a 45-minute technical interview with Daniel Okafor, Senior Software Engineer on the fleet software team. Priya Shah's email of Tuesday, December 15, 2026 said to expect:\n\n- A system design discussion about scheduling tasks across a fleet of warehouse robots\n- A short coding exercise in Python\n- Two or three questions about the team to ask them"
+  },
+  {
+   "id": "q94-followup-new-topic",
+   "question": "What time does the main library close now?",
+   "expected_facts": [
+    "close at 10 PM"
+   ],
+   "verdict": "right",
+   "reply": "The Main Library now closes at 10 PM on weekdays instead of midnight. This comes from the Campus Weekly email sent by weekly@univ.example on Monday, December 21, 2026, under \"Facilities and Services.\" The change takes effect starting Monday, while the third floor is renovated. The lower-level study room stays open around the clock."
+  },
+  {
+   "id": "q95-followup-monitor-today",
+   "question": "Is it coming today?",
+   "expected_facts": [
+    "out for delivery today"
+   ],
+   "verdict": "right",
+   "reply": "Yes. Pixelbay's shipping email dated Thursday, December 24, 2026 said your 27-inch 4K monitor (UltraView 27U, order #PB-771-0042) is out for delivery today, Friday, December 25, and should arrive by 8 PM."
+  },
+  {
+   "id": "q96-told-recruiter",
+   "question": "What did I tell the Acme recruiter about the interview time?",
+   "expected_facts": [
+    "Tuesday at 10:00 AM CT works well for me"
+   ],
+   "verdict": "right",
+   "reply": "You told Priya Shah, the Acme Robotics recruiter, that Tuesday at 10:00 AM CT works for you. You sent that reply on Sunday, December 13, 2026, choosing one of the two times she had offered (the other was Monday at 2:00 PM CT)."
+  },
+  {
+   "id": "q99-thursday-evening",
+   "question": "What do I need to bring on Thursday evening?",
+   "expected_facts": [
+    "practice problems from week 10"
+   ],
+   "verdict": "right",
+   "reply": "You need to bring the **practice problems from week 10** for the Algorithms study group. Sam Okoro sent the invitation on Thursday, December 24, 2026. The session is Thursday, 6:00 to 8:00 PM CT, in Library room 3B."
+  },
+  {
+   "id": "q100-tracking-number",
+   "question": "Where is 1Z999AA10123456784?",
+   "expected_facts": [
+    "3 to 5 business days"
+   ],
+   "verdict": "right",
+   "reply": "The tracking number 1Z999AA10123456784 is for Lumen Outfitters order #LO-58213 (Trailhead Waterproof Hiking Boots and Merino Hiking Socks). The shipping confirmation came from orders@lumenoutfitters.example on Thursday, December 17, 2026. It's being carried by UPS, with an estimated delivery of 3 to 5 business days from that date. The emails don't include any later tracking update, so I can't say where the package is right now."
+  },
+  {
+   "id": "q101-followup-seat",
+   "question": "And which seat am I in?",
+   "expected_facts": [
+    "Seat 14C"
+   ],
+   "verdict": "right",
+   "reply": "You're in seat 14C on flight SL 1482 from Austin (AUS) to Boston (BOS). This comes from the SkyLark Air confirmation email (confirmation code QX7P2L), dated Sunday, December 6, 2026."
+  },
+  {
+   "id": "q102-followup-yoga",
+   "question": "What about the morning yoga one?",
+   "expected_facts": [
+    "$80"
+   ],
+   "verdict": "right",
+   "reply": "$80"
+  },
+  {
+   "id": "q103-followup-moving",
+   "question": "Will they help me move there?",
+   "expected_facts": [
+    "$5,000 relocation stipend"
+   ],
+   "verdict": "right",
+   "reply": "Yes. Hannah Cole, Recruiting at Bluefin Labs, wrote on Tuesday, December 22, 2026 that Bluefin can offer a $5,000 relocation stipend, paid before your January 12 start date. She said the updated terms will appear in a revised offer letter later that week, and that your response deadline is extended to next Wednesday. I don't see that revised letter in your emails yet, so the details may change once you receive it."
+  },
+  {
+   "id": "q104-followup-confirm",
+   "question": "How do I confirm it?",
+   "expected_facts": [
+    "Reply C to confirm"
+   ],
+   "verdict": "right",
+   "reply": "According to the Bright Smile Dental reminder email dated Thursday, December 3, 2026, you can confirm your dental cleaning with Dr. Patel by replying \"C\" to that email. Alternatively, you can call the office to reschedule.\n\nThe reminder describes the appointment as \"next Thursday at 3:30 PM,\" but since it was sent in early December, that date is likely outdated by today (December 25, 2026). The emails don't give the exact appointment date, so please check the date in the reminder or call Bright Smile Dental to confirm."
+  },
+  {
+   "id": "q105-followup-new-topic",
+   "question": "When can I pick up parcels at Maple Court?",
+   "expected_facts": [
+    "7:00 AM to 10:00 PM"
+   ],
+   "verdict": "right",
+   "reply": "Parcels can be picked up at the Maple Court package room **every day from 7:00 AM to 10:00 PM**. The hours began Monday, December 21. This comes from the Maple Court Apartments management email dated Thursday, December 17, 2026. Packages left more than ten days are returned to the carrier, so pick them up promptly."
+  },
+  {
+   "id": "q106-followup-her-part",
+   "question": "When did I say I need her part?",
+   "expected_facts": [
+    "by Thursday"
+   ],
+   "verdict": "right",
+   "reply": "You said you need Maya's data section by Thursday. That was in your reply dated Sat, 12 Dec 2026 15:25:33 +0000, subject \"Re: Capstone report deadline,\" where you wrote that you needed her data section by Thursday so you could finish the analysis and charts over the weekend.\n\nMaya later confirmed in her reply of Sun, 13 Dec 2026 that she would send the data section Thursday evening."
+  },
+  {
+   "id": "q109-friday-flight",
+   "question": "Which flight am I taking on Friday?",
+   "expected_facts": [
+    "SL 1482"
+   ],
+   "verdict": "right",
+   "reply": "You're booked on **SkyLark Air flight SL 1482** from Austin (AUS) to Boston (BOS). It departs Friday at 7:15 AM and arrives at 12:05 PM, in seat 14C. The confirmation code is QX7P2L. SkyLark Air sent the confirmation on Sunday, December 6, 2026.\n\nThe email doesn't give a specific date for the Friday departure, so I can't tell whether it's the coming Friday."
+  },
+  {
+   "id": "q110-order-total",
+   "question": "What was the total of order HCR-20931?",
+   "expected_facts": [
+    "$18.00"
+   ],
+   "verdict": "right",
+   "reply": "$18.00"
+  },
+  {
+   "id": "q111-sink-final-time",
+   "question": "What time was the plumber's visit moved to?",
+   "expected_facts": [
+    "Friday between 9 and 11 AM"
+   ],
+   "verdict": "right",
+   "reply": "Friday between 9 and 11 AM"
+  },
+  {
+   "id": "q112-sink-first-time",
+   "question": "When was the plumber first supposed to come?",
+   "expected_facts": [
+    "Wednesday between 1 and 3 PM"
+   ],
+   "verdict": "right",
+   "reply": "Wednesday between 1 and 3 PM (Dec 16, 2026 request was for Wednesday; the first scheduled visit was Wednesday, 1–3 PM)."
+  },
+  {
+   "id": "q113-sink-my-report",
+   "question": "What did I tell maintenance was wrong with the sink?",
+   "expected_facts": [
+    "leaking since Sunday"
+   ],
+   "verdict": "right",
+   "reply": "You told maintenance that the pipe under your kitchen sink had been leaking since Sunday, with a bucket underneath and the cabinet floor starting to swell. This came from your email of Wed, 16 Dec 2026 03:25:33 +0000, subject \"Kitchen sink leaking in 4B.\""
+  },
+  {
+   "id": "q114-sink-my-reason",
+   "question": "Why did I ask the plumber to come another day?",
+   "expected_facts": [
+    "I have class until 4"
+   ],
+   "verdict": "right",
+   "reply": "You asked for Marcus to come another day because you have class until 4 PM on Wednesday, December 16 (your email to Denise, sent Wed, 16 Dec 2026 20:13 UTC). Denise agreed in her reply of Thu, 17 Dec 2026, and moved the visit to Friday between 9 and 11 AM."
+  },
+  {
+   "id": "q115-sink-cost",
+   "question": "Do I have to pay for the sink repair?",
+   "expected_facts": [
+    "no charge to you"
+   ],
+   "verdict": "right",
+   "reply": "No. Denise from Linden Court Maintenance wrote on Saturday, December 19, 2026 that Marcus replaced the drain trap, the leak has stopped, and there is no charge to you. She also said a carpenter will replace the water-damaged cabinet panel next week."
+  },
+  {
+   "id": "q116-sink-left-to-fix",
+   "question": "What still has to be repaired in my kitchen?",
+   "expected_facts": [
+    "a carpenter will replace that panel"
+   ],
+   "verdict": "right",
+   "reply": "According to Denise at Linden Court Maintenance (email of Sat, 19 Dec 2026), the leak has been fixed: Marcus replaced the drain trap. What still needs repair is the water-damaged cabinet floor under the kitchen sink, which a carpenter is scheduled to replace next week at no charge to you."
+  },
+  {
+   "id": "q117-letter-needs",
+   "question": "What did Professor Obi want from me before writing the letter?",
+   "expected_facts": [
+    "a draft of your personal statement"
+   ],
+   "verdict": "right",
+   "reply": "Professor Obi wanted three things before writing the letter: your CV, a draft of your personal statement, and the list of programs with their deadlines. She asked for at least two weeks before the first deadline. This comes from her email to you dated Saturday, December 12, 2026."
+  },
+  {
+   "id": "q118-letter-my-programs",
+   "question": "Which master's programs did I say I'm applying to?",
+   "expected_facts": [
+    "Lakeshore University"
+   ],
+   "verdict": "right",
+   "reply": "You said you're applying to three master's programs:\n\n- Lakeshore University (deadline January 5)\n- Westbrook Institute (deadline January 15)\n- Carden College (deadline February 1)\n\nThis comes from your email to Professor Adaeze Obi dated Mon, 14 Dec 2026."
+  },
+  {
+   "id": "q119-letter-status",
+   "question": "Has my recommendation letter been sent in yet?",
+   "expected_facts": [
+    "submitted the letter for Lakeshore"
+   ],
+   "verdict": "right",
+   "reply": "Yes, for one of the three programs. Adaeze Obi wrote on Tuesday, December 22, 2026 that she had submitted the letter for Lakeshore University. Her email also says the Westbrook portal reports your request link has expired, so you need to send her a new one. She will write the Carden College letter after the winter break."
+  },
+  {
+   "id": "q120-letter-to-do",
+   "question": "What is my professor still waiting for from me?",
+   "expected_facts": [
+    "please send me a new one"
+   ],
+   "verdict": "right",
+   "reply": "Based on the most recent email, from **Adaeze Obi on Tuesday, December 22, 2026**, she is waiting for you to **send a new request link for the Westbrook application**. The old link has expired, and she can't submit the letter without a new one.\n\nShe has already submitted the Lakeshore letter and plans to do the Carden letter after the break."
+  },
+  {
+   "id": "q121-letter-my-request",
+   "question": "Which course did I mention when I asked for a recommendation?",
+   "expected_facts": [
+    "your databases course"
+   ],
+   "verdict": "right",
+   "reply": "You mentioned your databases course from last spring, in your December 12, 2026 email to Professor Adaeze Obi, which you wrote when asking her for a recommendation letter."
+  },
+  {
+   "id": "q122-monitor-first-estimate",
+   "question": "How long was the monitor supposed to take when I ordered it?",
+   "expected_facts": [
+    "within 2 weeks"
+   ],
+   "verdict": "right",
+   "reply": "According to Pixelbay's order confirmation (order #PB-771-0042), sent Saturday, December 5, 2026, the 27-inch 4K monitor (UltraView 27U) had an estimated delivery of within 2 weeks."
+  },
+  {
+   "id": "q123-acme-to-do",
+   "question": "What does Acme need from me by Friday?",
+   "expected_facts": [
+    "send your availability"
+   ],
+   "verdict": "right",
+   "reply": "Acme Robotics needs you to send your availability for the next two weeks for the final round. Priya Shah asked for this in her email of Wednesday, December 23, 2026, and the deadline is this Friday, December 25, which is today. Use the scheduling link in the Acme portal. If none of the open slots work, reply to Priya's email and she will look for alternatives with the team."
+  },
+  {
+   "id": "q124-acme-first-wait",
+   "question": "How soon was Acme going to get back to me after I applied?",
+   "expected_facts": [
+    "within two weeks"
+   ],
+   "verdict": "right",
+   "reply": "Acme Robotics said it would reach out within two weeks of your application. That came in the automated confirmation from Acme Robotics Careers (careers@acmerobotics.example) on Friday, December 4, 2026. Priya Shah's reply on December 13 was the recruiter contact, so that was within the promised window."
+  },
+  {
+   "id": "q125-cabin-price",
+   "question": "How much does the cabin we booked cost?",
+   "expected_facts": [
+    "$480 in total"
+   ],
+   "verdict": "right",
+   "reply": "$480"
+  },
+  {
+   "id": "q126-cabin-first-place",
+   "question": "Where was the first cabin Lena found?",
+   "expected_facts": [
+    "Pine Hollow"
+   ],
+   "verdict": "right",
+   "reply": "The first cabin Lena found was in Pine Hollow, for $640. She mentioned it in her email of Monday, December 14, 2026 (\"Ski weekend?\"). She later booked a smaller cabin near Elk Ridge instead, for $480 total."
+  },
+  {
+   "id": "q127-cabin-my-boot-size",
+   "question": "What boot size did I give Lena?",
+   "expected_facts": [
+    "10 and a half"
+   ],
+   "verdict": "right",
+   "reply": "You gave Lena a boot size of **10 and a half**. You said so in your reply to her \"Ski weekend?\" thread, dated Monday, December 14, 2026."
+  },
+  {
+   "id": "q128-cabin-paid",
+   "question": "Did I already pay Lena for the ski trip?",
+   "expected_facts": [
+    "Just sent you my share"
+   ],
+   "verdict": "right",
+   "reply": "Yes, probably. Your email dated Monday, December 21, 2026 says, \"Just sent you my share.\" It replies to the \"Re: Ski weekend?\" thread with Lena, who asked for the $480 split three ways (her email of December 16). The email doesn't show the amount or payment method, and it doesn't include a confirmation from Lena, so you may want to check your payment records or ask her to confirm she received it."
+  },
+  {
+   "id": "q129-cabin-check-in",
+   "question": "When can we get into the cabin?",
+   "expected_facts": [
+    "after 4 PM on Friday"
+   ],
+   "verdict": "right",
+   "reply": "After 4 PM on Friday."
+  },
+  {
+   "id": "q130-cabin-my-pickup",
+   "question": "What time did I say I'd pick up Lena and Omar?",
+   "expected_facts": [
+    "noon on Friday"
+   ],
+   "verdict": "right",
+   "reply": "You said you'd pick up Lena and Omar at noon on Friday. That came from your email to Lena (sent Mon, Dec 21, 2026), titled \"Re: Ski weekend?\""
+  },
+  {
+   "id": "q131-claim-amount",
+   "question": "How much is the insurance paying for my phone?",
+   "expected_facts": [
+    "approved for $210"
+   ],
+   "verdict": "right",
+   "reply": "$210"
+  },
+  {
+   "id": "q132-claim-document",
+   "question": "What paperwork did the insurance company ask me for?",
+   "expected_facts": [
+    "purchase receipt"
+   ],
+   "verdict": "right",
+   "reply": "The insurance company (Halden Insurance Claims) asked you for a copy of the purchase receipt showing the phone's serial number, for claim HC-30418. That request came in their email dated Thursday, 10 December 2026. A photo was acceptable, and you were asked to reply to that email with it.\n\nLater, their approval email of 13 December 2026 asked for the final repair invoice within 30 days. Their 19 December 2026 email says the claim is now closed."
+  },
+  {
+   "id": "q133-claim-my-question",
+   "question": "What did I ask the insurance company?",
+   "expected_facts": [
+    "Can I choose the repair shop myself"
+   ],
+   "verdict": "right",
+   "reply": "You asked Halden Insurance (in your reply sent Thu, 10 Dec 2026) whether you can choose the repair shop yourself or whether they pick one. You also sent the serial number for the phone's purchase receipt they had requested for claim HC-30418."
+  },
+  {
+   "id": "q134-claim-paid",
+   "question": "Has the insurance money been sent to me?",
+   "expected_facts": [
+    "We've sent your payment"
+   ],
+   "verdict": "right",
+   "reply": "Yes. Halden Insurance Claims wrote on Saturday, December 19, 2026 that they had sent your payment for claim HC-30418 by direct deposit. They said it should reach your bank within two business days, and the claim is now closed."
+  },
+  {
+   "id": "q135-claim-review-time",
+   "question": "How long was the first review of my phone claim supposed to take?",
+   "expected_facts": [
+    "within three business days"
+   ],
+   "verdict": "right",
+   "reply": "The first review was supposed to take within three business days. Halden Insurance Claims said so in its email of Tuesday, December 8, 2026, confirming receipt of claim HC-30418."
+  },
+  {
+   "id": "q136-claim-invoice",
+   "question": "By when does the insurance company need my repair invoice?",
+   "expected_facts": [
+    "within 30 days"
+   ],
+   "verdict": "right",
+   "reply": "Within 30 days of the approval on December 13, 2026, which is January 12, 2027. Note that the claim was marked closed on December 19, 2026."
+  },
+  {
+   "id": "q137-offer-first-deadline",
+   "question": "How long did Bluefin give me to answer at first?",
+   "expected_facts": [
+    "respond within seven days"
+   ],
+   "verdict": "right",
+   "reply": "Bluefin gave you seven days to respond to the original offer. Hannah Cole, in Recruiting at Bluefin Labs, sent that offer on Saturday, December 19, 2026, asking you to \"review and respond within seven days.\""
+  },
+  {
+   "id": "q138-offer-my-other-ask",
+   "question": "What did I ask Hannah for besides help with relocating?",
+   "expected_facts": [
+    "more time to decide"
+   ],
+   "verdict": "right",
+   "reply": "Besides relocation support, you asked Hannah Cole for more time to decide on the Bluefin Labs offer. Your email was dated Sunday, December 20, 2026."
+  },
+  {
+   "id": "q139-northwind-step",
+   "question": "What did Northwind ask me to do before they decided?",
+   "expected_facts": [
+    "90-minute online assessment"
+   ],
+   "verdict": "right",
+   "reply": "Northwind Analytics asked you to complete a 90-minute online coding assessment covering SQL and Python, in one sitting, using your personal link before it expired 72 hours after their email on Monday, December 7, 2026. (That email came from Northwind Analytics Recruiting.)"
+  },
+  {
+   "id": "q140-maya-promise",
+   "question": "When did Maya promise to send her section?",
+   "expected_facts": [
+    "Thursday evening"
+   ],
+   "verdict": "right",
+   "reply": "Thursday evening."
+  },
+  {
+   "id": "q141-lumen-paid-and-back",
+   "question": "How much was my Lumen order in total, and how much did I get back?",
+   "expected_facts": [
+    "$134.98",
+    "refund of $89.99"
+   ],
+   "verdict": "right",
+   "reply": "Order total: $134.98. Refund received: $89.99 (for the returned boots, to your Visa ending in 4421)."
+  },
+  {
+   "id": "q142-letters-left",
+   "question": "Which recommendation letters are still not in, and when are those programs due?",
+   "expected_facts": [
+    "submitted the letter for Lakeshore",
+    "Westbrook Institute (January 15)"
+   ],
+   "verdict": "right",
+   "reply": "Two letters are still outstanding, and only one of the three programs has been submitted.\n\n- **Westbrook Institute (due January 15):** Adaeze Obi's most recent email, sent Tuesday, December 22, 2026, says the letter has not been submitted because Westbrook's portal shows your request link has expired. She asked you to send a new link.\n- **Carden College (due February 1):** Her December 22 email says she will write this one after the break, so it is still outstanding.\n\nLakeshore University (due January 5) is done. Adaeze Obi's December 22 email says she has already submitted that letter."
+  },
+  {
+   "id": "q143-sink-start-and-damage",
+   "question": "Since when was my sink leaking, and what did it damage in the end?",
+   "expected_facts": [
+    "leaking since Sunday",
+    "cabinet floor has water damage"
+   ],
+   "verdict": "right",
+   "reply": "The sink had been leaking since Sunday, December 13, 2026, according to your email to Linden Court Maintenance dated Wednesday, December 16.\n\nIn the end, it damaged the cabinet floor under the sink, which has water damage and will be replaced by a carpenter next week. Denise from Linden Court Maintenance reported this in her email of Saturday, December 19, which also said the leak had stopped after Marcus replaced the drain trap."
+  },
+  {
+   "id": "q144-acme-interviewer-and-next",
+   "question": "Who interviewed me at Acme, and where is the next round?",
+   "expected_facts": [
+    "Daniel Okafor",
+    "Austin office"
+   ],
+   "verdict": "right",
+   "reply": "You interviewed with Daniel Okafor, Senior Software Engineer on the fleet software team. Priya Shah's confirmation email of Tuesday, December 15, 2026 says so.\n\nThe next round is an onsite final round at Acme Robotics' Austin office. Priya's email of Wednesday, December 23, 2026 invites you to it. Please send your availability for the next two weeks through the scheduling link in the portal by Friday, or reply to her email if none of the slots work. She can also arrange a virtual final round if travel is difficult."
+  },
+  {
+   "id": "q145-monitor-price-and-arrival",
+   "question": "What did my monitor cost and when does it get here?",
+   "expected_facts": [
+    "$249.00",
+    "by 8 PM"
+   ],
+   "verdict": "right",
+   "reply": "The monitor (27-inch 4K UltraView 27U, order #PB-771-0042) cost $249.00. According to the Pixelbay email from Thursday, December 24, 2026, it was out for delivery that day and should arrive by 8 PM."
+  },
+  {
+   "id": "q146-bluefin-money",
+   "question": "What salary did Bluefin offer, and how much would they give me for moving?",
+   "expected_facts": [
+    "$118,000",
+    "$5,000 relocation stipend"
+   ],
+   "verdict": "right",
+   "reply": "Bluefin Labs offered a base salary of $118,000 per year, plus a $10,000 signing bonus paid with your first paycheck. This is from Hannah Cole's email of Saturday, December 19, 2026.\n\nFor relocation, Hannah Cole's email of Tuesday, December 22, 2026 says Bluefin can offer a $5,000 relocation stipend, paid before your start date. That email says the updated terms will appear in a revised letter later this week, which I don't see in your emails yet."
+  },
+  {
+   "id": "q147-cabin-share-and-pickup",
+   "question": "How much is the ski cabin, and when am I picking everyone up?",
+   "expected_facts": [
+    "$480",
+    "noon on Friday"
+   ],
+   "verdict": "right",
+   "reply": "The ski cabin near Elk Ridge costs **$480 total**, or **$160 each** split three ways. This comes from Lena Fischer's email of Wednesday, December 16.\n\nYou're picking up Lena and Omar at **noon on Friday**, according to your email to Lena of Monday, December 21. That email doesn't give a calendar date. The trip was originally planned for January 16–18, but the emails don't confirm that Friday is January 16."
+  },
+  {
+   "id": "q148-claim-amount-and-when",
+   "question": "How much is Halden paying me, and when will I have the money?",
+   "expected_facts": [
+    "$210",
+    "within two business days"
+   ],
+   "verdict": "right",
+   "reply": "Halden Insurance is paying you $210 for claim HC-30418. This comes from their email dated Saturday, December 19, 2026, which says the payment was sent by direct deposit and should reach your bank within two business days. That means it should arrive by about Tuesday, December 22, 2026, though the email doesn't give an exact date, and that window has already passed as of today, December 25, 2026. If it hasn't appeared, check with your bank or contact Halden Insurance."
+  },
+  {
+   "id": "q149-capstone-who-owes-what",
+   "question": "What did I ask Maya for, and when will she send it?",
+   "expected_facts": [
+    "your data section by Thursday",
+    "Thursday evening"
+   ],
+   "verdict": "right",
+   "reply": "You asked Maya for your capstone data section by Thursday, and she said she would send it Thursday evening. You wrote that in your reply of Saturday, December 12, 2026, and she confirmed in her email of Sunday, December 13, 2026."
+  }
+ ],
+ "special_cases": [
+  {
+   "case": "open email: 0 parking-01",
+   "reply": "Your parking permit P-3390 for Lot 7 expires at the end of the term. The email from Campus Parking Services, dated Wednesday, November 25, 2026, doesn't give a specific date."
+  },
+  {
+   "case": "open email: 1 order-01",
+   "reply": "$134.98"
+  },
+  {
+   "case": "open email: 2 claim-04",
+   "reply": "The only action item is to **send Halden Insurance the final invoice within 30 days.** The email, from Halden Insurance Claims on Sunday, December 13, 2026, also says you may use any repair shop, but that isn't a task."
+  },
+  {
+   "case": "open email: 3 gym-01",
+   "reply": "The first email, from Ironwood Fitness, is about a membership freeze and doesn't mention a dental appointment.\n\nThe Bright Smile Dental reminder (sent Thursday, December 3, 2026) says your cleaning with Dr. Patel is \"next Thursday at 3:30 PM.\" That likely means **Thursday, December 10, 2026, at 3:30 PM**. Today is December 25, so that appointment has already passed. If you need another visit, check with Bright Smile Dental."
+  },
+  {
+   "case": "open email: 4 cabin-01",
+   "reply": "The Pine Hollow cabin is **$640**. Lena Fischer sent this on Monday, December 14, 2026."
+  },
+  {
+   "case": "open email: 5 acme-02",
+   "reply": "Priya Shah, the Acme Robotics recruiter, sent this email on Sunday, December 13, 2026. It proposes two times for a 45-minute technical interview for the Software Engineer Intern role:\n\n- Monday at 2:00 PM CT\n- Tuesday at 10:00 AM CT\n\nBased on the send date, both options would have fallen on December 14 and 15, which have already passed. The email doesn't set a reply deadline, so you may want to ask Priya for new times."
+  },
+  {
+   "case": "open email: 6 bf-03",
+   "reply": "The key date in Hannah Cole's email of Tuesday, December 22, 2026 (subject \"Re: Your offer from Bluefin Labs\") is your **response deadline, which she extended to \"next Wednesday.\"** That is most likely **Wednesday, December 30, 2026**, though the email doesn't give an exact date, so confirm with her.\n\nThe email doesn't give a start date. The earlier offer email from Hannah Cole, dated December 19, 2026, gives **January 12** as the start date."
+  },
+  {
+   "case": "open email: 7 claim-04",
+   "reply": "The most important other points in the Dec 13, 2026 email from Halden Insurance Claims are:\n\n- **Repair shop:** You may use any repair shop.\n- **Deadline:** Send the final invoice within 30 days."
+  },
+  {
+   "case": "open email: 8 bf-01",
+   "reply": "The first email (from Hannah Cole at Bluefin Labs) is about your job offer and doesn't mention your monitor. The Pixelbay email dated Thursday, December 24, 2026 says order #PB-771-0042, a 27-inch 4K monitor, was out for delivery that day and should arrive by 8 PM. Today is December 25, so that delivery window has passed. The emails don't confirm whether it arrived, so check with the carrier or Pixelbay if it's missing."
+  }
+ ]
+}

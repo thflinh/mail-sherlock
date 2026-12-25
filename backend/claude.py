@@ -26,3 +26,9 @@ def today_line(today: date | None) -> str:
     """`today` is the user's own date. The server's (UTC) is already tomorrow in a US evening."""
     today = today or datetime.now(UTC).date()
     return f"Today is {today:%A, %B} {today.day}, {today.year}."
+
+
+def written_by(email: dict) -> str:
+    """The sender, or "you" for mail the user wrote, so Claude can tell who said what."""
+    account, sender = email.get("accountEmail") or "", email.get("sender", "")
+    return "you" if account and account.lower() in sender.lower() else sender

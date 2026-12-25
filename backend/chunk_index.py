@@ -12,7 +12,6 @@ from __future__ import annotations
 import logging
 import re
 from datetime import datetime
-from typing import Any
 
 import numpy as np
 from pymongo.errors import PyMongoError
@@ -242,16 +241,11 @@ async def merged_chunk_body_for_query(
     *,
     max_chars: int = 5200,
     top_chunks: int = 14,
-) -> tuple[str | None, dict[str, Any]]:
-    meta: dict[str, Any] = {
-        "chunk_row_count": 0,
-        "chunks_used": 0,
-        "used_chunk_rag": False,
-    }
+) -> str | None:
     ikey = ingest_key_for_email(email_doc)
     email_id = str(email_doc.get("id") or "")
     if not ikey or not email_id:
-        return None, meta
+        return None
 
     coll = db[EMAIL_CHUNKS]
     try:
@@ -261,23 +255,22 @@ async def merged_chunk_body_for_query(
         ).to_list(length=500)
     except PyMongoError as exc:
         logger.warning("merged_chunk_body_for_query read failed: %s", exc)
-        return None, meta
+        return None
 
-    meta["chunk_row_count"] = len(rows)
     clean = [
         r
         for r in rows
         if isinstance(r.get("embedding"), bytes) and len(r["embedding"]) == EMBEDDING_DIM * 4  # float32
     ]
     if not clean:
-        return None, meta
+        return None
 
     qtext = (query or "").strip() or (clean[0].get("text") or "")[:200]
     try:
         qvec = encode([qtext])[0].astype(np.float32)
     except Exception as exc:
         logger.warning("chunk query encode failed: %s", exc)
-        return None, meta
+        return None
 
     scores = cosine_similarity(qvec, vectors_from_bytes([r["embedding"] for r in clean]))
     sep = "\n\n---\n\n"
@@ -309,9 +302,6 @@ async def merged_chunk_body_for_query(
             parts.append(t)
 
     if not parts:
-        return None, meta
+        return None
 
-    out = sep.join(parts)[:max_chars]
-    meta["chunks_used"] = len(parts)
-    meta["used_chunk_rag"] = True
-    return out, meta
+    return sep.join(parts)[:max_chars]

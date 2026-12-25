@@ -8,7 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from claude import SETTINGS, parsed, today_line
+from claude import SETTINGS, parsed, today_line, written_by
 from claude import client as _client
 from passage_select import extract_relevant_passage
 
@@ -129,11 +129,8 @@ async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5) 
     for i, e in enumerate(candidates):
         body_snippet = extract_relevant_passage(e.get("passage") or e.get("snippet") or "", user_query, window=400).replace("\n", " ")
         date = e.get("date", "unknown date")
-        # Without this, Claude can't tell which emails the user means by "what did I tell Maya?".
-        account, sender = e.get("accountEmail") or "", e.get("sender", "")
-        sender = "you" if account and account.lower() in sender.lower() else sender
         summaries.append(
-            f'ID {i}: [{date}] From: {sender} '
+            f'ID {i}: [{date}] From: {written_by(e)} '
             f'| Subject: {e.get("subject","")} '
             f'| Body: {body_snippet}'
         )

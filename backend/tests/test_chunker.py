@@ -108,7 +108,7 @@ def _merged(body: str, query: str, **limits) -> str:
         await chunk_index.rebuild_chunks_for_emails(db, [doc])
         return await chunk_index.merged_chunk_body_for_query(db, doc, query, **limits)
 
-    return asyncio.run(scenario())[0]
+    return asyncio.run(scenario())
 
 
 def test_the_best_chunk_is_kept_when_the_budget_is_tight():
