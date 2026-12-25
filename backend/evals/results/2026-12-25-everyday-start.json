@@ -23,6 +23,10 @@
     "nothing": [
       0,
       4
+    ],
+    "several": [
+      4,
+      12
     ]
   },
   "questions": [
@@ -1626,6 +1630,456 @@
         "maya-03"
       ],
       "cited": [],
+      "error": null
+    },
+    {
+      "id": "orders-not-here",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which of my orders haven't arrived yet?",
+      "passed": false,
+      "failed": [
+        "right sources"
+      ],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my orders haven't arrived yet?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "order shipped delivery pending tracking not yet arrived dispatch estimated delivery",
+        "keywords": [
+          "order"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Two orders look like they haven't arrived yet:\n\n- Lumen Outfitters order #LO-58213 (Trailhead hiking boots and merino socks, $134.98) shipped on Dec 17 via UPS, tracking 1Z999AA10123456784, with estimated delivery in 3 to 5 business days. No delivery confirmation has come in since.\n- Lumen Outfitters exchange #LO-60777 (ski gloves in size L) has shipped and should arrive on Tuesday.\n\nPixelbay order #PB-771-0042 (27-inch 4K monitor) was out for delivery today, with arrival expected by 8 PM, so it may arrive tonight.\n\nAlso, the email from Parcel Service about a parcel on hold asks for a $1.99 redelivery fee within 12 hours. It doesn't name a specific order, so I can't tell whether it relates to any of your purchases. Be cautious about paying through that link until you've confirmed it's legitimate.",
+      "cards": [],
+      "cited": [
+        "order-01",
+        "xmas-02",
+        "order-05",
+        "prc-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "on-saturday",
+      "split": "dev",
+      "kind": "several",
+      "question": "What's happening this Saturday?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "power"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "What's happening this Saturday?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Saturday event plans schedule upcoming activity appointment meeting booking",
+        "keywords": [
+          "Saturday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "This Saturday, December 26, you're meeting Priya Shah at Blue Door Cafe on 5th Street at 2 PM for catch-up. She confirmed. Jordan Reyes also asked whether you want to see a movie that Saturday, but I don't see a reply from you, so it may still be open.",
+      "cards": [],
+      "cited": [
+        "priya-01",
+        "mov-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "moved-appointments",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which of my appointments were moved or cancelled, and when are they now?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my appointments were moved or cancelled, and when are they now?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "appointment rescheduled moved cancelled cancellation new time date booking changed",
+        "keywords": [
+          "appointment",
+          "moved",
+          "cancelled",
+          "rescheduled"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Three appointments were changed, and one training session was cancelled:\n\n- **Eye exam:** Moved to Wednesday, January 6, at 2:30 PM, because Dr. Lin is away.\n- **Haircut:** Moved to Monday, December 28, at 11 AM, because the stylist is sick.\n- **TA office hours:** Moved to Thursday, 3 to 5 PM, in Engineering Hall room 204, because the lab is closed for maintenance on Tuesday. You also asked on December 18 to move your January 12 office hours to the afternoon, but no reply to that request is in these emails.\n- **Makerspace laser cutter training on January 7:** Cancelled, because the laser cutter is broken. No new date has been set yet; the Makerspace will email registrants once it is scheduled.",
+      "cards": [],
+      "cited": [
+        "eye-02",
+        "hai-02",
+        "ta-01",
+        "swp-01",
+        "ori-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "marcus",
+      "split": "dev",
+      "kind": "several",
+      "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Marcus Bell emails requests pending action needed follow up outstanding",
+        "keywords": [
+          "Marcus Bell"
+        ],
+        "sender": "Marcus Bell",
+        "date_hint": null
+      },
+      "text": "Marcus Bell sent you three emails in these results: the climbing gym request, his reply about the $30 each price, and the wifi question. He still wants you to pay him back by New Year's Eve. He also asked for a photo of your student ID, but you already sent it, so that's done.",
+      "cards": [],
+      "cited": [
+        "ref-01",
+        "ref-03",
+        "wif-01",
+        "ref-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "ads-this-week",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which ads did I get this week, and what do they offer?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "headphones"
+      ],
+      "mode": "find",
+      "intent": {
+        "question": "Which ads did I get this week, and what do they offer?",
+        "mode": "find",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "advertisement promotion offer deal discount sale marketing newsletter",
+        "keywords": [
+          "ads",
+          "offer",
+          "promotion"
+        ],
+        "sender": null,
+        "date_hint": "last_week"
+      },
+      "text": "You got five promotional emails this week, and the most relevant is Lumen Outfitters' offer of 30% off boots and trail shoes through Sunday with code TRAIL30. The others include a Pixelbay cart reminder with 40% off a keyboard, an Ironwood Fitness free month of personal training, a Deal Digest roundup of winter sales, and a Tandem Mobile survey with a $50 gift card prize. Click any result to read it and I'll help you dig in.",
+      "cards": [
+        "promo-01",
+        "crt-01",
+        "gmo-01",
+        "inj-01",
+        "sur-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "final-round-news",
+      "split": "dev",
+      "kind": "several",
+      "question": "Is there any news about the company that invited me to a final round?",
+      "passed": false,
+      "failed": [
+        "says it",
+        "right sources"
+      ],
+      "points_missing": [
+        "120 million"
+      ],
+      "mode": "find",
+      "intent": {
+        "question": "Is there any news about the company that invited me to a final round?",
+        "mode": "find",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "company news update announcement final round interview invitation recruiting hiring",
+        "keywords": [
+          "news",
+          "final round",
+          "invited"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "The most relevant result is Priya Shah's December 23 email from Acme Robotics, inviting you to the final round after your interview with Daniel. Click any result to read it and I'll help you dig in.",
+      "cards": [
+        "acme-05",
+        "acme-04",
+        "acme-02",
+        "acme-03",
+        "bf-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "money-back",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Did I get any money back in the last two weeks?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Did I get any money back in the last two weeks?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "refund money back reimbursement credit returned payment deposit",
+        "keywords": [
+          "refund"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Yes. Lumen Outfitters refunded $89.99 for your returned Trailhead Waterproof Hiking Boots to your Visa ending in 4421; it should appear on your statement within 5 to 7 business days, and shipping charges are not refundable. Halden Insurance also sent you a payment by direct deposit for claim HC-30418, which should reach your bank within two business days. The approved amount was $210. The emails don't state the exact amount of that deposit beyond the approved figure, so check your bank account to confirm it arrived.",
+      "cards": [],
+      "cited": [
+        "order-02",
+        "claim-05",
+        "claim-04"
+      ],
+      "error": null
+    },
+    {
+      "id": "on-monday-28",
+      "split": "heldout",
+      "kind": "several",
+      "question": "What do I have on Monday the 28th?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "grades",
+        "distributed systems",
+        "projector"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "What do I have on Monday the 28th?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Monday December 28 schedule appointment meeting event booking reservation calendar plans",
+        "keywords": [
+          "Monday",
+          "28th"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "On Monday, December 28, you have a haircut at Studio Nord at 11 AM. Jules is sick, so it was moved to that day.",
+      "cards": [],
+      "cited": [
+        "hai-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "moved-deadlines",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Which of my deadlines have changed, and what are the new dates?",
+      "passed": false,
+      "failed": [
+        "says it",
+        "right sources"
+      ],
+      "points_missing": [
+        "i-9",
+        "bluefin",
+        "december 30"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my deadlines have changed, and what are the new dates?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "deadline changed rescheduled moved new date extended postponed revised due date",
+        "keywords": [
+          "deadline",
+          "changed",
+          "new date"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Your capstone report deadline moved from Friday to the following Monday. Maya said she'd send the data section Thursday evening, and you asked for it by Thursday so you could finish the analysis over the weekend. I can't tell from these emails what the new Monday date is, so check the thread for the exact day.\n\nYour emergency contact form is now due January 5.\n\nYour eye exam has moved to Wednesday, January 6, at 2:30 PM.",
+      "cards": [],
+      "cited": [
+        "maya-01",
+        "maya-03",
+        "maya-02",
+        "emf-02",
+        "eye-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "unanswered",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Who wrote to me this week and is still waiting for my answer?",
+      "passed": false,
+      "failed": [
+        "says it",
+        "right sources"
+      ],
+      "points_missing": [
+        "jordan",
+        "maya",
+        "lee",
+        "omar",
+        "sam"
+      ],
+      "mode": "find",
+      "intent": {
+        "question": "Who wrote to me this week and is still waiting for my answer?",
+        "mode": "find",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unanswered awaiting reply pending response waiting follow up question request",
+        "keywords": [
+          "waiting",
+          "answer",
+          "reply"
+        ],
+        "sender": null,
+        "date_hint": "last_week"
+      },
+      "text": "The most relevant result is Adaeze Obi's note about your graduate school recommendation letter, which says Westbrook's portal link has expired and needs a new request from you. Click any result to read it and I'll help you dig in.",
+      "cards": [
+        "bf-03",
+        "letter-04",
+        "bf-02",
+        "eye-02",
+        "ref-03"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "library-closing",
+      "split": "heldout",
+      "kind": "several",
+      "question": "How late can I return my library book on the day it's due?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "How late can I return my library book on the day it's due?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "library book return due date late fee grace period overdue deadline",
+        "keywords": [
+          "library",
+          "book",
+          "return",
+          "due"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "The emails don't say how late you can return it on the due day. They show the book is due December 28, and you can return it to any campus library or renew it online if no one has requested it. If you return it in person at the Main Library on December 28, note that its weekday closing time is moving from midnight to 10 PM while the third floor is renovated, starting Monday.",
+      "cards": [],
+      "cited": [
+        "lib-01",
+        "lib-02",
+        "digest-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "promised-omar",
+      "split": "heldout",
+      "kind": "several",
+      "question": "What did I promise Omar?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "photos"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "What did I promise Omar?",
+        "mode": "answer",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "promise promised commitment agreed Omar sent deliver commit",
+        "keywords": [
+          "Omar",
+          "promise"
+        ],
+        "sender": "me",
+        "date_hint": null
+      },
+      "text": "You promised Omar that you'd bring your projector on Monday for movie night, and that you'd pick him and another friend up at noon on Friday for the ski weekend. He also asked you to bring an HDMI cable, which you haven't confirmed.",
+      "cards": [],
+      "cited": [
+        "prj-01",
+        "cabin-04",
+        "eve-02"
+      ],
       "error": null
     }
   ]

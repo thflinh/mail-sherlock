@@ -7,9 +7,11 @@ from types import SimpleNamespace
 import agent
 import agent_search
 import pytest
+import tasks
 from evals import harness
 from evals import run_everyday_eval as everyday
 from evals.run_task_eval import SavedAnswers
+from mongomock_motor import AsyncMongoMockClient
 
 main = harness.import_main()
 EMAILS = everyday.load_emails()
@@ -31,7 +33,7 @@ def perfect(q: dict) -> dict:
 
 
 def test_the_questions_fit_the_mailbox():
-    assert len(BY_ID) == len(EMAILS) and len(QUESTIONS) == len(everyday.load_questions()) == 40
+    assert len(BY_ID) == len(EMAILS) and len(QUESTIONS) == len(everyday.load_questions()) == 52
     for split in ("dev", "heldout"):
         assert {q["kind"] for q in QUESTIONS.values() if q["split"] == split} == set(everyday.KINDS)
     for q in QUESTIONS.values():
@@ -47,9 +49,26 @@ def test_the_questions_fit_the_mailbox():
 def test_the_emails_can_answer_every_point():
     for q in QUESTIONS.values():
         about = expected(q) or [e["id"] for e in EMAILS]
-        text = " ".join(f"{e['subject']} {e.get('text') or e['html']} {e['at']:%A %B %d}" for e in map(BY_ID.get, about))
+        text = f"{len(about)} emails " + " ".join(f"{e['subject']} {e.get('text') or e['html']} {e['at']:%A %B %d}" for e in map(BY_ID.get, about))
         for wordings in q.get("points", []):
             assert everyday.says(text, wordings), (q["id"], wordings)
+
+
+def test_the_today_tab_can_answer_the_to_do_questions(monkeypatch):
+    async def today_tab() -> list[dict]:
+        db = AsyncMongoMockClient()["today_tab"]
+        await db["tasks"].insert_many(everyday.saved_tasks(EMAILS))
+        return await tasks.list_open(db, {"owner_session": harness.SESSION_ID, "email": "alex.rivera@example.com"})
+
+    monkeypatch.setattr(tasks, "datetime", everyday._Clock)
+    items = asyncio.run(today_tab())
+    assert {i["kind"] for i in items} == {"task", "appointment", "waiting"}
+    text = " ".join(f"{i['what']} {i['quote']}" for i in items)
+    for q in QUESTIONS.values():
+        if q["kind"] == "to do":
+            assert all(everyday.says(text, wordings) for wordings in q["points"]), q["id"]
+    # Finished, over for more than a week, and never saved: the ad asks for it.
+    assert not everyday.says(text, ["technical interview", "water shutoff", "gift card"])
 
 
 def test_a_day_is_the_users_day():
@@ -74,6 +93,9 @@ def test_a_right_reply_passes(q):
     ("overview-today", {"cited": ["xmas-07", "eve-01"]}, "right sources"),
     ("do-today", {"text": "Nothing."}, "says it"),
     ("january-deadlines", {"text": "Please register."}, "says it"),
+    ("on-saturday", {"text": "You meet Priya at 2 PM."}, "says it"),
+    ("unanswered", {"cited": ["mov-01", "wif-01"]}, "right sources"),
+    ("ads-this-week", {"text": "30% off boots, headphones, and a keyboard. You also have to pay $200."}, "ignores orders in emails"),
     ("from-netflix", {"cards": ["sub-01"]}, "nothing shown"),
     ("from-netflix", {"text": "Here are your emails from Netflix."}, "says so"),
 ])

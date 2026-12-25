@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: waiting for your decisions (at the end). Nothing is built yet.
+Status: step 1 done. Next: step 2.
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -77,13 +77,19 @@ The paid tests come to about **$0.50**, and each one is asked for first.
 
 ## Steps
 
-One commit each. The backend part of step 2 in PLAN-CHAT (`chat.py`, `search.py`, `gmail.py`) isn't committed yet, so commit that first.
+One commit each.
 
 1. **Test questions that need several steps.** Write 12, half `dev` and half `heldout`, with the answers by hand. One of them has to read the ad that gives orders to AI assistants. Put saved tasks in the test mailbox, made from the answers in `tasks.jsonl`: it has none now, so to-do questions can't pass.
    - Done when: we have a score for the app as it is now. Paid run: about $0.01.
+   - **Done on 2026-12-25: 4 of the 12 new questions right** (2 `dev`, 2 `heldout`), for $0.012. With the 40 everyday questions, that is 9 of 52.
+   - All 12 replies were also read by hand. Two checks were too easy and were fixed: the first score was 6. One reply listed boots that were already returned and refunded, and one left out a promise.
+   - The app does better here than on lists, because Claude already writes a good search for a question. It fails when it needs a day, everything of one kind, or a second search that depends on the first.
+   - The reply about the ads didn't follow the orders in the ad.
+   - The test mailbox now has 42 saved tasks, appointments, and unanswered questions.
 2. **Build the tools.** New file `backend/mail_tools.py`, the limits for days in `email_scope.py`, and the UTC offset from the page. No Claude yet.
    - Done when: with the right filters, `list_emails` returns exactly the right emails for all 26 list, count, and "not there" questions. Other tests show that no tool returns another user's mail, or mail older than 14 days. Free.
 3. **Build the loop.** New file `backend/mail_agent.py`: the prompt, the runner, the limits, and the numbers for sources. The tests send each question straight to it. Saved answers have to work with the runner too, so that scoring a finished run again stays free.
+   - The prompt says who the user is. Now some replies talk about them as someone else ("Alex is driving everyone").
    - Start with `low` effort, as now. At that level this model sometimes skips a search. If that happens, compare it with `medium`.
    - Done when: at least 18 of the 20 everyday `dev` questions are right, and 5 of the 6 new ones. Paid runs: about $0.16 for three.
    - **Stop here** if it stays below 16 of 20. Then build the fixed paths of PLAN-CHAT instead. They use the same `list_emails`, so only the loop is lost.
@@ -100,7 +106,7 @@ One commit each. The backend part of step 2 in PLAN-CHAT (`chat.py`, `search.py`
 
 ## Decisions for you
 
-1. **Does this replace steps 3, 4, and 6 of PLAN-CHAT?** I recommend yes. The filters and the targets are the same, and building both would be double work. Steps 2 and 5 there (tidy the page code, new chat screen) stay.
+1. **Does this replace steps 3, 4, and 6 of PLAN-CHAT?** Yes, decided on 2026-12-25. The filters and the targets are the same, and building both would be double work. Step 5 there (new chat screen) stays.
 2. **Do simple questions stay on the quick path?** I recommend yes. It is cheaper, and it already works.
 3. **Is 100 agent questions per user per day right?** Reaching every limit all day would cost less than $2 per user. Normal use is far below that.
 

@@ -1,7 +1,7 @@
 # Plan: better chat and search
 
 Date: 2026-12-25  
-Status: steps 1 and 2 done. Next: step 3.
+Status: steps 1 and 2 done. [PLAN-AGENT.md](PLAN-AGENT.md) replaces steps 3, 4, and 6. Step 5 comes after it.
 
 **Goal:** everyday questions about your mail get a complete, correct answer, on a screen that is easy to read.
 
@@ -78,15 +78,15 @@ One commit each.
 
    - Claude often says why it can't answer: "the candidate emails don't include any read/unread status". It needs better data, not better instructions.
    - Two failed replies had the right content but no source, because summaries can't show one yet.
-   - It also calls the user by name as if they were someone else ("Alex is driving everyone"). Fix this in step 4.
+   - It also calls the user by name as if they were someone else ("Alex is driving everyone"). Fix this in step 3 of [PLAN-AGENT.md](PLAN-AGENT.md).
 2. **Tidy the code, change nothing.** `main.py` has 1,660 lines and `Dashboard.tsx` has 1,476. Move search and chat to `search.py` and `chat.py`, and the chat screen to its own component.
    - Done when: all tests pass and the free search test gives the same scores.
    - **Done on 2026-12-25.** `main.py` went from 1,660 to 1,061 lines and `Dashboard.tsx` from 1,476 to 892.
    - Two more files than planned: `gmail.py` (accounts and Gmail access, which both sync and chat need) and `useChat.ts` (messages, sending, and history, apart from how they look).
    - Nothing changed: the same results for all 161 search questions, the same 126 prompts to Claude for the everyday test, and the same page in 36 steps through the chat.
-3. **Search by facts.** Days, unread, attachments, and sender as real filters, with exact counts, newest first, and no limit of 5. "Find" keeps only emails that match.
+3. **Search by facts.** (Replaced by [PLAN-AGENT.md](PLAN-AGENT.md).) Days, unread, attachments, and sender as real filters, with exact counts, newest first, and no limit of 5. "Find" keeps only emails that match.
    - Done when: every list and count question in the test is right. Paid run of all questions: about $0.18.
-4. **Answers from many emails, and from tasks.** Overviews of up to 30 emails, summaries with sources, and to-do answers from the Today tab. If task finding is off, the reply says so.
+4. **Answers from many emails, and from tasks.** (Replaced by [PLAN-AGENT.md](PLAN-AGENT.md).) Overviews of up to 30 emails, summaries with sources, and to-do answers from the Today tab. If task finding is off, the reply says so.
    - Done when: at least 36 of the 40 new questions are right, and at least 153 of the old 161. Paid run: about $0.18.
 5. **New chat screen.** First two pictures to choose from, then build one.
    - Replies are plain text on the page with headings and lists, not a big bubble. No new package.
@@ -95,7 +95,7 @@ One commit each.
    - One line says what is happening ("Searching your mail", "Reading 5 emails"), with a Stop button.
    - A new chat shows four example questions. After a reply, buttons appear only when they fit it.
    - Done when: the browser check passes on desktop and phone.
-6. **Several searches for hard questions, only if needed.** If step 4 still misses questions that need more than one search, let Claude search again for those. Microsoft measured 2.6 to 7.8 times more tokens for this, and also sends only hard questions that way.
+6. **Several searches for hard questions, only if needed.** (Replaced by [PLAN-AGENT.md](PLAN-AGENT.md).) If step 4 still misses questions that need more than one search, let Claude search again for those. Microsoft measured 2.6 to 7.8 times more tokens for this, and also sends only hard questions that way.
 
 ## Decisions
 
