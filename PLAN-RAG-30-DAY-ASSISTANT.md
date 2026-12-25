@@ -1,7 +1,7 @@
 # Sherlock: 30-day email RAG, stage by stage
 
 Date: 2026-11-16  
-Status: Milestone 1 (PR #15) and Stages 0–5 done. Next: Stage 6.
+Status: Milestone 1 (PR #15) and Stages 0–6 done. Next: Stage 7.
 
 ## Purpose
 
@@ -66,19 +66,19 @@ Each stage is one or more small PRs. A stage is done when its tasks are complete
 
 ## Evaluation
 
-The evaluation set is synthetic: `backend/evals/emails.json` (43 emails, 2 accounts) and `backend/evals/questions.jsonl` (110 questions, 60 dev / 50 heldout; 90 until Stage 4, 35 until Stage 3). The harness runs the real sync and chat code against fake Gmail and an in-memory MongoDB. The default run uses real MiniLM and simulated intent with no Claude calls; `--live` adds real Claude.
+The evaluation set is synthetic: `backend/evals/emails.json` (61 emails, 2 accounts; 43 until Stage 6) and `backend/evals/questions.jsonl` (140 questions, 74 dev / 66 heldout; 110 until Stage 6, 90 until Stage 4, 35 until Stage 3). The harness runs the real sync and chat code against fake Gmail and an in-memory MongoDB. The default run uses real MiniLM and simulated intent with no Claude calls; `--live` adds real Claude.
 
 Each run reports pass/fail on the top 5, recall@5/@10, MRR and nDCG@10 on the top 10, whether expected facts reach the top 3 chunks of the right email and the prompt sent to Claude, and latency. `evals.compare_results` diffs two runs.
 
-Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks. Facts that reach the prompt, measured since 2026-12-23: 16/25. The nine misses are the nine questions that pick the wrong email. Stage 3 added 55 reworded questions, which made the baseline 65/90, MRR 0.786, nDCG@10 0.825, facts that reach the prompt 52/77. After Stage 5 (search over chunks): 70/90, MRR 0.838, nDCG@10 0.866, facts 57/75. With Gemini, Stage 5 went from 72/90 to 77/90. After Stage 4, with Claude Haiku 5.5: 84/90, and 101 to 105 of all 110 across runs.
+Results so far: 11/30 passed before Milestone 1, 21/30 after it, with zero out-of-window results. Stage 0 baseline on 35 questions: 24/35 passed, MRR 0.736, nDCG@10 0.801, facts 20/25. The fact misses are all past the 2,000-character body cut; the failing searches mostly have the right email at rank 2–4. After Stage 1 (full parsed bodies): 26/35, MRR 0.788, nDCG@10 0.842, facts 24/25. After Stage 2 (structural chunks): facts 25/25, the rest unchanged until Stage 5 searches chunks. Facts that reach the prompt, measured since 2026-12-23: 16/25. The nine misses are the nine questions that pick the wrong email. Stage 3 added 55 reworded questions, which made the baseline 65/90, MRR 0.786, nDCG@10 0.825, facts that reach the prompt 52/77. After Stage 5 (search over chunks): 70/90, MRR 0.838, nDCG@10 0.866, facts 57/75. With Gemini, Stage 5 went from 72/90 to 77/90. After Stage 4, with Claude Haiku 5.5: 84/90, and 101 to 105 of all 110 across runs. After Stage 6: 132 of 140.
 
-The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, paraphrased questions for Stage 3 (55 added), follow-ups for Stage 4 (20 added), near-duplicate threads for Stage 6, and answerable/unanswerable pairs for Stage 8. Even 110 questions can't settle small gaps, so check the uncertainty before picking a winner.
+The set grows with each stage: HTML-only and deep-body facts for Stages 1–2, paraphrased questions for Stage 3 (55 added), follow-ups for Stage 4 (20 added), longer conversations for Stage 6 (30 added), and answerable/unanswerable pairs for Stage 8. Even 140 questions can't settle small gaps, so check the uncertainty before picking a winner.
 
 ## Open decisions
 
 - **LangChain:** use it for embeddings and structured calls, or call `sentence-transformers` and Claude directly. Direct calls show each step more clearly and add no dependency.
 - ~~**Embedding model**~~ MiniLM, decided in Stage 5: BGE-small's lead was mostly within chance, and it takes about 1.8 times as long to encode.
-- **Reranker:** Claude or a local cross-encoder, decided by Stage 6 measurements.
+- ~~**Reranker**~~ Claude, decided 2026-12-24 by Stage 6 measurements. The local cross-encoder put the right email first for 90 of 122 questions, or 98 with the search score added; Claude for 117.
 - **Storage:** full bodies plus one vector per chunk need more Atlas space; check the tier before Stage 1 ships.
 
 ## Deferred non-RAG work

@@ -302,5 +302,138 @@
     "subject": "Welcome to Linden Court: your resident handbook",
     "labels": ["INBOX"],
     "text": "Hi Alex,\n\nWelcome to Linden Court! This handbook covers the basics of living here. Keep it handy, and reach out to the front desk with any questions.\n\nQuiet hours\nQuiet hours run from 10 PM to 8 AM every day. Please keep music, televisions, and conversations in hallways at a low volume, and be mindful of neighbors when moving furniture.\n\nTrash and recycling\nTrash chutes are on every floor next to the elevators. Recycling goes in the blue bins in the ground-floor collection room. Flatten cardboard boxes before recycling them, and never leave bags in the hallway.\n\nPackages\nPackages are delivered to the smart lockers in the lobby. You will get a text message with a pickup code. Packages that do not fit in a locker are held at the front desk for up to seven days.\n\nLaundry\nLaundry rooms are on floors 2 and 5. Machines accept the building laundry card, which you can reload online. Please remove your clothes promptly when a cycle ends.\n\nGuests\nGuests may stay up to 14 nights in a row. Register overnight guests with the front desk so they can be let in if you are not home.\n\nMaintenance requests\nSubmit maintenance requests through the resident portal. Emergencies such as leaks, no heat, or a broken entry door should be reported by phone to the 24-hour maintenance line.\n\nParking\nGarage spaces are assigned. Visitors may use the six marked guest spaces on the street level for up to four hours. Vehicles parked in fire lanes will be towed.\n\nFitness room\nThe fitness room on the second floor is open from 5 AM to 11 PM. Wipe down equipment after use and keep the door closed.\n\nPets\nUp to two pets are allowed per apartment. Dogs must be leashed in all common areas, and pet waste stations are along the north side of the building.\n\nMoving in and out\nReserve the freight elevator at least 48 hours ahead through the resident portal. Moves are allowed from 9 AM to 6 PM, Monday through Saturday.\n\nKeys and lockouts\nEach resident receives two apartment keys and one building entry fob at move-in. If you are locked out after hours, call the front desk; a $50 lockout fee applies between 11 PM and 7 AM.\n\nStorage lockers\nStorage lockers in the basement can be rented by the month. Lockers are first come, first served, and must not hold anything flammable.\n\nBike storage\nThe bike room is in the garage, level P1, next to the elevator lobby. Key fobs for the bike room are issued at the leasing office on weekdays between 10 AM and 4 PM. Each apartment can register up to two bikes; label yours with your apartment number.\n\nSmoke-free building\nSmoking and vaping are not allowed anywhere inside the building, on balconies, or within 25 feet of any entrance.\n\nWe are glad you are here.\n\nLinden Court Resident Services"
+  },
+  {
+    "id": "sink-01", "thread": "t-sink", "account": "alex.rivera@example.com", "age_days": 9,
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Linden Court Maintenance <maintenance@lindencourt.example>",
+    "subject": "Kitchen sink leaking in 4B",
+    "labels": ["SENT"],
+    "text": "Hello,\n\nThe pipe under my kitchen sink has been leaking since Sunday. There's a bucket under it, but the cabinet floor is starting to swell. Could someone take a look this week?\n\nAlex Rivera, apartment 4B"
+  },
+  {
+    "id": "sink-02", "thread": "t-sink", "account": "alex.rivera@example.com", "age_days": 8.6,
+    "from": "Linden Court Maintenance <maintenance@lindencourt.example>",
+    "subject": "Re: Kitchen sink leaking in 4B",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nThanks for letting us know. Our plumber, Marcus, can come on Wednesday between 1 and 3 PM. Please clear out the cabinet under the sink before he arrives.\n\nDenise\nLinden Court Maintenance"
+  },
+  {
+    "id": "sink-03", "thread": "t-sink", "account": "alex.rivera@example.com", "age_days": 8.3,
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Linden Court Maintenance <maintenance@lindencourt.example>",
+    "subject": "Re: Kitchen sink leaking in 4B",
+    "labels": ["SENT"],
+    "text": "Hi Denise,\n\nWednesday doesn't work, I have class until 4. Could he come on Friday morning instead? He can use the spare key if I'm out.\n\nAlex"
+  },
+  {
+    "id": "sink-04", "thread": "t-sink", "account": "alex.rivera@example.com", "age_days": 8,
+    "from": "Linden Court Maintenance <maintenance@lindencourt.example>",
+    "subject": "Re: Kitchen sink leaking in 4B",
+    "labels": ["INBOX"],
+    "text": "No problem. Marcus will come on Friday between 9 and 11 AM instead. He'll knock first and use the spare key only if nobody answers.\n\nDenise\n\nOn Wed, Alex Rivera <alex.rivera@example.com> wrote:\n> Could he come on Friday morning instead? He can use the spare key if I'm out."
+  },
+  {
+    "id": "sink-05", "thread": "t-sink", "account": "alex.rivera@example.com", "age_days": 5.5,
+    "from": "Linden Court Maintenance <maintenance@lindencourt.example>",
+    "subject": "Re: Kitchen sink leaking in 4B",
+    "labels": ["INBOX"],
+    "text": "Hi Alex,\n\nMarcus replaced the drain trap and the leak has stopped. The cabinet floor has water damage, so a carpenter will replace that panel next week. There is no charge to you.\n\nDenise\nLinden Court Maintenance"
+  },
+  {
+    "id": "letter-01", "thread": "t-letter", "account": "arivera@univ.example", "age_days": 13,
+    "from": "Alex Rivera <arivera@univ.example>",
+    "to": "Adaeze Obi <a.obi@univ.example>",
+    "subject": "Recommendation letter for graduate school",
+    "labels": ["SENT"],
+    "text": "Dear Professor Obi,\n\nI'm applying to three master's programs this winter. Would you be willing to write me a recommendation? I really enjoyed your databases course last spring, and my project from it is the work I'm most proud of.\n\nBest regards,\nAlex Rivera"
+  },
+  {
+    "id": "letter-02", "thread": "t-letter", "account": "arivera@univ.example", "age_days": 12.6,
+    "from": "Adaeze Obi <a.obi@univ.example>",
+    "subject": "Re: Recommendation letter for graduate school",
+    "labels": ["INBOX"],
+    "text": "Dear Alex,\n\nI'd be glad to. Please send me your CV, a draft of your personal statement, and the list of programs with their deadlines. I need at least two weeks before the first one.\n\nAdaeze Obi"
+  },
+  {
+    "id": "letter-03", "thread": "t-letter", "account": "arivera@univ.example", "age_days": 11,
+    "from": "Alex Rivera <arivera@univ.example>",
+    "to": "Adaeze Obi <a.obi@univ.example>",
+    "subject": "Re: Recommendation letter for graduate school",
+    "labels": ["SENT"],
+    "text": "Dear Professor Obi,\n\nThank you so much! My CV and personal statement are in the shared folder. The programs are Lakeshore University (January 5), Westbrook Institute (January 15), and Carden College (February 1).\n\nAlex"
+  },
+  {
+    "id": "letter-04", "thread": "t-letter", "account": "arivera@univ.example", "age_days": 2.5,
+    "from": "Adaeze Obi <a.obi@univ.example>",
+    "subject": "Re: Recommendation letter for graduate school",
+    "labels": ["INBOX"],
+    "text": "Dear Alex,\n\nI've submitted the letter for Lakeshore. Westbrook's portal says your request link has expired, so please send me a new one. I'll do Carden after the break.\n\nAdaeze Obi"
+  },
+  {
+    "id": "cabin-01", "thread": "t-cabin", "account": "alex.rivera@example.com", "age_days": 11,
+    "from": "Lena Fischer <lena.fischer@mail.example>",
+    "subject": "Ski weekend?",
+    "labels": ["INBOX"],
+    "text": "Hey Alex!\n\nOmar and I want to do a ski weekend from January 16 to 18. I found a cabin in Pine Hollow for $640. Are you in? Omar can lend you skis if you tell us your boot size.\n\nLena"
+  },
+  {
+    "id": "cabin-02", "thread": "t-cabin", "account": "alex.rivera@example.com", "age_days": 10.6,
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Lena Fischer <lena.fischer@mail.example>",
+    "subject": "Re: Ski weekend?",
+    "labels": ["SENT"],
+    "text": "I'm in! That cabin is a bit much for me though. Could we find something cheaper? My boot size is 10 and a half, and my car fits all of us with the skis.\n\nAlex"
+  },
+  {
+    "id": "cabin-03", "thread": "t-cabin", "account": "alex.rivera@example.com", "age_days": 9,
+    "from": "Lena Fischer <lena.fischer@mail.example>",
+    "subject": "Re: Ski weekend?",
+    "labels": ["INBOX"],
+    "text": "Good call. I booked a smaller cabin near Elk Ridge instead. It's $480 in total, split three ways. We can check in after 4 PM on Friday. Send me your share by the end of the month?\n\nLena"
+  },
+  {
+    "id": "cabin-04", "thread": "t-cabin", "account": "alex.rivera@example.com", "age_days": 4,
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Lena Fischer <lena.fischer@mail.example>",
+    "subject": "Re: Ski weekend?",
+    "labels": ["SENT"],
+    "text": "Just sent you my share. I'll pick you and Omar up at noon on Friday so we get there before dark.\n\nAlex"
+  },
+  {
+    "id": "claim-01", "thread": "t-claim", "account": "alex.rivera@example.com", "age_days": 17,
+    "from": "Halden Insurance Claims <claims@haldeninsurance.example>",
+    "subject": "We received your claim HC-30418",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nWe've received your claim HC-30418 for a cracked phone screen. A claims adjuster will review it within three business days. Your policy has a $75 deductible.\n\nHalden Insurance"
+  },
+  {
+    "id": "claim-02", "thread": "t-claim", "account": "alex.rivera@example.com", "age_days": 15,
+    "from": "Halden Insurance Claims <claims@haldeninsurance.example>",
+    "subject": "Claim HC-30418: we need one more document",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nBefore we can continue with claim HC-30418, please send us a copy of the purchase receipt that shows the phone's serial number. A photo is fine; just reply to this email.\n\nHalden Insurance"
+  },
+  {
+    "id": "claim-03", "thread": "t-claim", "account": "alex.rivera@example.com", "age_days": 14.6,
+    "from": "Alex Rivera <alex.rivera@example.com>",
+    "to": "Halden Insurance Claims <claims@haldeninsurance.example>",
+    "subject": "Re: Claim HC-30418: we need one more document",
+    "labels": ["SENT"],
+    "text": "Hello,\n\nHere it is, the serial number is at the bottom. Can I choose the repair shop myself, or do you pick one?\n\nAlex Rivera"
+  },
+  {
+    "id": "claim-04", "thread": "t-claim", "account": "alex.rivera@example.com", "age_days": 12,
+    "from": "Halden Insurance Claims <claims@haldeninsurance.example>",
+    "subject": "Claim HC-30418 approved",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nYour claim HC-30418 is approved for $210, which is the repair estimate minus your deductible. You may use any repair shop. Please send us the final invoice within 30 days.\n\nHalden Insurance"
+  },
+  {
+    "id": "claim-05", "thread": "t-claim", "account": "alex.rivera@example.com", "age_days": 6,
+    "from": "Halden Insurance Claims <claims@haldeninsurance.example>",
+    "subject": "Payment sent for claim HC-30418",
+    "labels": ["INBOX"],
+    "text": "Hello Alex,\n\nWe've sent your payment by direct deposit. It should reach your bank within two business days. Claim HC-30418 is now closed.\n\nHalden Insurance"
   }
 ]

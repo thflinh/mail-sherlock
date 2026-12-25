@@ -245,8 +245,10 @@ async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeG
     )
 
     # The app lists only mail from the window. Fixtures older than that stand in for mail that was
-    # synced in time and has aged since, so list everything here.
-    with fake_google(main, fakes), mock.patch.object(main, "SYNC_QUERY", ""):
+    # synced in time and has aged since, so list everything here. The pause between batches is for
+    # Gmail's download limit, which FakeGmail doesn't have.
+    with (fake_google(main, fakes), mock.patch.object(main, "SYNC_QUERY", ""),
+          mock.patch.object(main, "BATCH_SECONDS", 0)):
         for account in fakes:
             await main.sync_account(db, account, SESSION_ID)
     return fakes

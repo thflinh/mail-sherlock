@@ -71,9 +71,17 @@ _ONLY_A_NUMBER_RE = re.compile(r"#?(?=\S*\d)[\w-]{5,}")
 
 _RERANK_SYSTEM = """You are an email relevance judge. Given a user's search query and a list of email candidates, rank the candidates by how well they match what the user is looking for.
 
+"you" is the user: an email from "you" is one the user wrote.
+
 Consider: subject relevance, sender relevance, content relevance, and how well the email answers the user's need.
 
 List all candidate IDs in order from most to least relevant."""
+
+# When the best search result leads by more than this, it stays first and Claude isn't asked. On the
+# test questions such a result was always the right one. At 0.3 some were wrong. Scores are stretched
+# over the emails in scope, so among only a few emails a big lead means nothing.
+_CLEAR_LEAD = 0.4
+_ENOUGH_TO_COMPARE = 10
 
 
 class _Ranking(BaseModel):
@@ -105,7 +113,7 @@ async def understand_query_async(
         return _fallback(user_query)
 
 
-async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5, keywords: list[str] | None = None) -> list[dict]:
+async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5) -> list[dict]:
     """Let Claude reorder the best search results by reading each one's best passage.
 
     Keeps the search order if Claude fails.
@@ -113,20 +121,19 @@ async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5, 
     if not _client or len(candidates) <= 1:
         return candidates[:top_k]
 
-    # Skip when the top result is already clearly ahead (saves a call), but never when there are
-    # keywords: vectors can't tell "absence" from other emails by the same sender.
-    if not keywords and len(candidates) >= 2:
-        top_score = float(candidates[0].get("score", 0))
-        second_score = float(candidates[1].get("score", 0))
-        if top_score > 0.6 and (top_score - second_score) > 0.15:
-            return candidates[:top_k]
+    lead = candidates[0].get("score", 0) - candidates[1].get("score", 0)
+    if lead > _CLEAR_LEAD and len(candidates) >= _ENOUGH_TO_COMPARE:
+        return candidates[:top_k]
 
     summaries = []
     for i, e in enumerate(candidates):
         body_snippet = extract_relevant_passage(e.get("passage") or e.get("snippet") or "", user_query, window=400).replace("\n", " ")
         date = e.get("date", "unknown date")
+        # Without this, Claude can't tell which emails the user means by "what did I tell Maya?".
+        account, sender = e.get("accountEmail") or "", e.get("sender", "")
+        sender = "you" if account and account.lower() in sender.lower() else sender
         summaries.append(
-            f'ID {i}: [{date}] From: {e.get("sender","")} '
+            f'ID {i}: [{date}] From: {sender} '
             f'| Subject: {e.get("subject","")} '
             f'| Body: {body_snippet}'
         )

@@ -1,0 +1,201 @@
+{
+ "run_at": "2026-12-24",
+ "model": "claude-haiku-5-5",
+ "note": "How often the right email came first, of the 122 questions that reach the reranker (66 dev, 56 heldout), averaged over the runs. Every option got the same recorded understanding and search results. 61 emails = the evaluation emails; 461 = plus 400 generated look-alikes. Made with one-off scripts that aren't in the repo.",
+ "61 emails, best 15": {
+  "no rerank": {
+   "first": 91,
+   "mrr": 0.843,
+   "ndcg@10": 0.88,
+   "dev_first": 50,
+   "heldout_first": 41,
+   "runs": 1
+  },
+  "local cross-encoder": {
+   "first": 90,
+   "mrr": 0.834,
+   "ndcg@10": 0.873,
+   "dev_first": 50,
+   "heldout_first": 40,
+   "runs": 1
+  },
+  "local cross-encoder + 2 x search score": {
+   "first": 98,
+   "mrr": 0.876,
+   "ndcg@10": 0.905,
+   "dev_first": 55,
+   "heldout_first": 43,
+   "runs": 1
+  },
+  "claude, before": {
+   "first": 111.0,
+   "mrr": 0.948,
+   "ndcg@10": 0.961,
+   "dev_first": 60.7,
+   "heldout_first": 50.3,
+   "runs": 3
+  },
+  "claude + who the user is": {
+   "first": 117.0,
+   "mrr": 0.976,
+   "ndcg@10": 0.982,
+   "dev_first": 62.8,
+   "heldout_first": 54.2,
+   "runs": 6
+  },
+  "claude + who the user is + conversation order": {
+   "first": 118.8,
+   "mrr": 0.984,
+   "ndcg@10": 0.988,
+   "dev_first": 63.2,
+   "heldout_first": 55.7,
+   "runs": 6
+  },
+  "claude + who the user is + conversation order + start of the email": {
+   "first": 120.7,
+   "mrr": 0.992,
+   "ndcg@10": 0.993,
+   "dev_first": 64.7,
+   "heldout_first": 56.0,
+   "runs": 3
+  },
+  "claude + who the user is + conversation order, medium effort": {
+   "first": 119.7,
+   "mrr": 0.988,
+   "ndcg@10": 0.99,
+   "dev_first": 64.3,
+   "heldout_first": 55.3,
+   "runs": 3
+  }
+ },
+ "61 emails, best 30": {
+  "claude, before": {
+   "first": 115.0,
+   "mrr": 0.97,
+   "ndcg@10": 0.978,
+   "dev_first": 62.5,
+   "heldout_first": 52.5,
+   "runs": 2
+  }
+ },
+ "461 emails, best 15 (right email among them: 118)": {
+  "no rerank": {
+   "first": 91,
+   "mrr": 0.821,
+   "ndcg@10": 0.855,
+   "dev_first": 50,
+   "heldout_first": 41,
+   "runs": 1
+  },
+  "local cross-encoder + 1 x search score": {
+   "first": 99,
+   "mrr": 0.866,
+   "ndcg@10": 0.89,
+   "dev_first": 55,
+   "heldout_first": 44,
+   "runs": 1
+  },
+  "claude, before": {
+   "first": 112.0,
+   "mrr": 0.943,
+   "ndcg@10": 0.949,
+   "dev_first": 62.0,
+   "heldout_first": 50.0,
+   "runs": 2
+  },
+  "claude + who the user is": {
+   "first": 117.0,
+   "mrr": 0.963,
+   "ndcg@10": 0.964,
+   "dev_first": 62.0,
+   "heldout_first": 55.0,
+   "runs": 2
+  },
+  "claude + who the user is + conversation order": {
+   "first": 118.0,
+   "mrr": 0.967,
+   "ndcg@10": 0.967,
+   "dev_first": 63.0,
+   "heldout_first": 55.0,
+   "runs": 2
+  },
+  "claude + who the user is + conversation order + start of the email": {
+   "first": 114.5,
+   "mrr": 0.95,
+   "ndcg@10": 0.954,
+   "dev_first": 63.0,
+   "heldout_first": 51.5,
+   "runs": 2
+  }
+ },
+ "461 emails, best 30 (right email among them: 122)": {
+  "claude + who the user is": {
+   "first": 119.0,
+   "mrr": 0.985,
+   "ndcg@10": 0.988,
+   "dev_first": 65.0,
+   "heldout_first": 54.0,
+   "runs": 2
+  },
+  "claude + who the user is + conversation order": {
+   "first": 117.0,
+   "mrr": 0.974,
+   "ndcg@10": 0.98,
+   "dev_first": 63.0,
+   "heldout_first": 54.0,
+   "runs": 2
+  },
+  "claude + who the user is + conversation order + start of the email": {
+   "first": 120.0,
+   "mrr": 0.99,
+   "ndcg@10": 0.993,
+   "dev_first": 65.0,
+   "heldout_first": 55.0,
+   "runs": 2
+  }
+ },
+ "right email kept, at most n emails per conversation": {
+  "61 emails, best 15": {
+   "1": 104,
+   "2": 116,
+   "3": 119,
+   "no limit": 122
+  },
+  "461 emails, best 15": {
+   "1": 101,
+   "2": 111,
+   "3": 115,
+   "no limit": 118
+  }
+ },
+ "top result leads by more than x: questions, of which right": {
+  "61 emails": {
+   "0.2": [
+    73,
+    69
+   ],
+   "0.3": [
+    52,
+    51
+   ],
+   "0.4": [
+    30,
+    30
+   ]
+  },
+  "461 emails": {
+   "0.2": [
+    64,
+    62
+   ],
+   "0.3": [
+    38,
+    38
+   ],
+   "0.4": [
+    23,
+    23
+   ]
+  }
+ }
+}

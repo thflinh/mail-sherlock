@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–5 done. Next: Stage 6.
+Status: Milestone 1 and Stages 0–6 done. Next: Stage 7.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -262,13 +262,41 @@ Acceptance met: q11–q14 found; scope tests pass; comparison committed against 
 
 ## 9. Stage 6 — Reranking
 
-Now: `agent_search.rerank_async` asks Claude to reorder candidates, with a no-key fallback.
+`agent_search.rerank_async` asks Claude to reorder the best search results by reading each one's best chunk. Without a key, or if Claude fails, the search order stays.
 
-- [ ] Local cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) over the top 20–40 fused chunks.
-- [ ] Compare no reranker, cross-encoder, and Claude on nDCG@10 and latency.
-- [ ] Diversity: MMR or a per-thread cap so near-duplicate replies don't fill the top results.
+- [x] Compared no reranker, a local cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`), and Claude. Claude stays.
+- [x] Claude is told which emails the user wrote ("From: you"). It couldn't answer "what did I tell Maya?" without knowing who "I" is.
+- [x] Claude sees the best 30 results instead of 15.
+- [x] No Claude call when the best result leads by more than 0.4: about 1 question in 5.
+- [x] Diversity measured and left out.
+- [x] Live run of the finished app on all 140 questions: 132 passed (dev 70/74, heldout 62/66), MRR 0.962. It cost $0.09.
 
-Acceptance: the chosen option improves dev nDCG@10 without a heldout regression, within the latency target.
+18 emails in 4 new conversations and 30 questions about conversations were added for this stage (61 emails; 140 questions, 74 dev / 66 heldout). They were written before any scoring.
+
+How often the right email came first, for the 122 questions that reach the reranker:
+
+| | 61 emails, best 15 | 461 emails, best 15 | 461 emails, best 30 | Time |
+| --- | --- | --- | --- | --- |
+| No rerank | 91 | 91 | 91 | 0 |
+| Cross-encoder | 90 | | | 0.2 s |
+| Cross-encoder + search score | 98 | 98 | | 0.2 s |
+| Claude, before | 111 | 112 | | 0.7 s |
+| **Claude + "From: you"** | **117** | **117** | **119** | 0.5–0.7 s |
+| + conversation order | 119 | 118 | 117 | the same |
+| + start of each email | 121 | 114.5 | 120 | the same |
+
+- The right email was always among the search results, so ordering is the whole problem.
+- The cross-encoder scores each email alone. Emails in one conversation look the same to it, and it can't know who "I" is.
+- The last two rows go up and down between mailboxes, so they're noise and were left out.
+- A limit on emails per conversation drops the right one: with at most 2, it was gone for 6 of 122 questions. Emails that look alike are the ones the reranker has to compare.
+- Among 461 emails, the best 15 missed the right email for 4 questions, and the best 30 for none. The longer list raises the cost of a message from about $0.0006 to $0.0008.
+- Claude no longer needs the `keywords` field from query understanding. Take it out the next time that prompt is measured.
+
+On the 110 questions from Stage 4, the live run passed 105, against 101 to 105 before. That is one run, so the gain on those is small at most. Of the 30 new questions it passed 27. Five of the 8 misses pick the wrong email in the right conversation, such as the first offer instead of the updated one. Stage 7 can help there by giving the reply more than one email.
+
+Offline, without Claude: 98 of 140. Results: `evals/results/2026-12-24-stage6-live.json`, `-stage6-offline.json`, and `-stage6-rerankers.json` for the options. All mail is synthetic.
+
+Acceptance: the chosen option improves dev nDCG@10 without a heldout regression, within the latency target. Met: on the Stage 4 questions, dev went from 0.986 to 0.993 and heldout from 0.950 to 0.963, and a typical search with rerank takes 0.7 s, as before.
 
 ## 10. Stage 7 — Context assembly
 
@@ -323,6 +351,6 @@ Before inviting real testers: record the Claude data-sharing decision and verify
 - [x] Stage 3: chunk embeddings reused and repairable; model comparison.
 - [x] Stage 5: hybrid chunk retrieval, with added scores instead of rank fusion.
 - [x] Stage 4: measured query rewriting techniques.
-- [ ] Stage 6: reranker chosen by measurement.
+- [x] Stage 6: reranker chosen by measurement.
 - [ ] Stage 7: multi-email evidence within a token budget.
 - [ ] Stage 8: validated citations and abstention, with answer metrics.

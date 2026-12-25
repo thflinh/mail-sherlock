@@ -114,8 +114,9 @@ def test_starting_the_app_turns_retention_on(monkeypatch):
         assert asyncio.run(db["emails"].count_documents({})) == 0
 
 
-def test_sync_stores_the_window_and_never_downloads_deleted_mail_again():
+def test_sync_stores_the_window_and_never_downloads_deleted_mail_again(monkeypatch):
     """Listing older mail would download, embed, and label it again on every sync."""
+    monkeypatch.setattr(main, "BATCH_SECONDS", 0)
     now = datetime.now(UTC)
     gmail = harness.FakeGmail([harness.to_gmail_message(e, now) for e in EMAILS if e["account"] == PRIMARY])
 

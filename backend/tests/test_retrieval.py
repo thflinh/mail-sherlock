@@ -161,17 +161,48 @@ def test_senders_are_matched_the_way_people_name_them(db):
     assert [first(s) for s in ("", "me", "Bluefin Labs")] == ["sam", "mine", "bluefin"]
 
 
-def test_the_reranker_reads_the_question_and_the_best_chunk(db, monkeypatch):
-    store(db, "long", "Monthly notes", f"{FILLER}\n\nThe garage door code is 7731.")
-    store(db, "decoy", "Garage", "The garage is closed.")
+@pytest.fixture
+def reranker(monkeypatch):
+    """Stands in for Claude and ranks candidate 1 first. Returns the prompts it got."""
     prompts = []
 
     async def parse(messages, **_):
         prompts.append(messages[0]["content"])
-        return SimpleNamespace(stop_reason="end_turn", parsed_output=SimpleNamespace(ids=[1, 1, 9]))
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=SimpleNamespace(ids=[1, 1, 99]))
 
     monkeypatch.setattr(agent_search, "_client", SimpleNamespace(messages=SimpleNamespace(parse=parse)))
-    intent = {"question": "What did I say the code was?", "search_query": "garage door code", "keywords": ["garage"]}
+    return prompts
+
+
+def test_the_reranker_reads_the_question_and_the_best_chunk(db, reranker):
+    store(db, "long", "Monthly notes", f"{FILLER}\n\nThe garage door code is 7731.")
+    store(db, "decoy", "Garage", "The garage is closed.")
+    intent = {"question": "What did I say the code was?", "search_query": "garage door code"}
     result = asyncio.run(main._semantic_search("And the code?", ME, intent=intent))
-    assert len(prompts) == 1 and intent["question"] in prompts[0] and "7731" in prompts[0]
+    assert len(reranker) == 1 and intent["question"] in reranker[0] and "7731" in reranker[0]
     assert [e["id"] for e in result["results"]] == ["decoy", "long"]  # Claude's order, without its slips
+
+
+def test_the_reranker_knows_which_emails_the_user_wrote(db, reranker):
+    store(db, "mine", "Trip", "The trip is on Friday.", sender=f"T <{MY_ADDRESS.title()}>")
+    store(db, "theirs", "Re: Trip", "The trip is on Friday, great.", sender="Maya Lin <maya@example.com>")
+    search("trip friday")
+    assert "From: you | Subject: Trip " in reranker[0] and "From: Maya Lin <maya@example.com> | " in reranker[0]
+
+
+def test_the_reranker_sees_30_candidates(db, reranker):
+    for n in range(35):
+        store(db, f"trip-{n}", "Trip", f"The trip is on Friday, says number {n}.")
+    search("trip friday")
+    assert "ID 29: " in reranker[0] and "ID 30: " not in reranker[0]
+
+
+def test_a_clear_winner_needs_no_reranker(reranker):
+    def first(lead: float, emails: int = 12) -> str:
+        candidates = [{"id": str(n), "score": 1.0 if n == 0 else 1.0 - lead} for n in range(emails)]
+        return asyncio.run(agent_search.rerank_async("trip", candidates))[0]["id"]
+
+    assert first(lead=0.45) == "0" and not reranker
+    assert first(lead=0.35) == "1" and len(reranker) == 1
+    # Among a few emails, the scores are too stretched to trust.
+    assert first(lead=0.45, emails=3) == "1" and len(reranker) == 2

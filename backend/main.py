@@ -994,7 +994,6 @@ async def _semantic_search(
             }
 
         search_q = intent.get("search_query") or q
-        keywords = [kw.lower() for kw in intent.get("keywords") or []]
         sender_hint = intent.get("sender") or ""
 
         # Scope, filter chips, and an explicit date range are hard filters: no match, no results.
@@ -1042,15 +1041,16 @@ async def _semantic_search(
             if sender_hint and _is_from(email, sender_hint):
                 score += _SENDER_BOOST
             email["score"], email["passage"] = round(score, 4), passage
-        # The reranker orders the best 15 by reading each one's best chunk.
-        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:15]
+        # The reranker orders the best 30 by reading each one's best chunk. Among 461 test emails, the
+        # best 15 missed the right one for 4 of 122 questions, and the best 30 never did.
+        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:30]
 
         same = next((e for e in pre_results if e["id"] == discussed), None)
         if same and same["score"] >= _STAY_SHARE * pre_results[0]["score"]:
             results = [same, *(e for e in pre_results if e is not same)][:top_k]
         else:
             # The question, not the search words: only it says who wrote the email ("what did I tell Maya?").
-            results = await rerank_async(intent.get("question") or q, pre_results, top_k, keywords=keywords)
+            results = await rerank_async(intent.get("question") or q, pre_results, top_k)
         if logger.isEnabledFor(logging.DEBUG) and results:
             tops = [round(float(x.get("score", 0)), 4) for x in results[:5]]
             logger.debug("semantic_search pre_k=%s top_scores=%s", len(pre_results), tops)
