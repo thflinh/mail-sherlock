@@ -31,10 +31,12 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from db import connect_db, close_db, get_db
 from email_parser import parse_message
+from citations import matching_quote, read_marks
 from email_scope import MAIL_TTL, WINDOW, eligible_filter
 from embeddings import encode, warmup
 from agent_search import understand_query_async, rerank_async
 from agent import (
+    NOT_FOUND,
     stream_call as agent_stream_call,
     find_prompt,
     answer_prompt,
@@ -1208,6 +1210,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
     # Build prompt per mode
     system: str = ""
     user_p: str = ""
+    fitted: list[dict] = []
     max_tok: int = 512
     ctx_dict: dict = {}
     results_for_meta: list[dict] = candidates
@@ -1285,10 +1288,30 @@ async def _chat_events(req: ChatRequest, session_id: str):
                 "intent": intent, "clarification": None, "gmailAuthEmail": gmail_auth_email,
                 "accounts": connected_accounts, "context": ctx_dict})
 
-    async for chunk in agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok):
-        yield _sse({"type": "token", "text": chunk})
+    said = ""
+    cited: list[str] = []  # the emails cited, in the order the reply first uses them
+    reply = agent_stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok)
+    async for piece in read_marks(reply) if fitted else reply:
+        if isinstance(piece, str):
+            said += piece
+            yield _sse({"type": "token", "text": piece})
+            continue
+        number, claim = piece
+        if not 1 <= number <= len(fitted):
+            continue
+        email_id = fitted[number - 1]["id"]
+        if email_id not in cited:
+            cited.append(email_id)
+        # The quote is copied from the email, not written by Claude, so the user can check the claim against it.
+        yield _sse({"type": "citation", "n": cited.index(email_id) + 1, "id": email_id,
+                    "quote": matching_quote(claim, fitted[number - 1]["body"])})
 
-    yield _sse({"type": "done"})
+    if cited:
+        # Follow-ups continue from the email the answer came from, not the best search result.
+        ctx_dict = _build_chat_context_dict(mode, shown_ids or cited[:1], cited[0], req.top_k, filters)
+    elif mode in ("answer", "extract") and said and not said.startswith(NOT_FOUND):
+        yield _sse({"type": "token", "text": "\n\nI couldn't link this answer to an email, so check it before you rely on it."})
+    yield _sse({"type": "done", "context": ctx_dict})
 
 
 @app.post("/chat")

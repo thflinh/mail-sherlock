@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
 import iconUrl from "../assets/icon.png";
-import type { AgentMode, EmailDetail, EmailResult } from "../types";
+import type { AgentMode, Citation, EmailDetail, EmailResult } from "../types";
 import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
@@ -16,6 +16,7 @@ type Message = {
   results?: EmailResult[];
   suggestions?: Suggestion[];
   mode?: AgentMode;
+  citations?: Citation[];
   activeEmailId?: string;
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
@@ -44,8 +45,17 @@ function nowTime() {
   return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+// A citation's place in the reply text. formatContent turns it into a button.
+function addCitationMark(content: string, n: number): string {
+  const text = content.trimEnd();
+  const mark = `[^${n}]`;
+  const marksAtEnd = /(\[\^\d+\])*$/.exec(text)![0];
+  return marksAtEnd.includes(mark) ? content : text + mark + content.slice(text.length);
+}
+
 function stripForApi(text: string): string {
   return text
+    .replace(/\[\^\d+\]/g, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/<[^>]+>/g, "")
     .replace(/\s+/g, " ")
@@ -250,7 +260,7 @@ export default function Dashboard() {
     };
     apiFetch("/chat/history")
       .then((r) => r.json())
-      .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
+      .then((d: { conv_id?: string | null; messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; citations?: Citation[]; context?: unknown }[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
         const saved = d.messages ?? [];
         if (d.conv_id) setActiveConvId(d.conv_id);
         setConversationList(d.conversations ?? []);
@@ -265,6 +275,7 @@ export default function Dashboard() {
               time: m.time ?? "",
               results: m.results,
               mode: m.mode,
+              citations: m.citations,
               context: m.context,
             })),
           );
@@ -283,7 +294,7 @@ export default function Dashboard() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         conv_id: activeConvId,
-        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, context: m.context })),
+        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, citations: m.citations, context: m.context })),
       }),
     }).then((r) => {
       if (!r.ok) return;
@@ -423,6 +434,7 @@ export default function Dashboard() {
       let buffer = "";
       let metaMode: AgentMode | undefined;
       let metaResults: EmailResult[] = [];
+      let citesAnEmail = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -483,6 +495,18 @@ export default function Dashboard() {
               ),
             );
             scrollToBottom();
+          } else if (payload.type === "citation") {
+            const citation = payload as unknown as Citation;
+            citesAnEmail = true;
+            // The first email cited is the one the reply is about, so suggestions use it.
+            if (citation.n === 1) metaResults = [...metaResults].sort((a, b) => Number(b.id === citation.id) - Number(a.id === citation.id));
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === aiMsgId
+                  ? { ...m, content: addCitationMark(m.content, citation.n), citations: [...(m.citations ?? []), citation] }
+                  : m,
+              ),
+            );
           } else if (payload.type === "error") {
             throw new Error(String(payload.detail));
           } else if (payload.type === "done") {
@@ -507,6 +531,8 @@ export default function Dashboard() {
                 },
                 { label: "New search", query: "" },
               ];
+            } else if ((metaMode === "answer" || metaMode === "extract") && !citesAnEmail) {
+              suggestions = [{ label: "New search", query: "" }];
             } else if (metaMode === "answer" || metaMode === "summarize" || metaMode === "extract") {
               const topSubject = metaResults[0]?.subject ?? "";
               const topSender = metaResults[0]?.from ?? "";
@@ -535,7 +561,7 @@ export default function Dashboard() {
               ];
             }
             setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined } : m)),
+              prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined, context: payload.context ?? m.context } : m)),
             );
             setRepliesDone((n) => n + 1);
           }
@@ -651,8 +677,17 @@ export default function Dashboard() {
 
   // Builds React text, never HTML: messages can quote email subjects, and anyone can send those.
   // split() puts the captured bold parts at odd indexes.
-  function formatContent(text: string) {
-    return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part));
+  function formatContent(text: string, citations: Citation[] = []) {
+    const withMarks = (part: string) =>
+      part.split(/\[\^(\d+)\]/g).map((piece, i) => {
+        if (i % 2 === 0) return piece;
+        const cited = citations.find((c) => c.n === Number(piece));
+        return cited && (
+          <button key={i} type="button" className="db-cite" title={cited.quote} aria-label={`Open source ${piece}`}
+            onClick={() => setOpenEmailId(cited.id)}>{piece}</button>
+        );
+      });
+    return text.split(/\*\*(.+?)\*\*/g).map((part, i) => (i % 2 ? <strong key={i}>{withMarks(part)}</strong> : <span key={i}>{withMarks(part)}</span>));
   }
 
   const canSearch = statusLoaded && !!primaryEmail;
@@ -938,7 +973,7 @@ export default function Dashboard() {
                         }
                         apiFetch(`/chat/history/${conv.id}`)
                           .then((r) => r.json())
-                          .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; context?: unknown }[] }) => {
+                          .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; citations?: Citation[]; context?: unknown }[] }) => {
                             const saved = d.messages ?? [];
                             setActiveConvId(conv.id);
                             setMessages(saved.map((m) => ({
@@ -948,6 +983,7 @@ export default function Dashboard() {
                               time: m.time ?? "",
                               results: m.results,
                               mode: m.mode,
+                              citations: m.citations,
                               context: m.context,
                             })));
                             setTimeout(() => chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" }), 50);
@@ -1000,12 +1036,17 @@ export default function Dashboard() {
                   </div>
                 )}
                 <div className={`db-bubble ${msg.role}`}>
-                  <span>{formatContent(msg.content)}</span>
+                  <span>{formatContent(msg.content, msg.citations)}</span>
 
                   {(() => {
                     if (!msg.results || msg.results.length === 0) return null;
-                    if (msg.mode === "answer" || msg.mode === "extract") return null;
-                    const resultsToShow = msg.mode === "summarize"
+                    // An answer shows only the emails it cites, in the order of their numbers.
+                    const isAnswer = msg.mode === "answer" || msg.mode === "extract";
+                    const cited = msg.citations ?? [];
+                    const citedIds = [...new Set(cited.map((c) => c.id))];
+                    const resultsToShow = isAnswer
+                      ? citedIds.flatMap((id) => msg.results!.filter((r) => r.id === id))
+                      : msg.mode === "summarize"
                       ? msg.results.filter((r) => r.id === msg.activeEmailId).slice(0, 1)
                       : msg.results;
                     if (resultsToShow.length === 0) return null;
@@ -1014,21 +1055,28 @@ export default function Dashboard() {
                       {resultsToShow.map((r) => {
                         const smartLabels = r.smartLabels ?? [];
                         const isOpen = openEmailId === r.id;
+                        const open = () => (isOpen ? setOpenEmailId(null) : isAnswer ? setOpenEmailId(r.id) : openEmailWithContext(r));
+                        const quotes = [...new Set(cited.filter((c) => c.id === r.id && c.quote).map((c) => c.quote))];
                         return (
                           <div
                             key={r.id}
                             className={`db-rc${isOpen ? " db-rc-open" : ""}`}
                             role="button"
                             tabIndex={0}
-                            onClick={() => isOpen ? setOpenEmailId(null) : openEmailWithContext(r)}
-                            onKeyDown={(e) => e.key === "Enter" && (isOpen ? setOpenEmailId(null) : openEmailWithContext(r))}
+                            onClick={open}
+                            onKeyDown={(e) => e.key === "Enter" && open()}
                           >
                             <div className="db-rc-top">
-                              <span className="db-rc-from">{r.from}</span>
+                              <span className="db-rc-from">
+                                {isAnswer && <span className="db-cite">{citedIds.indexOf(r.id) + 1}</span>}
+                                {r.from}
+                              </span>
                               <span className="db-rc-date">{formatEmailDate(r.date)}</span>
                             </div>
                             <div className="db-rc-subj">{r.subject}</div>
-                            <div className="db-rc-snip">{r.snippet}</div>
+                            {quotes.length > 0
+                              ? <div className="db-rc-quote">“{quotes.join(" … ")}”</div>
+                              : <div className="db-rc-snip">{r.snippet}</div>}
                             <div className="db-rc-foot">
                               {smartLabels.map((label) => (
                                 <span key={label} className={`db-rc-tag db-label-${label}`}>

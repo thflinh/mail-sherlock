@@ -36,6 +36,13 @@ export interface EmailResult {
 
 export type AgentMode = "find" | "answer" | "summarize" | "extract" | "chitchat" | "clarify";
 
+/** An email a reply uses, and its sentence closest to what the reply says ("" if none is). Emails are numbered in the order used. */
+export interface Citation {
+  n: number;
+  id: string;
+  quote: string;
+}
+
 export interface SearchResponse {
   reply?: string;
   mode?: AgentMode;

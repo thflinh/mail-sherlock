@@ -461,6 +461,9 @@
   color: #fff;
   border-radius: 18px 18px 4px 18px;
 }
+.db-bubble > span {
+  white-space: pre-wrap;
+}
 .db-bubble-ts {
   font-size: 11px;
   color: #bbb;
@@ -520,6 +523,38 @@
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
+}
+/* Up to four lines of the text a reply quotes from the email. */
+.db-rc-quote {
+  font-size: 11px;
+  color: #777;
+  font-style: italic;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.db-cite {
+  display: inline-block;
+  min-width: 15px;
+  padding: 0 4px;
+  margin: 0 2px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: #534ab7;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 15px;
+  text-align: center;
+  vertical-align: 1px;
+}
+button.db-cite {
+  cursor: pointer;
+}
+button.db-cite:hover {
+  background: #ede5ff;
 }
 .db-rc-foot {
   display: flex;

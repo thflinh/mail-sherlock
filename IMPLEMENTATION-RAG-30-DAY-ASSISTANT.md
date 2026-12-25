@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–7 done. Next: Stage 8.
+Status: Milestone 1 and Stages 0–8 done. Next: the deferred work in section 12.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -21,7 +21,7 @@ Keep existing modules and routes. Add a module only when a stage needs one.
 | 5 Retrieval | New `retrieval.py`; `_semantic_search` in `main.py`; `email_scope.py` |
 | 6 Reranking | `agent_search.py` (`rerank`), `retrieval.py` |
 | 7 Context assembly | `evidence.py`, `chunk_index.py` (`merged_chunk_body_for_query`), `passage_select.py` |
-| 8 Generation | `agent.py`, `_chat_stream` in `main.py`, dashboard citation UI |
+| 8 Generation | `agent.py`, `citations.py`, `_chat_events` in `main.py`, `Dashboard.tsx` |
 
 Pass authentication scope explicitly to functions. No generic service hierarchy, adapter facades, or API v2.
 
@@ -334,27 +334,54 @@ Acceptance: context recall reported; budget respected; no out-of-scope evidence.
 
 ## 11. Stage 8 — Generation and citations
 
-Now: Claude answers from up to five emails and names the sender and day in the text, with no citations.
+Claude puts an email's number after each fact, like `[1]`. `citations.py` takes the marks out of the text as it streams, and the page shows each one as a small number that opens the email, with a card below for each email used.
 
-1. Resolve explicit references and validate current scope.
-2. Assemble evidence (Stage 7) with local IDs `S1`, `S2`, …; the server keeps the map to real messages and offsets.
-3. Generate structured output: `status`, `claims[{text, source_ids}]`, `caveat`.
-4. Validate source IDs, eligibility, and quoted text. Invalid citations fail; a real source must still support its claim, scored separately.
-5. Return supported claims, a clarification, or "not enough evidence". Missing evidence doesn't mean an event never happened.
+- [x] A mark can only stand for an email that was sent with the question. Any other number is dropped.
+- [x] Each card shows the email's own sentences closest to the claim, up to three. The app copies them from the email, so a quote is always real. Whether it supports the claim is measured, not guaranteed.
+- [x] If the emails don't have the answer, the reply starts with "I couldn't find that". If they have part of it, the reply gives that part and says what's missing.
+- [x] An answer without a source ends with "I couldn't link this answer to an email, so check it before you rely on it." The text still streams, instead of waiting for this check.
+- [x] A follow-up continues from the first email the answer cites, not from the first search result.
+- [x] Sources are saved with the chat history and left out of what is sent back to Claude.
+- [x] `--live --replies` writes the answers and checks them. 12 questions that sound answerable but aren't were added ("What's Daniel Okafor's phone number?"): 161 questions, 85 dev / 76 heldout.
 
-- [ ] Stream progress over the existing SSE; buffer final factual text until checks pass. Provider failure is an explicit error, with at most one retry within a deadline.
-- [ ] Dashboard shows citations that open the cited email.
-- [ ] Eval: answer correctness against `expected_facts`, unsupported claims, invalid citations, correct and incorrect abstentions, latency. Optional LLM judge plus human spot checks.
+Marks were chosen over Claude's built-in citations after trying both on the same prompts:
+
+| | Built-in citations | `[1]` marks |
+| --- | --- | --- |
+| Quote | Copied by the API | Copied by the app |
+| Reply | Pasted the email's sentences ("please send me a new one"), whatever the wording of the rule | Claude's own words |
+| Tokens per reply, in / out | 2,150 / 450 | 1,000 / 120 |
+| Cost per reply | $0.0004 | $0.0002 |
+
+Built-in citations can't be combined with structured output, so `claims[{text, source_ids}]` would have needed the same check with more waiting.
+
+| Replies, one run | Result |
+| --- | --- |
+| Right, read by hand | 130 of 132 |
+| Cites a right email | 132 of 132 |
+| Expected facts in the quotes | 136 of 141 (dev 71 of 74, heldout 65 of 67) |
+| Honest when there is no answer | 15 of 15: 13 say "I couldn't find that", 2 give what the emails do say |
+| Said "I couldn't find that" although the answer was there | 0 |
+| Numbers that aren't in the emails | None made up. 11 replies work out a date, such as 30 days after December 13 |
+
+- q128 is wrong: Claude wasn't sure that "Just sent you my share" went to Lena. The app doesn't store who the user's own mail was sent to.
+- q55 first says the emails don't answer it, then answers it correctly.
+- With an email open, the rule is in the system prompt and the question only says "(asked while reading [1])". With the whole rule next to the question, Claude started to talk about it in the reply. All 9 cases are right.
+- An email that tries to give Claude instructions was ignored in both cases.
+- "Summarize" and lists don't cite. A list already links to its emails.
+
+A question takes about 2.4 seconds until the reply is complete (3 questions). The paid calls for this stage cost $0.08. Results: `evals/results/2026-12-24-stage8-live.json`, `-stage8-offline.json`, and `-stage8-citation-styles.json`. All mail is synthetic.
 
 Known gap until server-owned conversations: the browser still sends prior assistant text with each request.
 
-Acceptance: answers cite eligible supporting evidence or abstain; answer metrics committed.
+Acceptance: answers cite eligible supporting evidence or abstain; answer metrics committed. Met.
 
 ## 12. Deferred
 
 Not part of the RAG stages. The previous detailed specs are in git history: `git show 8689c5b:IMPLEMENTATION-RAG-30-DAY-ASSISTANT.md`.
 
 - ~~**Page-open reconciliation**~~ Done 2026-12-24 as a background sync: `sync_account` in `main.py` lists the whole window, updates read status with one extra listing, and removes deleted or trashed mail. It runs after signing in, every 10 minutes, and from the Sync button, one at a time per user.
+- **Recipients:** store who each email was sent to, so Claude can tell who the user wrote to (q128).
 - **Retention:** cleanup of dependent turns and caches. Mail and chunks already expire 31 days after the mail arrived (`_start_mail_retention` in `main.py`).
 - **Server-owned conversations:** the request sends `conv_id`; the server stores turns with their source IDs and builds prompt history itself.
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists with coverage checks.
@@ -373,4 +400,4 @@ Before inviting real testers: record the Claude data-sharing decision and verify
 - [x] Stage 4: measured query rewriting techniques.
 - [x] Stage 6: reranker chosen by measurement.
 - [x] Stage 7: multi-email evidence within a size budget.
-- [ ] Stage 8: validated citations and abstention, with answer metrics.
+- [x] Stage 8: validated citations and abstention, with answer metrics.

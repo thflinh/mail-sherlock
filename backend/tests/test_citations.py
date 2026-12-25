@@ -1,0 +1,58 @@
+"""Reading the [1] marks in a reply, and finding the sentence that backs each one."""
+
+import asyncio
+
+import pytest
+from citations import matching_quote, read_marks
+
+
+def read(*chunks: str) -> list:
+    async def stream():
+        for chunk in chunks:
+            yield chunk
+
+    async def pieces():
+        return [piece async for piece in read_marks(stream())]
+
+    return asyncio.run(pieces())
+
+
+def test_marks_leave_the_text_and_say_what_they_are_for():
+    assert read("It cost $5 [1]. It ships Friday [2][3].") == [
+        "It cost $5", (1, "It cost $5"), ". It ships Friday", (2, ". It ships Friday"), (3, ". It ships Friday"), "."]
+    assert read("Both [1, 2]") == ["Both", (1, "Both"), (2, "Both")]
+
+
+@pytest.mark.parametrize("reply", ["It cost $5 [1]. It ships Friday [2, 13]. Done.", "[1] first", "a [b] c [", "x [2026] y", "a \n\n b "])
+def test_splitting_the_stream_anywhere_changes_nothing(reply):
+    def summary(pieces):
+        return "".join(p for p in pieces if isinstance(p, str)), [p for p in pieces if not isinstance(p, str)]
+
+    whole = summary(read(reply))
+    assert summary(read(*reply)) == whole
+    assert all(summary(read(reply[:i], reply[i:])) == whole for i in range(len(reply)))
+
+
+def test_ordinary_brackets_stay():
+    assert "".join(read("a [b] c [", "x [2026]")) == "a [b] c [x [2026]"
+    assert "".join(read("It ends with [")) == "It ends with ["
+
+
+def test_the_quote_is_the_sentence_closest_to_the_claim():
+    body = "Hi Alex,\n\nThanks for your order. The boots cost $89.99.\n- Socks: $24.99\nOrder total: $134.98\n\nLumen"
+    assert matching_quote("Your total was $134.98", body) == "Order total: $134.98"
+    assert matching_quote("The boots were $89.99", body) == "The boots cost $89.99."
+    assert matching_quote("The boots in your order were $89.99", body) == "The boots cost $89.99."  # not every line about it
+    assert matching_quote("Boots and socks:\n- Socks were $24.99", body) == "- Socks: $24.99"
+    assert matching_quote("Boots at $89.99, for an order total of $134.98", body) == (
+        "The boots cost $89.99. … Order total: $134.98")
+    assert matching_quote("A cleaning with Dr. Patel", "It's Alex. A cleaning with Dr. Patel is due.") == (
+        "A cleaning with Dr. Patel is due.")
+    assert matching_quote("See you soon", body) == ""
+    assert matching_quote("Anything", "") == ""
+
+
+def test_a_sentence_wrapped_by_the_mail_program_is_quoted_whole():
+    body = "The plumber will come on Friday between nine and eleven in the\nmorning, so please make sure someone is at home to let them in.\nThanks"
+    assert matching_quote("Someone must be home on Friday morning", body) == (
+        "The plumber will come on Friday between nine and eleven in the morning, so please make sure someone is at home to let them in.")

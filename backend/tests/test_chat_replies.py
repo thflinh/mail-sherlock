@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import json
+import re
 import threading
 from datetime import UTC, date, datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -106,9 +107,9 @@ def test_no_reply_from_claude_is_an_error_not_a_blank_message(chat, script):
 
 
 def test_a_reply_that_fails_halfway_is_not_answered_twice(chat):
-    fake = FakeClaude(["The interview is on ", FAIL], ["The interview is on Tuesday."])
+    fake = FakeClaude(["The interview is on", FAIL], ["The interview is on Tuesday."])
     events = chat("When is my interview?", {"mode": "answer"}, claude=fake)
-    assert text(events) == "The interview is on "
+    assert text(events) == "The interview is on"
     assert events[-1]["type"] == "error"
 
 
@@ -243,7 +244,7 @@ def test_a_reply_can_use_several_emails(chat):
     for mode in ("answer", "extract"):
         text, reply = prompt(chat, "When is the plumber coming for the kitchen sink?", {"mode": mode})
         assert "Wednesday between 1 and 3 PM" in text and "Friday between 9 and 11 AM" in text
-        assert text.count("Email from: ") == 5
+        assert re.findall(r"^\[(\d)\] Email from: ", text, re.MULTILINE) == list("12345")
         assert "Email from: you | Date: " in text  # the user's own messages
         assert reply["context"]["active_email_id"] == reply["results"][0]["id"]
         assert len(reply["results"]) == 5 and not any("body" in r for r in reply["results"])
@@ -259,11 +260,11 @@ def test_the_open_email_goes_first_and_is_marked(chat):
     text, reply = prompt(chat, "When is my dental appointment?", {"mode": "answer"}, active_email_id="parking-01")
     _, first, second, *others = text.split("Email from: ")
     assert "Parking permit renewal reminder" in first and "Dr. Patel" in second
-    assert "The user is reading the first email now." in text.split("\n\n")[-2]  # outside the emails
+    assert text.split("\n\n")[-1] == "Question (asked while reading [1]): When is my dental appointment?"  # outside the emails
     assert len(others) == 3  # five in all, not five more
     assert reply["results"][0]["id"] == "parking-01"
     text, _ = prompt(chat, "When is my dental appointment?", {"mode": "answer"})
-    assert "is reading" not in text
+    assert text.endswith("\n\nQuestion: When is my dental appointment?")
 
 
 def test_mail_that_left_the_scope_since_the_search_is_not_used(chat, monkeypatch):
@@ -282,6 +283,43 @@ def test_mail_that_left_the_scope_since_the_search_is_not_used(chat, monkeypatch
     events = chat("What is my rent?", {"mode": "answer"}, claude=fake)
     assert not fake.calls and meta(events)["results"] == []
     assert events[-1]["type"] == "done"
+
+
+# ── Citations ─────────────────────────────────────────────────────────────────
+
+
+def test_citations_name_the_emails_in_the_order_they_are_used(chat):
+    fake = FakeClaude(["The total was $134.98 [", "2]. You got $89.99 back [1", "], without shipping [1][2][6]."])
+    events = chat("How much did I pay and get back?", {"mode": "answer", "search_query": "Lumen order refund"}, claude=fake)
+    top, second = (r["id"] for r in meta(events)["results"][:2])
+    found = [(e["n"], e["id"], e["quote"]) for e in events if e["type"] == "citation"]
+    assert [(n, email) for n, email, _ in found] == [(1, second), (2, top), (2, top), (1, second)]  # there is no sixth
+    assert found[0][2] == "Order total: $134.98" and "refund of $89.99" in found[1][2]
+    assert found[2][2] == "Shipping charges are not refundable."
+    assert all(quote in " ".join(BODIES[email].split()) for _, email, quote in found)
+    assert text(events) == "The total was $134.98. You got $89.99 back, without shipping."
+
+
+def test_a_follow_up_continues_from_the_email_that_was_cited(chat):
+    events = chat("When is my interview?", {"mode": "answer"}, claude=FakeClaude(["Tuesday [3]."]))
+    third = meta(events)["results"][2]["id"]
+    assert meta(events)["context"]["active_email_id"] != third
+    assert events[-1]["context"]["active_email_id"] == third
+    assert events[-1]["context"]["result_ids"] == [third]
+    # The list the user last saw stays, so "the second one" still counts in it.
+    events = chat("When is my interview?", {"mode": "answer"}, context=shown(), claude=FakeClaude(["Tuesday [1]."]))
+    assert events[-1]["context"]["result_ids"] == LIST
+
+
+def test_an_answer_without_a_source_says_so(chat):
+    warning = "couldn't link this answer to an email"
+    for mode in ("answer", "extract"):
+        for reply in ("Tuesday.", "Tuesday [9]."):
+            assert warning in text(chat("When is my interview?", {"mode": mode}, claude=FakeClaude([reply])))
+        not_found = f"{agent.NOT_FOUND} in your emails."
+        assert text(chat("When is my interview?", {"mode": mode}, claude=FakeClaude([not_found]))) == not_found
+    for mode in ("find", "summarize", "chitchat"):
+        assert text(chat("Acme", {"mode": mode}, claude=FakeClaude(["Item [1]."]))) == "Item [1]."
 
 
 # ── What Claude receives ──────────────────────────────────────────────────────

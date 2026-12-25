@@ -3,7 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
-from evals import harness
+from evals import harness, run_retrieval_eval
 from mongomock_motor import AsyncMongoMockClient
 
 main = harness.import_main()
@@ -51,3 +51,39 @@ def test_facts_in_prompt_checks_only_the_text_sent_to_claude():
     assert harness.facts_in_prompt(q, ["Body:\nPottery is  $145 PER\nterm.\n\nQuestion: price?"]) == [True, False]
     assert harness.facts_in_prompt(q, []) == [False, False]  # nothing was sent, so nothing can be answered
     assert harness.facts_in_prompt({"expect": "empty", "expected_facts": ["x"]}, ["x"]) is None
+
+
+def test_written_replies_are_checked_and_only_the_question_is_paid_for(monkeypatch):
+    questions = {q["id"]: q for q in harness.load_questions()}
+    followup, unanswerable = questions["q25-followup-open-email"], questions["q150-interviewer-phone"]
+    asked = []
+
+    async def write(_system, user, _max_tokens):
+        question = user.rpartition(": ")[2]
+        asked.append(question)
+        if question == unanswerable["question"]:
+            yield f"{main.NOT_FOUND} in your emails."
+            return
+        yield f"Here it is: {followup['expected_facts'][0]} [1]."
+
+    monkeypatch.setattr(main, "agent_stream_call", write)
+    monkeypatch.setattr(harness, "load_questions", lambda: [followup, unanswerable])
+    rows = asyncio.run(harness.run_all(main, live=False, replies=True))
+
+    assert asked == [followup["question"], unanswerable["question"]]
+    assert rows[0]["reply"]["cited"] == followup["relevant_ids"]
+    assert run_retrieval_eval.reply_checks(rows) == {
+        "answered": {"yes": 1, "total": 1},
+        "cited_right_email": {"yes": 1, "total": 1},
+        "facts_quoted": {"yes": 1, "total": 1},
+        "said_not_found": {"yes": 1, "total": 1},
+    }
+
+
+def test_a_wrong_source_or_a_guess_fails_the_reply_checks():
+    found = {"expect": "found", "relevant_ids": ["a"], "expected_facts": ["$5"]}
+    events = [{"type": "token", "text": "It was $5."}, {"type": "citation", "n": 1, "id": "b", "quote": "It was $6."}]
+    reply = harness.score_reply(found, main.NOT_FOUND, events)
+    assert (reply["cited_right_email"], reply["facts_quoted"], reply["said_not_found"]) == (False, [False], False)
+    guess = harness.score_reply({"expect": "unanswerable"}, main.NOT_FOUND, events)
+    assert run_retrieval_eval.reply_checks([{"expect": "unanswerable", "reply": guess}])["said_not_found"] == {"yes": 0, "total": 1}

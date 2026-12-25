@@ -4,12 +4,14 @@ Run from backend/:
     python -m evals.run_retrieval_eval
     python -m evals.run_retrieval_eval --out evals/results/<name>.json
     python -m evals.run_retrieval_eval --live
+    python -m evals.run_retrieval_eval --live --replies
 
 Offline (default) makes no Claude calls: each question's `intent` stands in for query
 understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
 --live uses real Claude query understanding, rerank and labeling with the key in
 backend/.env; it sends only the synthetic fixtures. A "failed" warning means Claude
-didn't answer and that question isn't a fair test.
+didn't answer and that question isn't a fair test. --replies also has Claude write the answers,
+and checks what they cite. Both cost money: about $0.10 for --live, and $0.04 more with --replies.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
 ran a search, expected facts found in the top chunks of the right email and in the prompt sent
@@ -65,6 +67,20 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
+def reply_checks(rows: list[dict]) -> dict:
+    """How the written answers did. Wording still needs a person: read `reply.text`."""
+    written = [r for r in rows if r.get("reply")]
+    found = [r["reply"] for r in written if r["expect"] == "found"]
+    missing = [r["reply"] for r in written if r["expect"] == "unanswerable"]
+    quoted = [ok for reply in found for ok in reply["facts_quoted"]]
+    return {
+        "answered": {"yes": sum(not r["said_not_found"] for r in found), "total": len(found)},
+        "cited_right_email": {"yes": sum(r["cited_right_email"] for r in found), "total": len(found)},
+        "facts_quoted": {"yes": sum(quoted), "total": len(quoted)},
+        "said_not_found": {"yes": sum(r["said_not_found"] for r in missing), "total": len(missing)},
+    }
+
+
 def mean_ranking(rows: list[dict]) -> dict:
     """Average ranking metrics over the questions that ran a search and expect an email."""
     scored = [r["metrics"] for r in rows if r.get("metrics")]
@@ -102,12 +118,17 @@ def _git_commit() -> str | None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--live", action="store_true", help="use real Claude calls on the synthetic fixtures")
+    parser.add_argument("--replies", action="store_true", help="with --live, also write and check the answers")
     parser.add_argument("--out", help="write per-question results and the summary as JSON")
     args = parser.parse_args()
+    if args.replies and not args.live:
+        parser.error("--replies needs --live")
 
     app = harness.import_main(live=args.live)
-    rows = asyncio.run(harness.run_all(app, live=args.live))
+    rows = asyncio.run(harness.run_all(app, live=args.live, replies=args.replies))
     summary = summarize(rows)
+    if args.replies:
+        summary["replies"] = reply_checks(rows)
 
     def fraction(found: list[bool] | None) -> str:
         return "" if found is None else f"{sum(found)}/{len(found)}"
@@ -135,6 +156,8 @@ def main() -> None:
     print(f"Expected facts in the top {harness.FACT_CHUNKS} chunks of the right email: {facts['found']}/{facts['total']}")
     facts = summary["facts_in_prompt"]
     print(f"Expected facts in the prompt sent to Claude: {facts['found']}/{facts['total']}")
+    for name, v in summary.get("replies", {}).items():
+        print(f"Replies, {name.replace('_', ' ')}: {v['yes']}/{v['total']}")
     print("Latency ms (p50/p95): " + "  ".join(
         f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
     ) + "  (search includes rerank)")

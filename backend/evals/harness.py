@@ -364,6 +364,24 @@ def facts_in_prompt(q: dict, prompts: list[str]) -> list[bool] | None:
     return [_normalize(fact) in text for fact in facts]
 
 
+def score_reply(q: dict, not_found: str, events: list[dict]) -> dict:
+    """Check a written reply: does it cite the right email, and do the quotes hold the expected facts?
+
+    When no email has the answer, the reply has to say so. Whether the wording is right still
+    needs a person to read it.
+    """
+    text = "".join(e["text"] for e in events if e["type"] == "token")
+    citations = [e for e in events if e["type"] == "citation"]
+    cited = list(dict.fromkeys(c["id"] for c in citations))
+    quotes = _normalize(" ".join(c["quote"] for c in citations))
+    out = {"text": text, "cited": cited, "quotes": [c["quote"] for c in citations],
+           "said_not_found": text.startswith(not_found)}
+    if q["expect"] == "found":
+        out["cited_right_email"] = bool(set(cited) & set(q["relevant_ids"]))
+        out["facts_quoted"] = [_normalize(fact) in quotes for fact in q.get("expected_facts") or []]
+    return out
+
+
 def _timed(fn, timings: dict, step: str):
     """Wrap an async function so its run time (ms) is added to timings[step]."""
 
@@ -377,7 +395,8 @@ def _timed(fn, timings: dict, step: str):
     return wrapper
 
 
-async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail], *, live: bool) -> dict:
+async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail], *,
+                       live: bool, replies: bool = False) -> dict:
     filters = main.FilterOptions(**q["filters"]) if q.get("filters") else None
 
     async def send(messages: list[dict], **request) -> list[dict]:
@@ -402,10 +421,12 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         return {**result, "results": results[:top_k]}
 
     prompts: list[str] = []
+    write_reply = main.agent_stream_call
+    generate = _skip_generation
 
-    def record_prompt(_system, user, _max_tokens):
+    def record_prompt(system, user, max_tokens):
         prompts.append(user)
-        return _skip_generation()
+        return generate(system, user, max_tokens)
 
     history = q.get("history", [])
     with contextlib.ExitStack() as stack:
@@ -429,6 +450,8 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
                 q = {**q, "relevant_ids": [named], "expected_facts": facts}
             for recorded in (timings, searched, prompts):  # measure the question alone
                 recorded.clear()
+        if replies:
+            generate = write_reply  # only for the question itself, not the turns before it
         started = time.perf_counter()
         events = await send([*history, {"role": "user", "content": q["question"]}],
                             active_email_id=q.get("open_email_id"), context=context)
@@ -453,10 +476,12 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
     mode = meta.get("mode")
     returned = [r["id"] for r in meta.get("results") or []]
     used = (meta.get("context") or {}).get("active_email_id") if mode in ANSWER_MODES else None
+    if replies and mode in ANSWER_MODES:
+        row["reply"] = score_reply(q, main.NOT_FOUND, events)
     return {**row, "mode": mode, "returned": returned, "used": used, **score(q, mode, returned, used, ages)}
 
 
-async def run_all(main, *, live: bool, now: datetime | None = None) -> list[dict]:
+async def run_all(main, *, live: bool, replies: bool = False, now: datetime | None = None) -> list[dict]:
     now = now or datetime.now(UTC)
     emails = load_emails()
     ages = {e["id"]: e["age_days"] for e in emails}
@@ -464,5 +489,5 @@ async def run_all(main, *, live: bool, now: datetime | None = None) -> list[dict
     fakes = await ingest(main, db, emails, now)
     rows = []
     for q in load_questions():
-        rows.append(await run_question(main, db, q, ages, fakes, live=live))
+        rows.append(await run_question(main, db, q, ages, fakes, live=live, replies=replies))
     return rows
