@@ -5,15 +5,15 @@ Run from backend/:
     python -m evals.run_retrieval_eval --out evals/results/<name>.json
     python -m evals.run_retrieval_eval --live
 
-Offline (default) makes no Gemini calls: each question's `intent` stands in for query
+Offline (default) makes no Claude calls: each question's `intent` stands in for query
 understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
---live uses real Gemini query understanding, rerank and labeling with the key in
-backend/.env; it sends only the synthetic fixtures. It takes about 18 minutes, to stay under the
-free tier's limit. A "failed" warning means Gemini didn't answer and that question isn't a fair test.
+--live uses real Claude query understanding, rerank and labeling with the key in
+backend/.env; it sends only the synthetic fixtures. A "failed" warning means Claude
+didn't answer and that question isn't a fair test.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
 ran a search, expected facts found in the top chunks of the right email and in the prompt sent
-to Gemini, and latency.
+to Claude, and latency.
 Compare two saved runs with `python -m evals.compare_results OLD.json NEW.json`.
 """
 
@@ -101,7 +101,7 @@ def _git_commit() -> str | None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--live", action="store_true", help="use real Gemini calls on the synthetic fixtures")
+    parser.add_argument("--live", action="store_true", help="use real Claude calls on the synthetic fixtures")
     parser.add_argument("--out", help="write per-question results and the summary as JSON")
     args = parser.parse_args()
 
@@ -120,7 +120,7 @@ def main() -> None:
         print(f"{r['id']:<36} {r['split']:<8} {r['category']:<13} {result:<7} {rank!s:<5} {facts:<6} {prompt:<7} {r['detail']}")
     print("\nrank: position of the first relevant email in the top 10 ('-' = not there); "
           "facts: expected facts in the top 3 chunks of the right email; "
-          "prompt: expected facts in the text sent to Gemini")
+          "prompt: expected facts in the text sent to Claude")
     splits = "  ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_split"].items())
     print(f"\nPassed {summary['passed']}/{summary['total']}  ({splits})")
     print("By category: " + ", ".join(f"{k} {v['passed']}/{v['total']}" for k, v in summary["by_category"].items()))
@@ -134,7 +134,7 @@ def main() -> None:
     facts = summary["facts_in_top_chunks"]
     print(f"Expected facts in the top {harness.FACT_CHUNKS} chunks of the right email: {facts['found']}/{facts['total']}")
     facts = summary["facts_in_prompt"]
-    print(f"Expected facts in the prompt sent to Gemini: {facts['found']}/{facts['total']}")
+    print(f"Expected facts in the prompt sent to Claude: {facts['found']}/{facts['total']}")
     print("Latency ms (p50/p95): " + "  ".join(
         f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
     ) + "  (search includes rerank)")

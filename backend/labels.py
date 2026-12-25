@@ -1,15 +1,17 @@
 """Smart label assignment for mail-sherlock.
 
 Strategy: rule-based first (fast, no API call).
-Gemini fallback for emails where no rule matches and a body is available.
+Claude fallback for emails where no rule matches and a body is available.
 """
 
 from __future__ import annotations
 
 import logging
 
-from gemini import MODEL
-from gemini import client as _client
+from pydantic import BaseModel
+
+from claude import SETTINGS, parsed
+from claude import sync_client as _client
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +41,14 @@ LABEL_RULES: dict[str, list[str]] = {
     ],
 }
 
-_GEMINI_LABELS = list(LABEL_RULES.keys())
+_AI_LABELS = list(LABEL_RULES.keys())
 
-_CLASSIFY_SYSTEM = f"""You are an email classifier. Assign one or more labels from this list: {_GEMINI_LABELS}.
-Return ONLY a JSON array of matching label strings, e.g. ["finance", "work"].
-If none apply, return an empty array [].
-No explanation, no markdown."""
+_CLASSIFY_SYSTEM = f"""You are an email classifier. Assign one or more labels from this list: {_AI_LABELS}.
+If none apply, use an empty list."""
+
+
+class _Labels(BaseModel):
+    labels: list[list[str]]
 
 
 def _rule_match(email: dict) -> list[str]:
@@ -63,79 +67,8 @@ def _rule_match(email: dict) -> list[str]:
     return matched
 
 
-def _gemini_classify(email: dict) -> list[str]:
-    """Ask Gemini to classify an email when no rules matched."""
-    if not _client:
-        return []
-    subject = email.get("subject") or ""
-    snippet = email.get("snippet") or ""
-    sender = email.get("sender") or ""
-    body = (email.get("body") or "")[:500]
-
-    user_prompt = (
-        f"Sender: {sender}\n"
-        f"Subject: {subject}\n"
-        f"Preview: {snippet}\n"
-        f"Body excerpt: {body}"
-    )
-    try:
-        resp = _client.models.generate_content(
-            model=MODEL,
-            contents=user_prompt,
-            config={
-                "temperature": 0,
-                "max_output_tokens": 64,
-                "system_instruction": _CLASSIFY_SYSTEM,
-            },
-        )
-        import json
-        import re
-        text = (resp.text or "").strip()
-        text = re.sub(r"^```(?:json)?\s*", "", text)
-        text = re.sub(r"\s*```$", "", text)
-        result = json.loads(text)
-        if isinstance(result, list):
-            return [label for label in result if label in _GEMINI_LABELS]
-    except Exception as exc:
-        logger.debug("Gemini classify failed (%s)", exc)
-    return []
-
-
-def assign_labels(email: dict, custom_rules: dict[str, list[str]] | None = None) -> list[str]:
-    """Assign smart labels to an email.
-
-    Checks subject + snippet + sender + body excerpt against LABEL_RULES
-    and any custom_rules provided. Falls back to Gemini classification
-    if no rule matches and the email has a body.
-
-    Args:
-        email: Email dict with at least subject, snippet, sender keys.
-        custom_rules: Optional extra label rules keyed by label name.
-
-    Returns:
-        List of matching label strings (may be empty).
-    """
-    merged_rules = {**LABEL_RULES, **(custom_rules or {})}
-    text = " ".join([
-        (email.get("subject") or ""),
-        (email.get("snippet") or ""),
-        (email.get("sender") or ""),
-        (email.get("body") or "")[:500],
-    ]).lower()
-
-    matched = []
-    for label, keywords in merged_rules.items():
-        if any(kw in text for kw in keywords):
-            matched.append(label)
-
-    if not matched and (email.get("body") or email.get("snippet")):
-        matched = _gemini_classify(email)
-
-    return matched
-
-
-def _gemini_classify_batch(emails: list[dict]) -> list[list[str]]:
-    """Classify a batch of emails in a single Gemini call. Returns one label list per email."""
+def _classify_batch(emails: list[dict]) -> list[list[str]]:
+    """Classify a batch of emails in a single Claude call. Returns one label list per email."""
     if not _client or not emails:
         return [[] for _ in emails]
 
@@ -147,37 +80,28 @@ def _gemini_classify_batch(emails: list[dict]) -> list[list[str]]:
         )
 
     prompt = "\n".join(lines) + (
-        f"\n\nFor each item [0]–[{len(emails)-1}], assign labels from {_GEMINI_LABELS}. "
-        "Return a JSON array of arrays, one per item. Example: [[\"finance\"],[],[\"work\",\"finance\"]]"
+        f"\n\nFor each item [0]–[{len(emails)-1}], assign labels from {_AI_LABELS}. "
+        "Give one list per item, in order. Example: [[\"finance\"],[],[\"work\",\"finance\"]]"
     )
 
     try:
-        resp = _client.models.generate_content(
-            model=MODEL,
-            contents=prompt,
-            config={
-                "max_output_tokens": 4096,
-                "response_mime_type": "application/json",
-                "system_instruction": _CLASSIFY_SYSTEM,
-            },
+        response = _client.messages.parse(
+            **SETTINGS,
+            max_tokens=4096,
+            system=_CLASSIFY_SYSTEM,
+            messages=[{"role": "user", "content": prompt}],
+            output_format=_Labels,
         )
-        import json
-        import re
-        text = re.sub(r"^```(?:json)?\s*", "", (resp.text or "").strip())
-        text = re.sub(r"\s*```$", "", text)
-        result = json.loads(text)
-        if isinstance(result, list) and len(result) == len(emails):
-            return [
-                [lb for lb in item if lb in _GEMINI_LABELS] if isinstance(item, list) else []
-                for item in result
-            ]
+        result = parsed(response).labels
+        if len(result) == len(emails):
+            return [[lb for lb in item if lb in _AI_LABELS] for item in result]
     except Exception as exc:
-        logger.debug("Gemini batch classify failed (%s)", exc)
+        logger.debug("Claude batch classify failed (%s)", exc)
     return [[] for _ in emails]
 
 
 def assign_labels_bulk(emails: list[dict], custom_rules: dict[str, list[str]] | None = None) -> None:
-    """Assign smart labels in-place. Rule-based first; one batched Gemini call for the rest."""
+    """Assign smart labels in-place. Rule-based first; one batched Claude call for the rest."""
     unmatched_indices = []
     for i, email in enumerate(emails):
         labels = _rule_match(email)
@@ -187,6 +111,6 @@ def assign_labels_bulk(emails: list[dict], custom_rules: dict[str, list[str]] | 
 
     if unmatched_indices:
         batch = [emails[i] for i in unmatched_indices]
-        batch_labels = _gemini_classify_batch(batch)
+        batch_labels = _classify_batch(batch)
         for idx, labels in zip(unmatched_indices, batch_labels):
             emails[idx]["smartLabels"] = labels

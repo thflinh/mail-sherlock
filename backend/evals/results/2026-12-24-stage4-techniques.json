@@ -1,0 +1,214 @@
+{
+ "run_at": "2026-12-24",
+ "note": "MRR for the 97 questions that search, before rerank. 443 emails = the 43 evaluation emails plus 400 generated look-alikes. Gemini's answers were recorded once per prompt and replayed. The tested wording also asked for paraphrases and an example email, for multi-query and HyDE. Made with one-off scripts that aren't in the repo.",
+ "mrr": {
+  "old prompt": {
+   "43 emails": {
+    "dev": 0.912,
+    "heldout": 0.832,
+    "all": 0.878
+   },
+   "443 emails": {
+    "dev": 0.887,
+    "heldout": 0.779,
+    "all": 0.84
+   }
+  },
+  "old prompt, no date hint": {
+   "43 emails": {
+    "dev": 0.912,
+    "heldout": 0.856,
+    "all": 0.888
+   },
+   "443 emails": {
+    "dev": 0.887,
+    "heldout": 0.802,
+    "all": 0.85
+   }
+  },
+  "raw message": {
+   "43 emails": {
+    "dev": 0.829,
+    "heldout": 0.82,
+    "all": 0.825
+   },
+   "443 emails": {
+    "dev": 0.813,
+    "heldout": 0.766,
+    "all": 0.792
+   }
+  },
+  "standalone question": {
+   "43 emails": {
+    "dev": 0.856,
+    "heldout": 0.846,
+    "all": 0.852
+   },
+   "443 emails": {
+    "dev": 0.861,
+    "heldout": 0.819,
+    "all": 0.843
+   }
+  },
+  "new prompt's search query": {
+   "43 emails": {
+    "dev": 0.931,
+    "heldout": 0.885,
+    "all": 0.911
+   },
+   "443 emails": {
+    "dev": 0.924,
+    "heldout": 0.869,
+    "all": 0.9
+   }
+  },
+  "meaning: question; words: new prompt's search query": {
+   "43 emails": {
+    "dev": 0.894,
+    "heldout": 0.883,
+    "all": 0.89
+   },
+   "443 emails": {
+    "dev": 0.881,
+    "heldout": 0.849,
+    "all": 0.867
+   }
+  },
+  "meaning: question+query; words: query": {
+   "43 emails": {
+    "dev": 0.928,
+    "heldout": 0.893,
+    "all": 0.913
+   },
+   "443 emails": {
+    "dev": 0.924,
+    "heldout": 0.86,
+    "all": 0.897
+   }
+  },
+  "both halves: question + query": {
+   "43 emails": {
+    "dev": 0.929,
+    "heldout": 0.892,
+    "all": 0.913
+   },
+   "443 emails": {
+    "dev": 0.924,
+    "heldout": 0.855,
+    "all": 0.894
+   }
+  },
+  "words also from the question": {
+   "43 emails": {
+    "dev": 0.93,
+    "heldout": 0.9,
+    "all": 0.917
+   },
+   "443 emails": {
+    "dev": 0.925,
+    "heldout": 0.869,
+    "all": 0.901
+   }
+  },
+  "multi-query (rank fusion)": {
+   "43 emails": {
+    "dev": 0.891,
+    "heldout": 0.884,
+    "all": 0.888
+   },
+   "443 emails": {
+    "dev": 0.865,
+    "heldout": 0.822,
+    "all": 0.847
+   }
+  },
+  "multi-query (average vector)": {
+   "43 emails": {
+    "dev": 0.926,
+    "heldout": 0.876,
+    "all": 0.904
+   },
+   "443 emails": {
+    "dev": 0.897,
+    "heldout": 0.861,
+    "all": 0.881
+   }
+  },
+  "HyDE for meaning": {
+   "43 emails": {
+    "dev": 0.919,
+    "heldout": 0.901,
+    "all": 0.911
+   },
+   "443 emails": {
+    "dev": 0.906,
+    "heldout": 0.885,
+    "all": 0.897
+   }
+  },
+  "HyDE + question for meaning": {
+   "43 emails": {
+    "dev": 0.927,
+    "heldout": 0.92,
+    "all": 0.924
+   },
+   "443 emails": {
+    "dev": 0.924,
+    "heldout": 0.897,
+    "all": 0.912
+   }
+  },
+  "HyDE + question + query for meaning": {
+   "43 emails": {
+    "dev": 0.928,
+    "heldout": 0.92,
+    "all": 0.924
+   },
+   "443 emails": {
+    "dev": 0.924,
+    "heldout": 0.881,
+    "all": 0.905
+   }
+  },
+  "HyDE for both halves": {
+   "43 emails": {
+    "dev": 0.883,
+    "heldout": 0.925,
+    "all": 0.901
+   },
+   "443 emails": {
+    "dev": 0.859,
+    "heldout": 0.89,
+    "all": 0.873
+   }
+  }
+ },
+ "understood fully right, of 110": {
+  "old prompt": 75,
+  "tested wording": 100
+ },
+ "sender as written -> \"me\" and spaces handled, MRR": {
+  "43 emails": [
+   0.884,
+   0.929
+  ],
+  "443 emails": [
+   0.872,
+   0.918
+  ]
+ },
+ "end to end with recorded understanding, no rerank": {
+  "old code, old prompt": {
+   "passed": 87,
+   "of": 110
+  },
+  "new code, tested wording": {
+   "passed": 99,
+   "of": 110
+  },
+  "new code, final wording for the 40 questions recorded with it": {
+   "passed": 96,
+   "of": 110
+  }
+ }
+}

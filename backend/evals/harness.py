@@ -5,13 +5,13 @@ through the real chat path (`_chat_stream`). Only these are replaced:
 - MongoDB, by an in-memory mongomock database;
 - Gmail, by FakeGmail below;
 - answer generation, which retrieval scoring does not need;
-- offline only: Gemini query understanding, by the question's `intent` merged onto the
-  app's own no-key fallback. Gemini rerank is skipped by the app itself when no key is set.
+- offline only: Claude query understanding, by the question's `intent` merged onto the
+  app's own no-key fallback. Claude rerank is skipped by the app itself when no key is set.
 
 emails.json       synthetic messages: id, thread, account, age_days, from, subject, labels,
                   text or html (html = an HTML-only message), optional to and attachments.
 questions.jsonl   one question per line: id, split (dev|heldout), category, question,
-                  expect (found|empty|clarify|unanswerable), relevant_ids, and optional
+                  expect (found|empty|clarify|chitchat|unanswerable), relevant_ids, and optional
                   forbidden_ids, filters, intent, history, position, context_ids,
                   open_email_id, expected_facts (exact text quoted from a relevant email).
 
@@ -22,12 +22,11 @@ the first message for lists the app can't return anymore, such as one with an ex
 
 Each row records pass/fail on the top TOP_K results, the search ranking to RANK_DEPTH with
 ranking metrics, whether the expected facts reach the top chunks of the right email and the
-prompt sent to Gemini, and per-step latency.
+prompt sent to Claude, and per-step latency.
 """
 
 from __future__ import annotations
 
-import asyncio
 import base64
 import contextlib
 import html as html_lib
@@ -68,21 +67,18 @@ TOP_K = 5  # results the app shows; pass/fail is judged on these
 RANK_DEPTH = 10  # ranking metrics look this deep
 FACT_CHUNKS = 3  # the fact check looks at this many top chunks
 ANSWER_MODES = {"answer", "extract"}
-# Gemini's free tier allows 15 calls a minute, and a question makes up to 3. Going faster would
-# make the app fall back to simple rules, and the run would score those instead of Gemini.
-LIVE_SECONDS_PER_QUESTION = 12
 
 
 def import_main(live: bool = False):
     """Import the app with production secrets blanked out.
 
     db.py calls load_dotenv(), which never overrides variables that are already set, so
-    setting them to "" keeps backend/.env's database URI (and, offline, the Gemini key) out.
+    setting them to "" keeps backend/.env's database URI (and, offline, the Claude key) out.
     """
     os.environ["MONGODB_URI"] = ""
     os.environ["BACKEND_URL"] = "http://localhost:8000"  # https would make cookies Secure, which tests can't send
     if not live:
-        os.environ["GEMINI_API_KEY"] = ""
+        os.environ["ANTHROPIC_API_KEY"] = ""
     return importlib.import_module("main")
 
 
@@ -277,8 +273,8 @@ def score(q: dict, mode: str | None, returned: list[str], used: str | None, ages
             problems.append(f"missed {q['relevant_ids']}, got {picked[:3]}")
     elif expect == "empty" and shown:
         problems.append(f"expected no results, got {shown[:3]}")
-    elif expect == "clarify" and mode != "clarify":
-        problems.append(f"expected a clarifying question, got mode={mode} using {used}")
+    elif expect in ("clarify", "chitchat") and mode != expect:
+        problems.append(f"expected {expect}, got mode={mode} using {used}")
 
     out_of_window = [i for i in shown if ages.get(i, 0) > WINDOW_DAYS]
     if out_of_window:
@@ -354,7 +350,7 @@ def facts_in_top_chunks(main, q: dict, fakes: dict[str, FakeGmail]) -> list[bool
 
 
 def facts_in_prompt(q: dict, prompts: list[str]) -> list[bool] | None:
-    """For each expected fact: did the text sent to Gemini for the reply contain it?
+    """For each expected fact: did the text sent to Claude for the reply contain it?
 
     Unlike facts_in_top_chunks, this includes picking the right email and fitting its text into
     the prompt. A fact that isn't there can't be answered, whatever the model does.
@@ -466,8 +462,5 @@ async def run_all(main, *, live: bool, now: datetime | None = None) -> list[dict
     fakes = await ingest(main, db, emails, now)
     rows = []
     for q in load_questions():
-        started = time.perf_counter()
         rows.append(await run_question(main, db, q, ages, fakes, live=live))
-        if live:
-            await asyncio.sleep(max(0, LIVE_SECONDS_PER_QUESTION - (time.perf_counter() - started)))
     return rows

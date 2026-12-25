@@ -1,4 +1,4 @@
-"""The harness runs the real sync and chat code paths without Gmail, Gemini, or Atlas."""
+"""The harness runs the real sync and chat code paths without Gmail, Claude, or Atlas."""
 
 import asyncio
 from datetime import UTC, datetime
@@ -46,7 +46,7 @@ def test_rows_carry_ranking_facts_and_latency():
     assert next(r for r in rows if r["id"] == "q25-followup-open-email")["ranking"] is None
 
 
-def test_facts_in_prompt_checks_only_the_text_sent_to_gemini():
+def test_facts_in_prompt_checks_only_the_text_sent_to_claude():
     q = {"expect": "found", "expected_facts": ["$145 per term", "Room 12"]}
     assert harness.facts_in_prompt(q, ["Body:\nPottery is  $145 PER\nterm.\n\nQuestion: price?"]) == [True, False]
     assert harness.facts_in_prompt(q, []) == [False, False]  # nothing was sent, so nothing can be answered

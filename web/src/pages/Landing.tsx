@@ -70,7 +70,7 @@ export default function Landing() {
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
             </svg>
             <p className="ls-privacy">
-              We store your emails from the <strong>last 30 days</strong> on our servers so you can search them, and delete older ones automatically. Google's Gemini AI reads parts of your emails to rank results, answer questions, and add labels.
+              We store your emails from the <strong>last 30 days</strong> on our servers so you can search them, and delete older ones automatically. Anthropic's Claude AI reads parts of your emails to rank results, answer questions, and add labels.
             </p>
           </div>
 

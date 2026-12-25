@@ -28,7 +28,7 @@ export default function Privacy() {
         <div className="ls-card ls-doc-card">
           <p className="ls-card-eyebrow">Legal</p>
           <p className="ls-card-title">Privacy Policy</p>
-          <p className="ls-card-sub">Effective date: December 23, 2026</p>
+          <p className="ls-card-sub">Effective date: December 24, 2026</p>
 
           <div className="ls-doc-content">
             <h3>1. Who we are</h3>
@@ -56,17 +56,17 @@ export default function Privacy() {
               service. Mail Sherlock does not send, delete, or modify your Gmail messages.
             </p>
             <p>
-              Google's Gemini API processes some of this data for us. When you ask a question, we send it the
+              Anthropic's Claude API processes some of this data for us. When you ask a question, we send it the
               question, the recent messages in that chat, and the relevant parts of your emails. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
-              Google handles this data under
-              the <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer">Gemini API terms</a>.
+              Anthropic handles this data under
+              its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>.
             </p>
 
             <h3>4. Sharing and advertising</h3>
             <p>
               We do not sell Google user data and we do not use Google user data for advertising. We only
-              share data with service providers that help operate the app, including the Gemini API, or when
+              share data with service providers that help operate the app, including the Claude API, or when
               required by law. We use Google Analytics to count page visits. It does not receive your emails
               or questions.
             </p>

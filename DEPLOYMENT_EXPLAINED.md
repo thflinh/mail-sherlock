@@ -15,7 +15,7 @@ nginx on EC2  (reverse proxy)
   ↓ HTTP (internal)
 FastAPI app on port 8000  (your Python backend)
   ↓
-MongoDB Atlas  +  Google Gemini AI
+MongoDB Atlas  +  Anthropic Claude AI
 ```
 
 Each layer has a specific job. Understanding why each exists is the key to understanding deployment.
@@ -141,7 +141,7 @@ The two-stage approach keeps the final image smaller — the Node.js tools used 
 | Variable | Purpose |
 |---|---|
 | `MONGODB_URI` | Connection string to MongoDB Atlas database |
-| `GEMINI_API_KEY` | API key for Google Gemini AI |
+| `ANTHROPIC_API_KEY` | API key for Anthropic Claude AI |
 | `GOOGLE_CREDENTIALS_JSON` | Google OAuth client credentials (for Gmail login) |
 | `BACKEND_URL` | The app's public URL — used to construct OAuth redirect URIs |
 | `DB_MAIL` | MongoDB database name |

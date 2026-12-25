@@ -19,7 +19,7 @@ Production: **https://mailsherlock.space**
               │  + serves React SPA         │  ← Vite builds to backend/static/
               └────────┬────────────────────┘
                        │
-              MongoDB Atlas   +   Google Gemini AI
+              MongoDB Atlas   +   Anthropic Claude AI
 ```
 
 ---
@@ -145,7 +145,7 @@ It must live at `~/mail-sherlock` — the CI deploy job runs `cd mail-sherlock`.
 ```env
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 DB_MAIL=mail_sherlock
-GEMINI_API_KEY=...
+ANTHROPIC_API_KEY=...
 HF_TOKEN=...
 GOOGLE_CREDENTIALS_JSON={"web":{...}}
 BACKEND_URL=https://mailsherlock.space
@@ -197,7 +197,7 @@ curl -i http://localhost:8000/ready    # expect 200
 
 ### Step 11 — nginx reverse proxy (server)
 
-Use the repo's `nginx.conf` (disables buffering for SSE streaming, 120 s timeouts for Gemini calls):
+Use the repo's `nginx.conf` (disables buffering for SSE streaming, 120 s timeouts for Claude calls):
 
 ```bash
 sudo cp ~/mail-sherlock/nginx.conf /etc/nginx/sites-available/mail-sherlock

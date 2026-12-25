@@ -1,4 +1,4 @@
-"""Strangers can't touch other users' data or spend Gemini quota."""
+"""Strangers can't touch other users' data or spend Claude quota."""
 
 import asyncio
 import json
@@ -27,8 +27,8 @@ def db(monkeypatch):
 
 
 @pytest.fixture
-def gemini_calls(monkeypatch):
-    """Record every question sent to Gemini instead of sending it."""
+def claude_calls(monkeypatch):
+    """Record every question sent to Claude instead of sending it."""
     calls = []
 
     async def understand(question, history=None, today=None):
@@ -77,7 +77,7 @@ def test_seeding_leaves_other_users_alone(db, monkeypatch):
     assert asyncio.run(db["emails"].count_documents({"owner_session": "carol"})) == 1
 
 
-def test_visitor_without_gmail_never_reaches_gemini(db, gemini_calls):
+def test_visitor_without_gmail_never_reaches_claude(db, claude_calls):
     signed_out = TestClient(main.app)
     assert signed_out.post("/chat", json={"messages": [{"role": "user", "content": "Find it"}]}).status_code == 401
     assert signed_out.post("/ask", json={"query": "Find it"}).status_code == 401
@@ -89,12 +89,12 @@ def test_visitor_without_gmail_never_reaches_gemini(db, gemini_calls):
     assert "Connect your Gmail" in "".join(e["text"] for e in events if e["type"] == "token")
     assert events[-1]["type"] == "done"
     assert browser.post("/ask", json={"query": "Find the invoice"}).json()["results"] == []
-    assert gemini_calls == []
+    assert claude_calls == []
 
 
-def test_chat_works_on_seeded_mail_without_gmail(db, gemini_calls, monkeypatch):
+def test_chat_works_on_seeded_mail_without_gmail(db, claude_calls, monkeypatch):
     monkeypatch.setattr(main, "ALLOW_SEED", True)
     browser = TestClient(main.app)
     browser.post("/emails/seed")
     meta = next(e for e in chat(browser, "Find the lease renewal") if e["type"] == "meta")
-    assert meta["results"] and gemini_calls
+    assert meta["results"] and claude_calls

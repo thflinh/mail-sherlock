@@ -42,7 +42,7 @@ from agent import (
     extract_prompt,
     chitchat_prompt,
 )
-from gemini import today_line
+from claude import today_line
 from reader import get_email_for_reader
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, merged_chunk_body_for_query, rebuild_chunks_for_emails
@@ -765,7 +765,7 @@ class ConversationContext(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """Multi-turn chat with mode-routing through the Gemini agent."""
+    """Multi-turn chat with mode-routing through the Claude agent."""
 
     messages: list[ChatMessage]
     top_k: int = 5
@@ -940,11 +940,23 @@ def _latest_user_message(messages: list[ChatMessage]) -> str:
     return ""
 
 
-# Gemini date hints narrow the 30-day window; eligible_filter clamps longer ranges to it.
+# Claude date hints narrow the 30-day window; eligible_filter clamps longer ranges to it.
 _DATE_HINTS = {"last_week": timedelta(days=7), "last_month": timedelta(days=30), "last_year": timedelta(days=365)}
 # Added to a normalized relevance score (top result = 1.0): sender matches rank first unless
 # a non-match is much more relevant. A tuning value, not a measured one.
 _SENDER_BOOST = 0.5
+# A follow-up stays on the email being discussed if that scores at least this share of the best match.
+# On the test mail, look-alikes of the right email came to 0.94 or more, and an email that didn't
+# have the answer to 0.88 or less.
+_STAY_SHARE = 0.92
+
+
+def _is_from(email: dict, sender: str) -> bool:
+    """Whether the email is from the person or company the user named. "me" is the user."""
+    if sender == "me":
+        sender = email.get("accountEmail") or "me"
+    # Addresses have no spaces: "Bluefin Labs" writes from bluefinlabs.example.
+    return "".join(sender.lower().split()) in "".join((email.get("sender") or "").lower().split())
 
 
 async def _semantic_search(
@@ -955,13 +967,15 @@ async def _semantic_search(
     filters: dict | None = None,
     intent: dict | None = None,
     within: list[str] | None = None,
+    discussed: str | None = None,
 ) -> dict:
-    """`within` limits the search to these email IDs."""
+    """`within` limits the search to these email IDs. `discussed` is the email a follow-up is about:
+    it comes first unless another one is clearly a better match."""
     db = get_db()
     connected_accounts = await _list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
     q = query_text.strip()
-    # /ask has no check of its own: without Gmail there is nothing to search, so skip Gemini.
+    # /ask has no check of its own: without Gmail there is nothing to search, so skip Claude.
     if not q or not (connected_accounts or ALLOW_SEED):
         return {"results": [], "gmailAuthEmail": gmail_auth_email, "accounts": connected_accounts}
 
@@ -969,7 +983,7 @@ async def _semantic_search(
         if intent is None:
             intent = await understand_query_async(q, history=history)
 
-        # If Gemini needs clarification, return the question without running a search
+        # If Claude needs clarification, return the question without running a search
         if intent.get("needs_clarification"):
             return {
                 "results": [],
@@ -981,10 +995,10 @@ async def _semantic_search(
 
         search_q = intent.get("search_query") or q
         keywords = [kw.lower() for kw in intent.get("keywords") or []]
-        sender_hint = (intent.get("sender") or "").lower()
+        sender_hint = intent.get("sender") or ""
 
         # Scope, filter chips, and an explicit date range are hard filters: no match, no results.
-        # A sender Gemini inferred only boosts ranking (below), because the guess can be wrong.
+        # A sender Claude inferred only boosts ranking (below), because the guess can be wrong.
         chips = filters or {}
         scope = eligible_filter(
             session_id,
@@ -1025,13 +1039,18 @@ async def _semantic_search(
 
         ranked = await asyncio.to_thread(rank_emails, search_q, encode([search_q])[0], candidates, chunks)
         for email, (score, passage) in zip(candidates, ranked):
-            if sender_hint and sender_hint in (email.get("sender") or "").lower():
+            if sender_hint and _is_from(email, sender_hint):
                 score += _SENDER_BOOST
             email["score"], email["passage"] = round(score, 4), passage
         # The reranker orders the best 15 by reading each one's best chunk.
         pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:15]
 
-        results = await rerank_async(search_q, pre_results, top_k, keywords=keywords)
+        same = next((e for e in pre_results if e["id"] == discussed), None)
+        if same and same["score"] >= _STAY_SHARE * pre_results[0]["score"]:
+            results = [same, *(e for e in pre_results if e is not same)][:top_k]
+        else:
+            # The question, not the search words: only it says who wrote the email ("what did I tell Maya?").
+            results = await rerank_async(intent.get("question") or q, pre_results, top_k, keywords=keywords)
         if logger.isEnabledFor(logging.DEBUG) and results:
             tops = [round(float(x.get("score", 0)), 4) for x in results[:5]]
             logger.debug("semantic_search pre_k=%s top_scores=%s", len(pre_results), tops)
@@ -1104,7 +1123,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
         return
 
     # Acknowledge immediately — keeps nginx alive and gives the browser instant feedback
-    # while understand_query + semantic_search run (can take 3-5s on Gemini free tier).
+    # while understand_query + semantic_search run (can take a few seconds).
     yield _sse({"type": "thinking"})
 
     history = [{"role": m.role, "content": m.content} for m in req.messages[:-1]]
@@ -1115,7 +1134,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
     connected_accounts = await _list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
     if not connected_accounts and not ALLOW_SEED:
-        # Checked before any Gemini call, so visitors without Gmail can't use up the quota.
+        # Checked before any Claude call, so visitors without Gmail can't use up the quota.
         yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": None,
                     "clarification": None, "gmailAuthEmail": None,
                     "accounts": [], "context": None})
@@ -1123,6 +1142,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
         yield _sse({"type": "done"})
         return
     intent = await understand_query_async(query_text, history=history, today=req.today)
+    question = intent.get("question") or query_text  # makes sense without the conversation
 
     if intent.get("needs_clarification"):
         ctx_out = req.context.model_dump() if prior_ok else None
@@ -1171,11 +1191,13 @@ async def _chat_events(req: ChatRequest, session_id: str):
             candidates = await _fetch_emails_by_ids_ordered(db, session_id, shown_ids, connected_accounts)
             summarize_shown = bool(candidates)
         else:
-            tid = (req.active_email_id or "").strip() or req.context.active_email_id
+            discussed = req.context.active_email_id
+            tid = (req.active_email_id or "").strip() or (discussed if mode == "summarize" else None)
             if not tid:
+                # After an answer, "is it coming today?" can need another email about the same order.
                 # After a list, "the onsite one" describes one of the emails in it.
-                sr = await _semantic_search(query_text, session_id, req.top_k,
-                                            filters=filters, intent=intent, within=shown_ids)
+                sr = await _semantic_search(query_text, session_id, req.top_k, filters=filters, intent=intent,
+                                            within=None if discussed else shown_ids, discussed=discussed)
                 candidates = list(sr.get("results") or [])
                 tid = candidates[0]["id"] if candidates else None
         if tid:
@@ -1234,10 +1256,10 @@ async def _chat_events(req: ChatRequest, session_id: str):
             if fetched:
                 email_doc = {**email_doc, "body": fetched}
         top_score = float(candidates[0].get("score", 0)) if candidates else None
-        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, query_text)
+        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, question)
         log_rag_passage_context("answer", str(email_doc.get("id")), pmeta,
                                 top_retrieval_score=top_score, chunk_meta=cmeta)
-        system, user_p, max_tok = answer_prompt(query_text, email_llm)
+        system, user_p, max_tok = answer_prompt(question, email_llm)
         # The email the reply comes from goes first: the page builds its suggestions from it.
         results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
         ctx_dict = _build_chat_context_dict("answer", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
@@ -1261,14 +1283,13 @@ async def _chat_events(req: ChatRequest, session_id: str):
         max_raw = max((len(e.get("body") or "") for e in emails_to_summarize), default=0)
         logger.info("rag_context mode=summarize email_count=%s max_raw_body_len=%s",
                     len(emails_to_summarize), max_raw)
-        system, user_p, max_tok = summarize_prompt(emails_to_summarize, query_text)
+        system, user_p, max_tok = summarize_prompt(emails_to_summarize, question)
         results_for_meta = emails_to_summarize
         ids = [e["id"] for e in emails_to_summarize]
         ctx_dict = _build_chat_context_dict("summarize", shown_ids or ids, ids[0] if len(ids) == 1 else None,
                                             req.top_k, filters)
 
     elif mode == "extract":
-        extract_field = intent.get("extract_field") or "information"
         # preloaded_email is the referenced result (already preferring an explicit ordinal).
         email_doc = preloaded_email
         if not email_doc and (req.active_email_id or "").strip():
@@ -1291,12 +1312,11 @@ async def _chat_events(req: ChatRequest, session_id: str):
             fetched = await _fetch_body_from_gmail(db, session_id, email_doc["id"], email_doc.get("accountEmail", ""))
             if fetched:
                 email_doc = {**email_doc, "body": fetched}
-        passage_q = f"{extract_field} {query_text}"
         top_score = float(candidates[0].get("score", 0)) if candidates else None
-        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, passage_q)
+        email_llm, pmeta, cmeta = await _augment_email_body_for_llm(db, email_doc, question)
         log_rag_passage_context("extract", str(email_doc.get("id")), pmeta,
                                 top_retrieval_score=top_score, chunk_meta=cmeta)
-        system, user_p, max_tok = extract_prompt(extract_field, email_llm)
+        system, user_p, max_tok = extract_prompt(question, email_llm)
         # The email the reply comes from goes first: the page builds its suggestions from it.
         results_for_meta = [email_doc, *(c for c in candidates if c.get("id") != email_doc["id"])]
         ctx_dict = _build_chat_context_dict("extract", shown_ids or [email_doc["id"]], email_doc["id"], req.top_k, filters)
@@ -1311,7 +1331,7 @@ async def _chat_events(req: ChatRequest, session_id: str):
             yield _sse({"type": "done"})
             return
         ctx_dict = _build_chat_context_dict("find", [c["id"] for c in candidates], None, req.top_k, filters)
-        system, user_p, max_tok = find_prompt(query_text, candidates)
+        system, user_p, max_tok = find_prompt(question, candidates)
 
     # Send meta (results + context) before text starts streaming
     yield _sse({"type": "meta", "mode": mode, "results": _results_for_client(results_for_meta),

@@ -9,7 +9,7 @@ import pytest
 from evals import harness
 from fastapi.testclient import TestClient
 
-main = harness.import_main(live=False)  # blanks the database URI and Gemini key before import
+main = harness.import_main(live=False)  # blanks the database URI and Claude key before import
 
 
 def fake_encode(texts: list[str]) -> np.ndarray:

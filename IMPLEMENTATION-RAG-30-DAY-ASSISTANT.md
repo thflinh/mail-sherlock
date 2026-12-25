@@ -1,7 +1,7 @@
 # Sherlock: RAG stage tasks
 
 Date: 2026-11-16  
-Status: Milestone 1 and Stages 0–3 and 5 done. Stage 4 next.
+Status: Milestone 1 and Stages 0–5 done. Next: Stage 6.
 
 This guide implements `PLAN-RAG-30-DAY-ASSISTANT.md` one RAG stage at a time. Target one serving process, 2–3 simultaneous chats, and typically fewer than 500 messages per account; larger sets must still be fully paginated.
 
@@ -54,7 +54,7 @@ Now: pass/fail per question on the top 5 results. Pass/fail can't show whether a
 - [x] Add questions where later stages need them: a 21,000-character digest (one fact past the 80-chunk cap), an HTML-only program guide, a quoted reply thread, a long handbook with a paraphrased fact.
 - [x] Re-record the current code with the new metrics as the stage baseline.
 
-CI runs the harness with fake embeddings to check correctness. Quality numbers come from the local default run (real MiniLM, no Gemini) or `--live`, and are committed to `evals/results/`.
+CI runs the harness with fake embeddings to check correctness. Quality numbers come from the local default run (real MiniLM, no Claude) or `--live`, and are committed to `evals/results/`.
 
 Baseline (`evals/results/2026-11-16-stage0-baseline.json`, 35 questions): 24/35 passed; recall@5 0.962, recall@10 1.000, MRR 0.736, nDCG@10 0.801 over 26 searches; expected facts in the top 3 chunks 20/25. The five fact misses (q11, q31, q32, q33, q35) all sit past the 2,000-character body cut, which is Stage 1's target. Ten of the 11 failing questions have the right email at rank 2–4 (q33 at 8), and answers use only the top email: ranking, not recall, is the main search gap.
 
@@ -161,20 +161,60 @@ Acceptance: unchanged re-sync makes zero embedding calls; a failed replacement i
 
 ## 7. Stage 4 — Query understanding
 
-Done after Stage 5. Now: `agent_search` asks Gemini for mode, filters, sender, date hint, and context reference, with a rule-based fallback.
+One Claude call turns a message into a standalone question, a search query, a mode, a sender, a date hint, and whether it follows up on the email or list shown. Its answer must fit a schema (`agent_search.Intent`); if it doesn't, simple rules take over.
 
-- [ ] Rewrite follow-ups into standalone questions from recent turns; keep Milestone 1's ordinal handling.
-- [ ] Keep exact identifiers (order and tracking numbers) verbatim for BM25.
-- [ ] Multi-query: 2–3 paraphrases, retrieve each, fuse with reciprocal-rank fusion.
-- [ ] HyDE: draft a hypothetical matching email and embed it for the dense branch only.
-- [ ] Skip the model call for deterministic cases (chips only, exact identifiers).
-- [ ] Put each technique behind a flag; measure its delta, added latency, and Gemini calls.
-- [ ] Fix what Stage 5's live run showed: two questions were taken for chitchat ("How do I tell the dentist I'm coming?"), "next week" and "on the weekend" became `date_hint: last_week`, and one clear question got a clarifying question back.
-- [ ] Drop `search_focus` from the prompt. Nothing reads it since Stage 5; it stayed because any prompt change needs a new live run.
+- [x] Follow-ups are rewritten into standalone questions, which the reply prompts use too. Ordinals ("the second one") still pick from the list.
+- [x] A follow-up searches again, and stays on the email being discussed only if that scores at least 0.92 of the best match. "Is it coming today?" after a receipt needs the delivery email.
+- [x] Exact identifiers stay as written in the search query.
+- [x] No Claude call for a message that is only an order or tracking number.
+- [x] Sender: "me" means the user ("what did I tell Maya?"), and "Bluefin Labs" matches `bluefinlabs.example`.
+- [x] Questions are no longer taken for chitchat or answered with a clarifying question, and "next week" no longer hides older mail.
+- [x] `search_focus`, `topic`, and `extract_field` are gone. Replies used to be told only "extract the amount", so "How much is the sign-on bonus?" was answered with the salary.
+- [x] Multi-query and HyDE measured and left out.
+- [x] The reranker reads the standalone question, not the search query. Only the question says who wrote the email ("what did I tell Maya?").
+- [x] Live run with Claude Haiku 5.5, which replaced Gemini during this stage.
+
+20 questions were added for this stage (110 in total, 60 dev / 50 heldout): follow-ups, topic changes, thanks, vague requests, and tracking numbers.
+
+MRR of the options, before rerank, for the 97 questions that search (measured with Gemini 3.5 Flash-Lite):
+
+| | 43 emails | 443 emails | |
+| --- | --- | --- | --- |
+| Raw message | 0.825 | 0.792 | |
+| Old prompt | 0.878 | 0.840 | |
+| Standalone question as the query | 0.852 | 0.843 | |
+| **New prompt's search query** | **0.911** | **0.900** | **kept** |
+| + multi-query, rank fusion | 0.888 | 0.847 | hurts |
+| + multi-query, average vector | 0.904 | 0.881 | hurts |
+| + HyDE | 0.911 | 0.897 | no gain |
+| + HyDE and the question | 0.924 | 0.912 | gain only on heldout, and longer Gemini answers |
+
+- One good search query beat several. The paraphrases drift, and rank fusion gives the drifted ones an equal vote.
+- The new prompt understood 100 of 110 questions fully (mode, sender, date, follow-up); the old one 75. Claude, with the final prompt: 105.
+- Matching senders better adds about 0.045 MRR on both mailbox sizes.
+
+Live, with Claude for understanding and rerank:
+
+| | Passed, of 110 | |
+| --- | --- | --- |
+| No rerank | 93 | |
+| Rerank by the search query | 99–101 | 4 runs |
+| **Rerank by the question** | **101–105** | 10 runs |
+
+- Claude ranks a little differently each time, so compare several runs before trusting a gap of 2 or 3 questions. The saved run is the last one, 101, not the best.
+- On the 90 questions from Stage 3, against the Stage 5 live run with Gemini: passed 77 → 84, heldout 33 → 35 of 40, MRR 0.917 → 0.962, facts that reach the prompt 62 → 69 of 75. The model changed too, so this isn't the prompt alone.
+- A follow-up such as "What does the second one say?" is passed on as "What does this email say?". The reply prompt gets only that email, and Claude used to answer that there was no second one.
+- Understanding takes about 0.8 to 1.1 s and rerank 0.7 to 0.8 s. A whole reply takes about 2.5 s and costs about $0.0006.
+
+Most of the misses left pick the wrong email in the right conversation (Stage 6). Claude also sometimes writes about the user in the third person ("Alex told Maya"), because the reply prompt doesn't say whose mailbox it is (Stage 8).
+
+Not solved: "the one before that" (q93), which works in some runs only. An email open in the reader still answers every question, even one about something else.
+
+Results: `evals/results/2026-12-24-stage4-live.json`, and `-stage4-techniques.json` for the options. The run counts above come from one-off scripts that aren't in the repo. All mail is synthetic.
 
 Model output never supplies ownership or widens the 30-day scope.
 
-Acceptance: each technique's delta committed; only the ones that help stay on.
+Acceptance met: each technique's delta committed; only the ones that help stay on.
 
 ## 8. Stage 5 — Retrieval
 
@@ -222,10 +262,10 @@ Acceptance met: q11–q14 found; scope tests pass; comparison committed against 
 
 ## 9. Stage 6 — Reranking
 
-Now: `agent_search.rerank` asks Gemini to reorder candidates, with a no-key fallback.
+Now: `agent_search.rerank_async` asks Claude to reorder candidates, with a no-key fallback.
 
 - [ ] Local cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`) over the top 20–40 fused chunks.
-- [ ] Compare no reranker, cross-encoder, and Gemini on nDCG@10 and latency.
+- [ ] Compare no reranker, cross-encoder, and Claude on nDCG@10 and latency.
 - [ ] Diversity: MMR or a per-thread cap so near-duplicate replies don't fill the top results.
 
 Acceptance: the chosen option improves dev nDCG@10 without a heldout regression, within the latency target.
@@ -246,7 +286,7 @@ Acceptance: context recall reported; budget respected; no out-of-scope evidence.
 
 ## 11. Stage 8 — Generation and citations
 
-Now: Gemini answers from one email's text, with no citations.
+Now: Claude answers from one email's text, with no citations.
 
 1. Resolve explicit references and validate current scope.
 2. Assemble evidence (Stage 7) with local IDs `S1`, `S2`, …; the server keeps the map to real messages and offsets.
@@ -272,7 +312,7 @@ Not part of the RAG stages. The previous detailed specs are in git history: `git
 - **Modes:** General Search, Job Search, Purchases, Commitments, timelines, comparisons, exhaustive lists with coverage checks.
 - **Operations:** AWS/Atlas cost, OAuth consent and token expiry, memory and ONNX benchmarks, single-writer deploys, backups, `/status` count, `/emails/seed` wiping every user's accounts.
 
-Before inviting real testers: record the Gemini data-sharing decision and verify OAuth behaviour.
+Before inviting real testers: record the Claude data-sharing decision and verify OAuth behaviour.
 
 ## 13. Completion checklist
 
@@ -282,7 +322,7 @@ Before inviting real testers: record the Gemini data-sharing decision and verify
 - [x] Stage 2: structural chunks for synced mail.
 - [x] Stage 3: chunk embeddings reused and repairable; model comparison.
 - [x] Stage 5: hybrid chunk retrieval, with added scores instead of rank fusion.
-- [ ] Stage 4: measured query rewriting techniques.
+- [x] Stage 4: measured query rewriting techniques.
 - [ ] Stage 6: reranker chosen by measurement.
 - [ ] Stage 7: multi-email evidence within a token budget.
 - [ ] Stage 8: validated citations and abstention, with answer metrics.

@@ -1,6 +1,7 @@
-"""Chat replies: failures are shown, follow-ups use the right email, and Gemini gets what it needs."""
+"""Chat replies: failures are shown, follow-ups use the right email, and Claude gets what it needs."""
 
 import asyncio
+import contextlib
 import json
 import threading
 from datetime import UTC, date, datetime
@@ -9,8 +10,8 @@ from types import SimpleNamespace
 
 import agent
 import agent_search
-import gemini
-import google.genai as genai
+import anthropic
+import claude
 import labels
 import pytest
 from evals import harness
@@ -19,35 +20,38 @@ from mongomock_motor import AsyncMongoMockClient
 main = harness.import_main()
 EMAILS = harness.load_emails()
 BODIES = {e["id"]: e.get("text") or e["html"] for e in EMAILS}
-FAIL = RuntimeError("503 from Gemini")
+FAIL = RuntimeError("503 from Claude")
 
 
-class FakeGemini:
-    """Stands in for the Gemini client and records each call.
+class FakeClaude:
+    """Stands in for the async Claude client and records each call.
 
-    Each streamed reply plays the next script: pieces of text, or an exception to raise at that
-    point. There is no blocking `client.models`, so code on the event loop can't use it unnoticed.
+    Each streamed reply plays the next script: pieces of text, or an exception to raise at that point.
     """
 
-    def __init__(self, *scripts, answer="[]"):
-        self.scripts, self.answer, self.calls = list(scripts), answer, []
-        self.aio = SimpleNamespace(models=self)
+    def __init__(self, *scripts):
+        self.scripts, self.calls = list(scripts), []
+        self.messages = self
 
-    async def generate_content_stream(self, **call):
+    @contextlib.asynccontextmanager
+    async def stream(self, **call):
         self.calls.append(call)
         script = self.scripts.pop(0) if self.scripts else ["Fine."]
 
-        async def chunks():
+        async def text_stream():
             for piece in script:
                 if isinstance(piece, Exception):
                     raise piece
-                yield SimpleNamespace(text=piece)
+                yield piece
 
-        return chunks()
+        async def get_final_message():
+            return SimpleNamespace(stop_reason="end_turn")
 
-    async def generate_content(self, **call):
+        yield SimpleNamespace(text_stream=text_stream(), get_final_message=get_final_message)
+
+    async def parse(self, **call):
         self.calls.append(call)
-        return SimpleNamespace(text=self.answer)
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=None)
 
 
 @pytest.fixture
@@ -57,13 +61,13 @@ def chat(monkeypatch):
     asyncio.run(harness.ingest(main, db, EMAILS, datetime.now(UTC)))
     monkeypatch.setattr(main, "get_db", lambda: db)
 
-    def send(question, intent=None, gemini=None, **request):
+    def send(question, intent=None, claude=None, **request):
         async def understand(text, history=None, today=None):
             assert today == req.today
             return {**agent_search._fallback(text), **(intent or {})}
 
         monkeypatch.setattr(main, "understand_query_async", understand)
-        monkeypatch.setattr(agent, "_client", gemini or FakeGemini())
+        monkeypatch.setattr(agent, "_client", claude or FakeClaude())
         req = main.ChatRequest(messages=[{"role": "user", "content": question}], **request)
 
         async def events():
@@ -86,15 +90,15 @@ def meta(events: list[dict]) -> dict:
 
 
 def test_a_reply_that_fails_before_it_starts_is_retried_once(chat):
-    events = chat("Find my refund", gemini=FakeGemini([FAIL], ["Here is ", "your refund."]))
+    events = chat("Find my refund", claude=FakeClaude([FAIL], ["Here is ", "your refund."]))
     assert text(events) == "Here is your refund."
     assert events[-1]["type"] == "done"
 
 
 @pytest.mark.parametrize("script", [[FAIL], []], ids=["raises", "sends-nothing"])
-def test_no_reply_from_gemini_is_an_error_not_a_blank_message(chat, script):
-    fake = FakeGemini(script, script)
-    events = chat("Find my refund", gemini=fake)
+def test_no_reply_from_claude_is_an_error_not_a_blank_message(chat, script):
+    fake = FakeClaude(script, script)
+    events = chat("Find my refund", claude=fake)
     assert len(fake.calls) == 2
     assert text(events) == ""
     assert meta(events)["results"]  # the emails were found, so the page can still list them
@@ -102,14 +106,14 @@ def test_no_reply_from_gemini_is_an_error_not_a_blank_message(chat, script):
 
 
 def test_a_reply_that_fails_halfway_is_not_answered_twice(chat):
-    fake = FakeGemini(["The interview is on ", FAIL], ["The interview is on Tuesday."])
-    events = chat("When is my interview?", {"mode": "answer"}, gemini=fake)
+    fake = FakeClaude(["The interview is on ", FAIL], ["The interview is on Tuesday."])
+    events = chat("When is my interview?", {"mode": "answer"}, claude=fake)
     assert text(events) == "The interview is on "
     assert events[-1]["type"] == "error"
 
 
 def test_chitchat_shows_an_error_too(chat):
-    events = chat("Hello", {"mode": "chitchat"}, gemini=FakeGemini([FAIL], [FAIL]))
+    events = chat("Hello", {"mode": "chitchat"}, claude=FakeClaude([FAIL], [FAIL]))
     assert events[-1]["type"] == "error"
 
 
@@ -169,18 +173,41 @@ def test_the_one_that_fits_is_found_among_the_emails_shown(chat):
     assert reply["context"]["active_email_id"] in context["result_ids"]
 
 
-def test_a_follow_up_to_an_answer_stays_on_that_email(chat):
-    intent = {"mode": "extract", "uses_prior_context": True, "context_ref": "active"}
-    reply = meta(chat("And when is that?", intent, context=shown(active="acme-04")))
-    assert reply["context"]["active_email_id"] == "acme-04"
+FOLLOW_UP = {"mode": "answer", "uses_prior_context": True, "context_ref": "active"}
+
+
+def test_a_follow_up_moves_on_only_when_another_email_is_clearly_better(chat, monkeypatch):
+    """After "what did I pay for the monitor?", "is it coming today?" needs the delivery email."""
+    def answered_from(discussed: str, scores: dict[str, float], **request) -> str:
+        monkeypatch.setattr(main, "rank_emails", lambda _query, _vec, emails, _chunks: [
+            (scores.get(e["id"], 0.0), "") for e in emails])
+        reply = meta(chat("Is it coming today?", {**FOLLOW_UP, **request.pop("intent", {})},
+                          context=shown(active=discussed), **request))
+        assert reply["results"][0]["id"] == reply["context"]["active_email_id"]
+        return reply["context"]["active_email_id"]
+
+    assert answered_from("order-04", {"order-05": 1.0, "order-04": 0.85}) == "order-05"
+    assert answered_from("order-04", {"order-05": 1.0, "order-04": 0.95}) == "order-04"  # a look-alike
+    assert answered_from("lease-old", {"order-05": 1.0}) == "order-05"  # expired since it was discussed
+    # An open email, or a request about the email itself, stays put whatever scores best.
+    assert answered_from("order-04", {"order-05": 1.0}, active_email_id="order-04") == "order-04"
+    assert answered_from("order-04", {"order-05": 1.0}, intent={"mode": "summarize"}) == "order-04"
+
+
+def test_replies_are_written_for_the_rewritten_question(chat):
+    question = "How much is the signing bonus at Bluefin Labs?"
+    for mode in ("answer", "extract", "summarize", "find"):
+        fake = FakeClaude()
+        chat("And the bonus?", {"mode": mode, "question": question, "search_query": "bluefin offer bonus"}, claude=fake)
+        assert question in fake.calls[0]["messages"][0]["content"], mode
 
 
 def test_summarize_them_covers_every_email_shown(chat):
     intent = {"mode": "summarize", "uses_prior_context": True, "context_ref": "all"}
-    fake = FakeGemini()
-    reply = meta(chat("Summarize them", intent, gemini=fake, context=shown(), active_email_id="acme-04"))
+    fake = FakeClaude()
+    reply = meta(chat("Summarize them", intent, claude=fake, context=shown(), active_email_id="acme-04"))
     assert [r["id"] for r in reply["results"]] == LIST
-    assert fake.calls[0]["contents"].count("--- Email") == 3
+    assert fake.calls[0]["messages"][0]["content"].count("--- Email") == 3
     assert reply["context"]["active_email_id"] is None
 
 
@@ -195,26 +222,26 @@ def test_ordinals_count_in_the_list_the_user_last_saw(chat):
 
 def test_the_email_named_is_the_one_the_answer_came_from(chat):
     """The open email is used even when search doesn't return it, and the reply has to say so."""
-    fake = FakeGemini()
+    fake = FakeClaude()
     reply = meta(chat("What does the refund say?", {"mode": "answer", "search_query": "refund order"},
-                      gemini=fake, active_email_id="parking-01"))
-    assert "Parking permit renewal reminder" in fake.calls[0]["contents"]
+                      claude=fake, active_email_id="parking-01"))
+    assert "Parking permit renewal reminder" in fake.calls[0]["messages"][0]["content"]
     assert reply["context"]["active_email_id"] == "parking-01"
     assert reply["results"][0]["id"] == "parking-01"
 
 
-# ── What Gemini receives ──────────────────────────────────────────────────────
+# ── What Claude receives ──────────────────────────────────────────────────────
 
 
 @pytest.mark.parametrize("mode", ["find", "answer", "summarize", "extract", "chitchat"])
 def test_every_reply_knows_the_users_date(chat, mode):
-    fake = FakeGemini()
-    chat("What is due tomorrow?", {"mode": mode}, gemini=fake, today="2026-12-31")
-    assert "Thursday, December 31, 2026" in fake.calls[0]["config"]["system_instruction"]
+    fake = FakeClaude()
+    chat("What is due tomorrow?", {"mode": mode}, claude=fake, today="2026-12-31")
+    assert "Thursday, December 31, 2026" in fake.calls[0]["system"]
 
 
-def test_one_model_and_json_output_everywhere(monkeypatch):
-    fake = FakeGemini()
+def test_every_call_uses_the_shared_settings_and_a_schema(monkeypatch):
+    fake = FakeClaude()
     monkeypatch.setattr(agent, "_client", fake)
     monkeypatch.setattr(agent_search, "_client", fake)
     candidates = [{"id": "a", "subject": "a", "score": 0.5}, {"id": "b", "subject": "b", "score": 0.4}]
@@ -226,45 +253,136 @@ def test_one_model_and_json_output_everywhere(monkeypatch):
             pass
 
     asyncio.run(scenario())
-    assert "Thursday, December 31, 2026" in fake.calls[0]["config"]["system_instruction"]
+    assert "Thursday, December 31, 2026" in fake.calls[0]["system"]
 
     label_calls = []
-    sync_models = SimpleNamespace(generate_content=lambda **call: label_calls.append(call) or SimpleNamespace(text="[[]]"))
-    monkeypatch.setattr(labels, "_client", SimpleNamespace(models=sync_models))
+    messages = SimpleNamespace(parse=lambda **call: label_calls.append(call))
+    monkeypatch.setattr(labels, "_client", SimpleNamespace(messages=messages))
     labels.assign_labels_bulk([{"subject": "Zebra", "snippet": "crossing"}])
 
     understand, rerank, reply, label = [*fake.calls, *label_calls]
-    assert {c["model"] for c in (understand, rerank, reply, label)} == {gemini.MODEL}
-    for call in (understand, rerank, label):
-        assert call["config"]["response_mime_type"] == "application/json"
-    assert not any("temperature" in c["config"] for c in (understand, rerank, reply, label))
+    for call in (understand, rerank, reply, label):
+        assert claude.SETTINGS.items() <= call.items() and "temperature" not in call
+    assert understand["output_format"] is agent_search.Intent
+    assert "output_format" in rerank and "output_format" in label and "output_format" not in reply
 
 
-def test_a_busy_gemini_is_asked_again(monkeypatch):
-    """Without a retry, one 503 while reading "summarize the second one" turns it into a new search."""
-    intent = '{"mode": "summarize", "uses_prior_context": true, "context_ref": "second"}'
-    answers = [(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}}),
-               (200, {"candidates": [{"content": {"parts": [{"text": intent}]}}]})]
+def test_labels_go_to_the_emails_they_are_for(monkeypatch):
+    def label(answer: list[list[str]]) -> list[list[str]]:
+        parse = lambda **_: SimpleNamespace(stop_reason="end_turn", parsed_output=SimpleNamespace(labels=answer))  # noqa: E731
+        monkeypatch.setattr(labels, "_client", SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+        emails = [{"subject": s, "snippet": "-"} for s in ("Zebra", "Your invoice", "Giraffe")]  # a rule knows invoices
+        labels.assign_labels_bulk(emails)
+        return [e["smartLabels"] for e in emails]
 
-    class Google(BaseHTTPRequestHandler):
+    assert label([["school"], ["work", "zoo"]]) == [["school"], ["finance"], ["work"]]
+    assert label([["school"]]) == [[], ["finance"], []]  # one is missing, so nobody knows whose this is
+
+
+@contextlib.contextmanager
+def api(monkeypatch, *answers):
+    """The real Anthropic library, talking to a local server that plays these (status, body) answers."""
+    answers, requests = list(answers), []
+
+    class Anthropic(BaseHTTPRequestHandler):
         def do_POST(self):
-            self.rfile.read(int(self.headers["Content-Length"]))
+            requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
             status, body = answers.pop(0)
+            events = isinstance(body, list)
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", "text/event-stream" if events else "application/json")
             self.end_headers()
-            self.wfile.write(json.dumps(body).encode())
+            lines = [f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in body] if events else [json.dumps(body)]
+            self.wfile.write("".join(lines).encode())
 
         def log_message(self, *_args):
             pass
 
-    with HTTPServer(("127.0.0.1", 0), Google) as server:
+    with HTTPServer(("127.0.0.1", 0), Anthropic) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        options = gemini.HTTP_OPTIONS.model_copy(update={"base_url": f"http://127.0.0.1:{server.server_port}"})
-        monkeypatch.setattr(agent_search, "_client", genai.Client(api_key="test", http_options=options))
-        understood = asyncio.run(agent_search.understand_query_async("Summarize the second one"))
+        client = anthropic.AsyncAnthropic(api_key="test", base_url=f"http://127.0.0.1:{server.server_port}")
+        monkeypatch.setattr(agent_search, "_client", client)
+        monkeypatch.setattr(agent, "_client", client)
+        yield requests
         server.shutdown()
-    assert understood["context_ref"] == "second" and not answers
+    assert not answers
+
+
+def message(text: str | None, stop_reason: str = "end_turn") -> dict:
+    # Claude thinks first, so the text isn't the first block.
+    content = [{"type": "thinking", "thinking": "", "signature": "s"}] + ([{"type": "text", "text": text}] if text else [])
+    return {"id": "m", "type": "message", "role": "assistant", "model": "claude-haiku-5-5", "content": content,
+            "stop_reason": stop_reason, "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1}}
+
+
+INTENT = {**agent_search._fallback("x"), "mode": "summarize", "uses_prior_context": True, "context_ref": "second"}
+BUSY = (529, {"type": "error", "error": {"type": "overloaded_error", "message": "Overloaded"}})
+
+
+def test_a_busy_claude_is_asked_again(monkeypatch):
+    """Without a retry, one 529 while reading "summarize the second one" turns it into a new search."""
+    with api(monkeypatch, BUSY, (200, message(json.dumps(INTENT)))):
+        understood = asyncio.run(agent_search.understand_query_async("Summarize the second one"))
+    assert understood == INTENT
+
+
+@pytest.mark.parametrize("answer", [
+    message(None), message("Sure! Here it is:"), message('{"mode": "answer"}'), message(json.dumps({**INTENT, "mode": "delete"})),
+    message(json.dumps(INTENT), "refusal"), message(json.dumps(INTENT), "max_tokens"),
+], ids=["empty", "not-json", "fields-missing", "unknown-mode", "declined", "cut-off"])
+def test_an_unusable_answer_from_claude_falls_back_to_a_plain_search(monkeypatch, answer):
+    with api(monkeypatch, (200, answer)):
+        understood = asyncio.run(agent_search.understand_query_async("When is my interview?"))
+    assert understood == agent_search._fallback("When is my interview?")
+
+
+def test_claude_gets_a_conversation_it_accepts(monkeypatch):
+    """The page sends its own greeting first, and a reply that failed is empty. Claude refuses both."""
+    greeting = {"role": "assistant", "content": "Hi! I'm your Sherlock assistant."}
+    asked = [{"role": "user", "content": "Where is my order?"}, {"role": "assistant", "content": "It shipped."}]
+    with api(monkeypatch, (200, message(json.dumps(INTENT)))) as requests:
+        asyncio.run(agent_search.understand_query_async(
+            "When?", history=[greeting, *asked, {"role": "assistant", "content": " "}]))
+        assert agent_search._fallback("LO-58213") == asyncio.run(
+            agent_search.understand_query_async("LO-58213", history=[greeting]))  # makes no call
+    assert requests[0]["messages"] == [*asked, {"role": "user", "content": "When?"}]
+
+
+def streamed(*pieces: str, stop_reason: str = "end_turn") -> list[dict]:
+    start = {**message(None), "content": [], "stop_reason": None}
+    return [{"type": "message_start", "message": start},
+            {"type": "content_block_start", "index": 0, "content_block": {"type": "text", "text": ""}},
+            *({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": p}} for p in pieces),
+            {"type": "content_block_stop", "index": 0},
+            {"type": "message_delta", "delta": {"stop_reason": stop_reason, "stop_sequence": None}, "usage": {"output_tokens": 1}},
+            {"type": "message_stop"}]
+
+
+def test_replies_stream_and_a_declined_one_is_an_error(monkeypatch):
+    async def reply():
+        return [piece async for piece in agent.stream_call("system", "user")]
+
+    with api(monkeypatch, (200, streamed("On ", "Tuesday."))):
+        assert asyncio.run(reply()) == ["On ", "Tuesday."]
+    with api(monkeypatch, (200, streamed("On ", stop_reason="refusal"))), pytest.raises(RuntimeError, match="refusal"):
+        asyncio.run(reply())
+
+
+def understand(monkeypatch, text: str, **options) -> tuple[dict, list]:
+    fake = FakeClaude()
+    monkeypatch.setattr(agent_search, "_client", fake)
+    return asyncio.run(agent_search.understand_query_async(text, **options)), fake.calls
+
+
+def test_a_message_that_is_only_a_number_is_searched_without_asking_claude(monkeypatch):
+    for number in ("LO-58213", "#58213", "1Z999AA10123456784"):
+        intent, calls = understand(monkeypatch, number)
+        assert not calls and intent["mode"] == "find" and intent["search_query"] == number
+    for other in ("thanks", "2025", "Is LO-58213 late?"):
+        assert len(understand(monkeypatch, other)[1]) == 1, other
+    # After "which order do you mean?", a number is an answer to that.
+    history = [{"role": "user", "content": "Where is my order?"}, {"role": "assistant", "content": "Which one?"}]
+    assert len(understand(monkeypatch, "LO-58213", history=history)[1]) == 1
 
 
 def test_a_long_email_is_summarized_whole():

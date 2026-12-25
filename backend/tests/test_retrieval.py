@@ -149,16 +149,29 @@ def test_a_sender_in_the_question_moves_their_mail_up(db):
     assert [e["id"] for e in search("a hello from maya")] == ["from-maya", "about-maya"]
 
 
-def test_the_reranker_reads_the_best_chunk(db, monkeypatch):
+def test_senders_are_matched_the_way_people_name_them(db):
+    def first(sender: str) -> str:
+        intent = {"search_query": "budget plan", "sender": sender}
+        return asyncio.run(main._semantic_search("budget plan", ME, 10, intent=intent))["results"][0]["id"]
+
+    store(db, "sam", "Budget plan", "The budget plan: the budget plan is ready.")
+    store(db, "mine", "Budget plan", "The budget plan looks fine.", sender=f"T <{MY_ADDRESS}>")
+    store(db, "bluefin", "Budget plan", "We got the budget plan.", sender="Jobs <jobs@bluefinlabs.example>")
+    # "What did I say about the budget?" is about the user's own mail.
+    assert [first(s) for s in ("", "me", "Bluefin Labs")] == ["sam", "mine", "bluefin"]
+
+
+def test_the_reranker_reads_the_question_and_the_best_chunk(db, monkeypatch):
     store(db, "long", "Monthly notes", f"{FILLER}\n\nThe garage door code is 7731.")
     store(db, "decoy", "Garage", "The garage is closed.")
     prompts = []
 
-    async def generate_content(contents, **_):
-        prompts.append(contents)
-        return SimpleNamespace(text="[0, 1]")
+    async def parse(messages, **_):
+        prompts.append(messages[0]["content"])
+        return SimpleNamespace(stop_reason="end_turn", parsed_output=SimpleNamespace(ids=[1, 1, 9]))
 
-    models = SimpleNamespace(generate_content=generate_content)
-    monkeypatch.setattr(agent_search, "_client", SimpleNamespace(aio=SimpleNamespace(models=models)))
-    asyncio.run(main._semantic_search("garage door code", ME, intent={"keywords": ["garage"]}))
-    assert len(prompts) == 1 and "7731" in prompts[0]
+    monkeypatch.setattr(agent_search, "_client", SimpleNamespace(messages=SimpleNamespace(parse=parse)))
+    intent = {"question": "What did I say the code was?", "search_query": "garage door code", "keywords": ["garage"]}
+    result = asyncio.run(main._semantic_search("And the code?", ME, intent=intent))
+    assert len(prompts) == 1 and intent["question"] in prompts[0] and "7731" in prompts[0]
+    assert [e["id"] for e in result["results"]] == ["decoy", "long"]  # Claude's order, without its slips

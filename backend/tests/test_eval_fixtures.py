@@ -38,7 +38,7 @@ def test_questions_reference_existing_emails():
 def test_expectations_are_consistent():
     for q in QUESTIONS:
         assert q["split"] in {"dev", "heldout"}, q["id"]
-        assert q["expect"] in {"found", "empty", "clarify", "unanswerable"}, q["id"]
+        assert q["expect"] in {"found", "empty", "clarify", "chitchat", "unanswerable"}, q["id"]
         assert bool(q["relevant_ids"]) == (q["expect"] == "found"), q["id"]
 
 
@@ -50,7 +50,8 @@ def test_expected_answers_are_inside_the_window():
 
 def test_filters_and_intents_use_known_fields():
     filter_fields = set(main.FilterOptions.model_fields)
-    intent_fields = set(agent_search._fallback("x"))
+    intent_fields = set(agent_search.Intent.model_fields)
+    assert set(agent_search._fallback("x")) == intent_fields
     for q in QUESTIONS:
         assert set(q.get("filters", {})) <= filter_fields, q["id"]
         assert set(q.get("intent", {})) <= intent_fields, q["id"]
