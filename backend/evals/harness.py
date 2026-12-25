@@ -14,6 +14,16 @@ questions.jsonl   one question per line: id, split (dev|heldout), category, ques
                   expect (found|empty|clarify|chitchat|unanswerable), relevant_ids, and optional
                   forbidden_ids, filters, intent, history, position, context_ids,
                   open_email_id, expected_facts (exact text quoted from a relevant email).
+task_emails.json  more messages, for the task test only, so the search results above don't change.
+                  Same fields, with `sent` (a fixed date) instead of age_days.
+tasks.jsonl       what the user has to do, one conversation per line: thread, split, category,
+                  tasks, waiting (things the user asked for in a sent email).
+
+Each task has quotes, as [email id, exact text]. It starts with the first one's email, and any of
+them counts as its source. `due` lists the dates that count as right (null: no date is also right);
+without `due` it has none. `time` is the clock time as written. It's over once the `ended_by` email
+arrives, and after `maybe_ended_by` both answers are right. A new deadline is a new task. `optional`
+tasks are right to show and right to leave out. `kind: "event"` is an appointment, not a task.
 
 A question with `history` is a follow-up. Its first message runs for real, and the context the app
 returns is sent back with the question, as the page does. `position` says which email in that list
@@ -67,6 +77,7 @@ TOP_K = 5  # results the app shows; pass/fail is judged on these
 RANK_DEPTH = 10  # ranking metrics look this deep
 FACT_CHUNKS = 3  # the fact check looks at this many top chunks
 ANSWER_MODES = {"answer", "extract"}
+TASK_NOW = datetime(2026, 12, 25, 12, tzinfo=UTC)  # fixed, so "by Friday" is always the same day
 
 
 def import_main(live: bool = False):
@@ -86,9 +97,25 @@ def load_emails() -> list[dict]:
     return json.loads((EVALS_DIR / "emails.json").read_text(encoding="utf-8"))
 
 
-def load_questions() -> list[dict]:
-    lines = (EVALS_DIR / "questions.jsonl").read_text(encoding="utf-8").splitlines()
+def _load_lines(name: str) -> list[dict]:
+    lines = (EVALS_DIR / name).read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines if line.strip()]
+
+
+def load_questions() -> list[dict]:
+    return _load_lines("questions.jsonl")
+
+
+def load_task_emails() -> list[dict]:
+    """The messages for the task test, with their age at TASK_NOW."""
+    extra = json.loads((EVALS_DIR / "task_emails.json").read_text(encoding="utf-8"))
+    for e in extra:
+        e["age_days"] = (TASK_NOW - datetime.fromisoformat(e["sent"])) / timedelta(days=1)
+    return load_emails() + extra
+
+
+def load_tasks() -> list[dict]:
+    return _load_lines("tasks.jsonl")
 
 
 # ── Fake Gmail ────────────────────────────────────────────────────────────────

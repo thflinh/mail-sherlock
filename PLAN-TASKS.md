@@ -1,0 +1,66 @@
+# Plan: tasks, waiting for a reply, calendar
+
+Date: 2026-12-25  
+Status: step 1 done. Next: step 2.
+
+**Goal:** open the app and see what you have to do, by when, and why, without asking.
+
+A new **Today** tab in the sidebar shows:
+
+- **To do:** each task with its deadline, the reason, and the sentence from the email that says so. Click it to open the email, tick it when it's done, or remove it if it's wrong.
+- **Waiting for a reply:** people who owe you an answer. An answer *you* owe is a task ("Tell Lena whether you're in"), so it's under To do and isn't listed twice.
+- **Add to calendar:** one click on any task with a date.
+
+## How it works
+
+```text
+sync finds new mail (every 10 minutes while signed in, as now)
+  -> skip Gmail's Promotions and Social mail         no Claude
+  -> one Claude call per conversation with new mail  the only cost
+  -> check the answer, save it in MongoDB            no Claude
+Today tab reads the saved tasks                      no Claude
+```
+
+**Why per conversation:** one email can't show that a task is finished. The insurance company asks for a receipt, and your reply sends it. Claude gets the conversation and its open tasks, and returns:
+
+| Field | Meaning |
+| --- | --- |
+| New tasks | What, why, due date, the email's own words for the date ("next Wednesday"), and a quote |
+| Finished tasks | Which open tasks the new mail shows are done |
+| Waiting | What you asked for in a sent email and haven't got an answer to |
+
+Saved tasks are never rewritten, so one you ticked doesn't come back. When a deadline moves, the old task is closed and a new one is added.
+
+## Rules
+
+- **No invented tasks:** a task is saved only if its quote is really in the email.
+- **You decide:** the app never sends, pays, or deletes anything. A fake email can still create a fake task, so every task shows its sender.
+- **Cost limit:** at most 100 calls per user per day, newest mail first. If some mail is still unchecked, the tab says so.
+- **A failed call never stops the sync.** That mail is checked again next time.
+
+## Cost
+
+About $0.0003 per conversation, so around **$0.10 per user per month** for 500 emails, half of them promotions. The first sync of 30 days costs about the same, once. These are estimates; step 2 measures them.
+
+## Steps
+
+One commit each.
+
+1. ~~**Test set (free).**~~ Done. 59 conversations, 26 of them new, with the answers written by hand: 41 tasks to find, 17 appointments, 11 replies the user is waiting for, and 24 conversations with no task or appointment. The hard cases include deadlines that move, tasks that a reply finishes, a request to someone else, ads that say "Action required", a phishing email, and an email that gives orders to AI assistants. Half is for tuning (`dev`), half only for reporting (`heldout`). Files: `backend/evals/tasks.jsonl` and `task_emails.json`; the format is explained in `harness.py`.
+2. **Find tasks (paid test, about $0.03 per run).** New `backend/tasks.py`, called after each sync. Also save who each email was sent to, which the app needs to show who owes you a reply.
+   - Done when: at least 90% of the tasks are found, at most 10% of the tasks shown are wrong, and 95% of the dates are right.
+   - In the same commit: "Delete my data" removes tasks, and the privacy page is updated.
+3. **Today tab.** Overdue, today, this week, later, no date. Tick, remove, open the email.
+4. **Waiting for a reply.** A short list in the same tab. Someone appears on it after 3 days without an answer.
+5. **Calendar.** A button that saves to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
+6. **Try it on real mail** for a week, and turn each mistake into a test.
+
+## Decisions
+
+1. **Off until the user turns it on** (decided 2026-12-25). Today Claude sees a short preview of some new emails, and full text only when you ask a question. This feature sends it the text of most new mail automatically, so it needs a yes.
+2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 31 days, but a deadline can be later. A task without a date goes when its email does. Deleting the email in Gmail always deletes its tasks.
+3. **Open: show appointments too?** An interview or a dentist visit isn't a task, but you'd want to see it, and it's what a calendar button is most useful for. Suggested: yes. The test set already marks them separately.
+
+## Later
+
+Unsubscribe suggestions, bills and subscriptions, job applications, and deliveries. Most of them can use the same Claude call.
