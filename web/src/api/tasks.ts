@@ -1,0 +1,44 @@
+import { apiFetch } from "./http";
+
+export type TaskStatus = "open" | "done" | "removed";
+
+export interface Task {
+  id: string;
+  kind: "task" | "appointment";
+  what: string;
+  why: string | null;
+  due: string | null; // YYYY-MM-DD
+  time: string | null; // HH:MM
+  quote: string;
+  sender: string;
+  email_id: string;
+}
+
+export interface TaskList {
+  on: boolean;
+  unchecked: number; // emails that still have to be checked
+  tasks: Task[]; // only open ones
+}
+
+export async function getTasks(): Promise<TaskList> {
+  const res = await apiFetch("/tasks");
+  if (!res.ok) throw new Error(`Failed to load tasks (${res.status})`);
+  return (await res.json()) as TaskList;
+}
+
+async function send(method: string, path: string, body: unknown): Promise<void> {
+  const res = await apiFetch(path, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`Failed to save (${res.status})`);
+}
+
+export function setTaskFinding(on: boolean): Promise<void> {
+  return send("PUT", "/tasks/setting", { on });
+}
+
+export function setTaskStatus(id: string, status: TaskStatus): Promise<void> {
+  return send("PATCH", `/tasks/${id}`, { status });
+}

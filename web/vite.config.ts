@@ -15,6 +15,7 @@ export default defineConfig({
       "/connect":    "http://localhost:8000",
       "/oauth":      "http://localhost:8000",
       "/status":     "http://localhost:8000",
+      "/tasks":      "http://localhost:8000",
       "/health":     "http://localhost:8000",
       "/ready":      "http://localhost:8000",
     },

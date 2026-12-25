@@ -46,10 +46,10 @@
 .db-nav-links { display: flex; gap: 2px; }
 
 .db-nav-link {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
   padding: 5px 11px;
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
@@ -57,12 +57,12 @@
 .db-nav-link.active { color: var(--primary); background: var(--primary-soft); font-weight: 600; }
 
 .db-btn-connect {
-  font-size: 13px;
+  font-size: 15px;
   color: #fff;
   background: var(--primary);
   border: none;
   padding: 7px 14px;
-  border-radius: 18px;
+  border-radius: 24px;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -73,12 +73,12 @@
 .db-btn-connect:hover { background: var(--primary-hover); }
 
 .db-btn-add-mailbox {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--primary);
   background: var(--surface);
   border: 0.5px solid var(--accent);
   padding: 7px 14px;
-  border-radius: 18px;
+  border-radius: 24px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -100,7 +100,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   cursor: pointer;
   border: none;
@@ -132,7 +132,7 @@
 }
 
 .db-sidebar-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--muted2);
   letter-spacing: 0.08em;
@@ -146,8 +146,8 @@
   align-items: center;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 13px;
+  border-radius: 12px;
+  font-size: 15px;
   color: var(--muted);
   cursor: pointer;
   margin-bottom: 2px;
@@ -170,8 +170,8 @@
   align-items: flex-start;
   gap: 8px;
   padding: 7px 10px;
-  border-radius: 8px;
-  font-size: 11.5px;
+  border-radius: 12px;
+  font-size: 13.5px;
   color: var(--text);
   cursor: default;
   margin-bottom: 4px;
@@ -193,17 +193,17 @@
   overflow-wrap: anywhere;
   word-break: break-word;
 }
-.db-acc-count { font-size: 11px; color: var(--muted2); }
+.db-acc-count { font-size: 13px; color: var(--muted2); }
 
 .db-add-acc {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--primary);
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 12px;
   margin-top: 4px;
   transition: background 0.13s;
   text-decoration: none;
@@ -212,7 +212,7 @@
 .db-add-acc:hover { background: var(--bg); }
 
 .db-acc-active { flex: 1; min-width: 0; }
-.db-acc-meta { font-size: 11px; color: var(--muted2); margin-top: 1px; }
+.db-acc-meta { font-size: 13px; color: var(--muted2); margin-top: 1px; }
 
 .db-switch-btn {
   display: flex;
@@ -220,12 +220,12 @@
   gap: 6px;
   width: 100%;
   padding: 7px 10px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--primary);
   background: transparent;
   border: 0.5px solid var(--accent);
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
   font-family: inherit;
   margin-top: 4px;
@@ -247,7 +247,7 @@
 .db-modal {
   background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 16px;
+  border-radius: 22px;
   width: 360px;
   box-shadow: 0 16px 48px rgba(155, 114, 207, 0.18);
   overflow: hidden;
@@ -259,14 +259,14 @@
   padding: 16px 18px 12px;
   border-bottom: 0.5px solid var(--border);
 }
-.db-modal-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.db-modal-title { font-size: 16px; font-weight: 600; color: var(--text); }
 .db-modal-close {
   background: transparent;
   border: none;
   cursor: pointer;
   color: var(--muted);
   padding: 2px;
-  border-radius: 6px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -277,7 +277,7 @@
 
 .db-modal-account {
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: 16px;
   background: var(--bg);
   border: 0.5px solid transparent;
   transition: border-color 0.13s;
@@ -290,27 +290,27 @@
   margin-bottom: 8px;
 }
 .db-modal-acc-info { flex: 1; min-width: 0; }
-.db-modal-acc-email { font-size: 12.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.db-modal-acc-meta { font-size: 11px; color: var(--muted2); margin-top: 1px; }
+.db-modal-acc-email { font-size: 14.5px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.db-modal-acc-meta { font-size: 13px; color: var(--muted2); margin-top: 1px; }
 .db-modal-badge {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: #0F6E56;
   background: rgba(15, 110, 86, 0.1);
   padding: 2px 7px;
-  border-radius: 6px;
+  border-radius: 10px;
   flex-shrink: 0;
 }
 .db-modal-sync-btn {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--primary);
   background: var(--primary-soft);
   border: none;
-  border-radius: 7px;
+  border-radius: 12px;
   padding: 5px 10px;
   cursor: pointer;
   font-family: inherit;
@@ -319,31 +319,31 @@
 .db-modal-sync-btn:hover { background: var(--accent-soft); }
 .db-modal-sync-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .db-modal-switch-to-btn {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
   background: transparent;
   border: 0.5px solid var(--border2);
-  border-radius: 7px;
+  border-radius: 12px;
   padding: 5px 10px;
   cursor: pointer;
   font-family: inherit;
   transition: color 0.13s, border-color 0.13s, background 0.13s;
 }
 .db-modal-switch-to-btn:hover { color: var(--primary); border-color: var(--accent); background: var(--primary-soft); }
-.db-modal-error { font-size: 11.5px; color: #A32D2D; padding: 4px 0; }
+.db-modal-error { font-size: 13.5px; color: #A32D2D; padding: 4px 0; }
 .db-modal-switch-to-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .db-modal-divider { height: 0.5px; background: var(--border); margin: 8px 0; }
 .db-modal-add-acc {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--primary);
   text-decoration: none;
   padding: 6px 4px;
-  border-radius: 7px;
+  border-radius: 12px;
   transition: background 0.13s;
 }
 .db-modal-add-acc:hover { background: var(--primary-soft); }
@@ -362,24 +362,29 @@
 
 .db-topbar {
   flex-shrink: 0;
-  padding: 18px 28px 0;
+  padding: 24px 32px 0;
 }
 
 .db-topbar-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .db-topbar-h1 {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--text);
+  font-family: var(--serif);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: -0.8px;
+  color: var(--ink);
 }
+.db-topbar-h1 em { color: var(--primary); text-transform: capitalize; }
 
 .db-topbar-sub {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted2);
   margin-top: 4px;
   line-height: 1.45;
@@ -387,12 +392,12 @@
 }
 
 .db-new-conv {
-  font-size: 12px;
-  color: #bbb;
+  font-size: 14px;
+  color: var(--muted2);
   background: transparent;
   border: 0.5px solid var(--border2);
   padding: 6px 14px;
-  border-radius: 14px;
+  border-radius: 22px;
   cursor: pointer;
   font-family: inherit;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
@@ -408,13 +413,14 @@
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-  padding: 12px 28px 0;
+  padding: 12px 32px 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 
 .db-msg-row {
+  animation: db-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
   display: flex;
   gap: 10px;
   align-items: flex-end;
@@ -430,7 +436,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -445,28 +451,28 @@
 
 .db-bubble {
   max-width: 72%;
-  padding: 11px 15px;
-  border-radius: 18px;
-  font-size: 13px;
+  padding: 15px 20px;
+  border-radius: 24px;
+  font-size: 16px;
   line-height: 1.55;
 }
 .db-bubble.ai {
   background: var(--surface);
   border: 0.5px solid var(--border);
   color: var(--text);
-  border-radius: 18px 18px 18px 4px;
+  border-radius: 24px 24px 24px 4px;
 }
 .db-bubble.user {
   background: var(--primary);
   color: #fff;
-  border-radius: 18px 18px 4px 18px;
+  border-radius: 24px 24px 4px 24px;
 }
 .db-bubble > span {
   white-space: pre-wrap;
 }
 .db-bubble-ts {
-  font-size: 11px;
-  color: #bbb;
+  font-size: 13px;
+  color: var(--muted2);
   margin-top: 6px;
 }
 .db-bubble.user .db-bubble-ts {
@@ -485,7 +491,7 @@
   display: block;
   background: var(--bg);
   border: 0.5px solid #edd8ef;
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px 12px;
   cursor: pointer;
   transition: border-color 0.15s;
@@ -503,22 +509,22 @@
   margin-bottom: 3px;
 }
 .db-rc-from {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
 .db-rc-date {
-  font-size: 10px;
-  color: #ccc;
+  font-size: 12px;
+  color: var(--muted2);
 }
 .db-rc-subj {
-  font-size: 12px;
-  color: #444;
+  font-size: 14px;
+  color: var(--text2);
   margin-bottom: 3px;
 }
 .db-rc-snip {
-  font-size: 11px;
-  color: #aaa;
+  font-size: 13px;
+  color: var(--muted2);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -526,8 +532,10 @@
 }
 /* Up to four lines of the text a reply quotes from the email. */
 .db-rc-quote {
-  font-size: 11px;
-  color: #777;
+  font-family: var(--serif);
+  font-size: 18px;
+  line-height: 1.35;
+  color: var(--muted);
   font-style: italic;
   overflow: hidden;
   display: -webkit-box;
@@ -540,10 +548,10 @@
   padding: 0 4px;
   margin: 0 2px;
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--primary-soft);
   color: #534ab7;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-family: inherit;
   line-height: 15px;
@@ -564,16 +572,16 @@ button.db-cite:hover {
   flex-wrap: wrap;
 }
 .db-rc-tag {
-  font-size: 10px;
+  font-size: 12px;
   padding: 2px 8px;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .db-rc-acc {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  font-size: 10px;
-  color: #bbb;
+  font-size: 12px;
+  color: var(--muted2);
 }
 .db-rc-dot {
   width: 5px;
@@ -592,9 +600,9 @@ button.db-cite:hover {
   background: var(--primary-soft);
   color: #534ab7;
   border: 0.5px solid var(--accent);
-  border-radius: 14px;
+  border-radius: 22px;
   padding: 5px 12px;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -636,7 +644,7 @@ button.db-cite:hover {
 /* ── Bottom input bar ──────────────────────────── */
 .db-input-bar {
   flex-shrink: 0;
-  padding: 14px 28px 18px;
+  padding: 16px 32px 20px;
   border-top: 0.5px solid var(--border);
   background: var(--surface);
 }
@@ -647,35 +655,37 @@ button.db-cite:hover {
   gap: 10px;
   background: var(--bg);
   border: 1.5px solid var(--accent);
-  border-radius: 26px;
-  padding: 10px 16px;
+  border-radius: 32px;
+  padding: 11px 12px 11px 24px;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 .db-input-wrap:focus-within {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
+  box-shadow: 0 0 0 5px var(--primary-soft);
 }
 .db-input-wrap input {
   flex: 1;
+  min-width: 0;
   border: none;
   background: transparent;
-  font-size: 14px;
+  font-size: 17px;
   font-family: inherit;
   color: var(--text);
   outline: none;
 }
 .db-input-wrap input::placeholder {
-  color: #ccc;
+  color: var(--muted2);
 }
 
 .db-mic-btn {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #ccc;
+  color: var(--muted2);
   padding: 4px;
   display: flex;
   align-items: center;
-  border-radius: 8px;
+  border-radius: 12px;
   transition: color 0.15s;
 }
 .db-mic-btn:hover {
@@ -686,18 +696,19 @@ button.db-cite:hover {
   background: var(--primary);
   color: #fff;
   border: none;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background 0.15s;
+  transition: background 0.15s, transform 0.3s var(--spring);
 }
 .db-send-btn:hover:not(:disabled) {
   background: var(--primary-hover);
+  transform: scale(1.08) rotate(-8deg);
 }
 .db-send-btn:disabled {
   background: #cbb4e8;
@@ -708,11 +719,11 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: 14px;
   color: #534ab7;
   background: var(--primary-soft);
   border: 0.5px solid var(--accent);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 5px 10px;
   margin-bottom: 8px;
   overflow: hidden;
@@ -732,7 +743,7 @@ button.db-cite:hover {
   border: none;
   color: var(--muted2);
   cursor: pointer;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
   padding: 0 2px;
   flex-shrink: 0;
@@ -740,7 +751,7 @@ button.db-cite:hover {
 .db-reading-banner-close:hover { color: #534ab7; }
 
 .db-input-hint {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted2);
   text-align: center;
   margin-top: 7px;
@@ -757,7 +768,7 @@ button.db-cite:hover {
 }
 .db-sm {
   background: var(--primary-soft);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 10px;
   text-align: center;
 }
@@ -767,7 +778,7 @@ button.db-cite:hover {
   color: var(--primary);
 }
 .db-sm-l {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--primary);
   margin-top: 1px;
 }
@@ -778,13 +789,13 @@ button.db-cite:hover {
 
 .db-page-header { margin-bottom: 20px; }
 .db-page-header h1 { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
-.db-page-header p  { font-size: 13px; color: var(--muted2); }
+.db-page-header p  { font-size: 15px; color: var(--muted2); }
 
 /* ── Search bar ────────────────────────────────── */
 .db-search-wrap {
   background: var(--surface);
   border: 1.5px solid var(--accent);
-  border-radius: 28px;
+  border-radius: 32px;
   padding: 11px 18px;
   display: flex;
   align-items: center;
@@ -800,7 +811,7 @@ button.db-cite:hover {
   flex: 1;
   border: none;
   background: transparent;
-  font-size: 14px;
+  font-size: 16px;
   font-family: inherit;
   color: var(--text);
   outline: none;
@@ -811,9 +822,9 @@ button.db-cite:hover {
   background: var(--primary);
   color: #fff;
   border: none;
-  border-radius: 18px;
+  border-radius: 24px;
   padding: 7px 20px;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
   transition: background 0.15s;
@@ -833,10 +844,10 @@ button.db-cite:hover {
 .db-chip {
   background: var(--surface);
   border: 0.5px solid var(--border2);
-  border-radius: 16px;
+  border-radius: 22px;
   padding: 5px 12px;
   max-width: 100%;
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted);
   cursor: pointer;
   transition: border-color 0.13s, color 0.13s, background 0.13s;
@@ -865,12 +876,12 @@ button.db-cite:hover {
 .db-stat {
   background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 14px 16px;
 }
 
 .db-stat-num { font-size: 22px; font-weight: 700; color: var(--primary); margin-bottom: 2px; }
-.db-stat-label { font-size: 12px; color: var(--muted2); }
+.db-stat-label { font-size: 14px; color: var(--muted2); }
 
 /* ── Results ───────────────────────────────────── */
 .db-results-header {
@@ -881,7 +892,7 @@ button.db-cite:hover {
 }
 
 .db-results-title {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.06em;
@@ -889,7 +900,7 @@ button.db-cite:hover {
 }
 
 .db-results-sort {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted2);
   display: flex;
   align-items: center;
@@ -902,7 +913,7 @@ button.db-cite:hover {
 .db-result-card {
   background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 12px;
+  border-radius: 18px;
   padding: 14px 16px;
   display: flex;
   gap: 12px;
@@ -926,7 +937,7 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   flex-shrink: 0;
 }
@@ -940,24 +951,24 @@ button.db-cite:hover {
   margin-bottom: 3px;
 }
 
-.db-rfrom  { font-size: 13px; font-weight: 600; color: var(--text); }
-.db-rmeta  { font-size: 11px; color: var(--muted2); display: flex; align-items: center; gap: 5px; }
+.db-rfrom  { font-size: 15px; font-weight: 600; color: var(--text); }
+.db-rmeta  { font-size: 13px; color: var(--muted2); display: flex; align-items: center; gap: 5px; }
 .db-racc   { display: flex; align-items: center; gap: 4px; }
 .db-racc-dot { width: 6px; height: 6px; border-radius: 50%; }
-.db-rsubj  { font-size: 13px; color: var(--text2); margin-bottom: 3px; }
-.db-rsnip  { font-size: 12px; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.db-rsubj  { font-size: 15px; color: var(--text2); margin-bottom: 3px; }
+.db-rsnip  { font-size: 14px; color: var(--muted2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 .db-rtags  { display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap; }
-.db-rtag   { font-size: 11px; font-weight: 600; padding: 2px 9px; border-radius: 8px; }
-.db-rscore { font-size: 12px; font-weight: 700; color: var(--primary); margin-left: 2px; }
+.db-rtag   { font-size: 13px; font-weight: 600; padding: 2px 9px; border-radius: 12px; }
+.db-rscore { font-size: 14px; font-weight: 700; color: var(--primary); margin-left: 2px; }
 
 .db-error {
   background: #FEF2F2;
   border: 1px solid #FECACA;
   color: #DC2626;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 10px 14px;
-  font-size: 13px;
+  font-size: 15px;
   margin-bottom: 12px;
 }
 
@@ -970,7 +981,7 @@ button.db-cite:hover {
   align-items: center;
   gap: 12px;
 }
-.db-empty p { font-size: 14px; }
+.db-empty p { font-size: 16px; }
 
 /* ── Sync controls ─────────────────────────────── */
 .db-sync-btn {
@@ -980,12 +991,12 @@ button.db-cite:hover {
   width: 100%;
   margin-top: 8px;
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--primary);
   background: var(--primary-soft);
   border: 0.5px solid var(--accent);
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
   transition: background 0.15s;
 }
@@ -993,32 +1004,32 @@ button.db-cite:hover {
 .db-sync-btn:disabled { opacity: 0.6; cursor: default; }
 
 .db-sync-ok {
-  font-size: 11px;
+  font-size: 13px;
   color: #0F6E56;
   margin-top: 6px;
   padding: 4px 8px;
   background: #E1F5EE;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .db-sync-err {
-  font-size: 11px;
+  font-size: 13px;
   color: #DC2626;
   margin-top: 6px;
   padding: 4px 8px;
   background: #FEF2F2;
   border: 0.5px solid #FECACA;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 .db-sync-reauth {
-  font-size: 11px;
+  font-size: 13px;
   color: #92400E;
   margin-top: 6px;
   padding: 6px 8px;
   background: #FFFBEB;
   border: 0.5px solid #FCD34D;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .db-sync-reauth-link {
   color: #92400E;
@@ -1045,7 +1056,7 @@ button.db-cite:hover {
   width: 64px;
   height: 64px;
   background: var(--primary-soft);
-  border-radius: 16px;
+  border-radius: 22px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1059,7 +1070,7 @@ button.db-cite:hover {
 }
 
 .db-onboard p {
-  font-size: 14px;
+  font-size: 16px;
   color: var(--muted);
   line-height: 1.6;
 }
@@ -1070,8 +1081,8 @@ button.db-cite:hover {
   background: var(--primary);
   color: #fff;
   border: none;
-  border-radius: 20px;
-  font-size: 14px;
+  border-radius: 26px;
+  font-size: 16px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
@@ -1091,7 +1102,7 @@ button.db-cite:hover {
 }
 
 .db-onboard-hint {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--muted2);
 }
 
@@ -1106,7 +1117,7 @@ button.db-cite:hover {
   right: 0;
   background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 10px;
+  border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.12);
   min-width: 220px;
   max-width: min(320px, calc(100vw - 32px));
@@ -1115,7 +1126,7 @@ button.db-cite:hover {
 }
 
 .db-avatar-menu-h {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -1124,7 +1135,7 @@ button.db-cite:hover {
 }
 
 .db-avatar-email {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--text);
   padding: 4px 14px;
   line-height: 1.35;
@@ -1149,7 +1160,7 @@ button.db-cite:hover {
   width: 100%;
   text-align: left;
   padding: 9px 14px;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text);
   background: transparent;
   border: none;
@@ -1186,7 +1197,7 @@ button.db-cite:hover {
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #ccc;
+  color: var(--muted2);
   padding: 2px 4px;
   border-radius: 4px;
   display: flex;
@@ -1199,7 +1210,7 @@ button.db-cite:hover {
 
 /* ── Open in Gmail label on cards ──────────────── */
 .db-rc-gmail-link {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--primary);
   margin-left: auto;
@@ -1221,7 +1232,7 @@ button.db-cite:hover {
 
 /* ── No-account helper text ────────────────────── */
 .db-acc-empty {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted2);
   padding: 4px 10px 8px;
   line-height: 1.5;
@@ -1235,9 +1246,9 @@ button.db-cite:hover {
 .db-label-unread   { background: rgba(155,114,207,0.08); color: #9B72CF; }
 
 /* ── Result card helpers ───────────────────────── */
-.db-rc-attach { font-size: 12px; }
+.db-rc-attach { font-size: 14px; }
 .db-rc-open-hint {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--primary);
   margin-left: auto;
@@ -1277,7 +1288,7 @@ button.db-cite:hover {
   color: var(--muted);
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1287,7 +1298,7 @@ button.db-cite:hover {
 .db-reader-close:hover { background: var(--bg); color: var(--text); }
 
 .db-reader-title {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--muted2);
   text-transform: uppercase;
@@ -1302,10 +1313,11 @@ button.db-cite:hover {
 }
 
 .db-reader-subject {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.4;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--ink);
+  line-height: 1.15;
   margin-bottom: 8px;
 }
 
@@ -1318,7 +1330,7 @@ button.db-cite:hover {
 }
 
 .db-reader-from {
-  font-size: 12.5px;
+  font-size: 14.5px;
   color: var(--text);
   font-weight: 500;
   flex: 1;
@@ -1328,7 +1340,7 @@ button.db-cite:hover {
 }
 
 .db-reader-date {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted2);
   flex-shrink: 0;
   padding-top: 1px;
@@ -1352,11 +1364,11 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: var(--muted);
   background: var(--bg);
   border: 0.5px solid var(--border);
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 5px 10px;
 }
 
@@ -1370,7 +1382,7 @@ button.db-cite:hover {
 
 .db-reader-attach-size {
   color: var(--muted2);
-  font-size: 10px;
+  font-size: 12px;
   flex-shrink: 0;
 }
 
@@ -1387,12 +1399,12 @@ button.db-cite:hover {
   flex: 1;
   border: none;
   background: #fff;
-  border-radius: 6px;
+  border-radius: 10px;
   min-height: 500px;
 }
 
 .db-reader-text {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.68;
   color: var(--text);
   white-space: pre-wrap;
@@ -1423,7 +1435,7 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted2);
   min-width: 480px;
   padding: 0 24px;
@@ -1438,9 +1450,11 @@ button.db-cite:hover {
   padding: 0;
 }
 .db-logo-wordmark {
-  font-size: 21px;
-  font-weight: 600;
-  color: var(--text);
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 400;
+  letter-spacing: -0.4px;
+  color: var(--ink);
 }
 .db-account-pill {
   position: absolute;
@@ -1463,19 +1477,30 @@ button.db-cite:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
+  font-size: 14px;
 }
 .db-account-pill-caret { color: var(--muted2); }
 
-.db-sidebar { width: 230px; padding: 12px; }
-.db-sidebar-tabrail {
-  border-bottom: 0.5px solid var(--border);
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+/* Two columns: the icons, and the panel they open. */
+.db-sidebar {
+  width: 316px;
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 64px minmax(0, 1fr);
 }
-.db-sidebar-tabrow { display: flex; align-items: center; gap: 6px; }
+.db-sidebar-tabrail {
+  grid-row: 1 / -1;
+  border-right: 0.5px solid var(--border);
+  padding-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
 .db-sidebar-tabbtn {
-  width: 30px; height: 30px; border-radius: 8px;
+  width: 44px; height: 44px; border-radius: 16px;
+  transition: background 0.2s, color 0.2s, transform 0.3s var(--spring);
   border: none; background: transparent; cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -1484,39 +1509,45 @@ button.db-cite:hover {
 }
 .db-sidebar-tabbtn.active { background: var(--primary-soft); }
 .db-sidebar-tabbtn.active svg { color: var(--primary); }
-.db-sidebar-tablabel { font-size: 12px; color: var(--muted); margin-left: 2px; }
-.db-sidebar-panel { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.db-sidebar-tabbtn:hover { color: var(--primary); transform: scale(1.08); }
+.db-sidebar-tabbtn svg { width: 20px; height: 20px; }
+.db-sidebar-tablabel { font-family: var(--serif); font-size: 28px; line-height: 1.1; color: var(--ink); padding: 24px 16px 14px; }
+.db-sidebar-panel { min-height: 0; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; animation: db-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-sidebar-panel > * { flex-shrink: 0; }
 .db-side-search {
   border: 0.5px solid var(--border2);
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 9px 10px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
 }
 .db-side-list { display: flex; flex-direction: column; gap: 6px; }
 .db-side-item {
   border: 0.5px solid var(--border);
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: 16px;
   text-align: left;
-  padding: 8px 9px;
+  padding: 12px 14px;
   cursor: pointer;
+  transition: border-color 0.2s, transform 0.3s var(--spring);
 }
+.db-side-item:hover { border-color: var(--accent); transform: translateX(3px); }
 .db-side-item.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
-.db-side-item-title { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.db-side-item-meta { font-size: 10px; color: var(--muted2); margin-top: 2px; }
-.db-side-empty, .db-side-empty-hero { font-size: 11px; color: var(--muted2); text-align: center; padding: 12px 8px; }
+.db-side-item-title { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-side-item-meta { font-size: 12px; color: var(--muted2); margin-top: 2px; }
+.db-side-empty, .db-side-empty-hero { font-size: 13px; color: var(--muted2); text-align: center; padding: 12px 8px; }
 
-.db-side-cal-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.db-side-cal-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
 .db-side-cal-head button { border: none; background: transparent; color: var(--muted); cursor: pointer; }
 .db-side-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.db-side-cal-dow { font-size: 10px; color: var(--muted2); text-align: center; text-transform: uppercase; }
+.db-side-cal-dow { font-size: 12px; color: var(--muted2); text-align: center; text-transform: uppercase; }
 .db-side-cal-day {
-  border: none; background: transparent; border-radius: 7px; min-height: 24px; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: var(--text);
+  border: none; background: transparent; border-radius: 50%; min-height: 32px; cursor: pointer; transition: background 0.15s;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; color: var(--text);
 }
-.db-side-cal-day.out { color: #b7b7b7; }
+.db-side-cal-day:hover { background: var(--primary-soft); }
+.db-side-cal-day.out { color: var(--muted2); }
 .db-side-cal-day.today { background: var(--primary-soft); color: var(--primary); }
 .db-side-cal-day.sel { background: var(--primary); color: #fff; }
 .db-side-cal-day em { width: 4px; height: 4px; border-radius: 50%; background: currentColor; margin-top: 2px; }
@@ -1524,7 +1555,7 @@ button.db-cite:hover {
 .db-side-event {
   border: 0.5px solid var(--border);
   background: var(--surface);
-  border-radius: 9px;
+  border-radius: 14px;
   padding: 7px;
   display: flex;
   gap: 8px;
@@ -1545,7 +1576,7 @@ button.db-cite:hover {
   border: none;
   background: transparent;
   color: var(--muted2);
-  border-radius: 8px;
+  border-radius: 12px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -1567,25 +1598,229 @@ button.db-cite:hover {
   border: 0.5px solid var(--border);
   background: var(--surface);
   color: var(--muted2);
-  border-radius: 8px;
+  border-radius: 12px;
   width: 24px;
   cursor: pointer;
 }
 .db-side-add-event {
   width: 100%;
   border: 1px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: 16px;
   background: transparent;
   color: var(--primary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   padding: 8px 10px;
   cursor: pointer;
 }
 .db-side-event-main { display: flex; flex-direction: column; }
-.db-side-event-main strong { font-size: 11px; font-weight: 600; color: var(--text); }
-.db-side-event-main small { font-size: 10px; color: var(--muted2); }
-.db-side-history-group { font-size: 10px; font-weight: 700; color: var(--muted2); text-transform: uppercase; }
+.db-side-event-main strong { font-size: 13px; font-weight: 600; color: var(--text); }
+.db-side-event-main small { font-size: 12px; color: var(--muted2); }
+.db-side-history-group { font-size: 12px; font-weight: 700; color: var(--muted2); text-transform: uppercase; }
+
+/* ── Chat | Today ──────────────────────────────── */
+.db-view-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex-shrink: 0;
+  padding: 5px;
+  border: 1px solid var(--border2);
+  border-radius: 999px;
+  background: var(--surface);
+}
+.db-view-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 5px 50% 5px 5px;
+  border-radius: 999px;
+  background: var(--ink);
+  transition: transform 0.4s var(--spring);
+}
+.db-view-tabs.today::before { transform: translateX(100%); }
+.db-view-tabs button {
+  position: relative;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 22px;
+  transition: color 0.25s;
+}
+.db-view-tabs button[aria-pressed="true"] { color: #fff; }
+
+/* ── Today ─────────────────────────────────────── */
+.db-today { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 32px 0; display: flex; flex-direction: column; gap: 24px; }
+.db-today > * { flex-shrink: 0; }
+.db-today section { display: flex; flex-direction: column; gap: 12px; color: var(--ink); }
+.db-today section.overdue { color: #a32d2d; }
+
+/* Each group of dates is headed like a cancelled letter: a postmark with its dates, and the machine's waves. */
+.db-today-head { display: flex; align-items: center; gap: 18px; }
+.db-today-head h2 {
+  font-family: var(--serif);
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.6px;
+  animation: db-rise 0.5s 0.12s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-postmark { width: 74px; height: 74px; flex-shrink: 0; transform: rotate(-9deg); animation: db-stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+.db-postmark circle { fill: none; stroke: currentColor; }
+.db-postmark text { fill: currentColor; text-anchor: middle; font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
+.db-postmark .big { font-family: var(--serif); font-size: 34px; font-weight: 400; letter-spacing: -0.5px; }
+.db-waves { display: none; }
+@supports (mask-composite: intersect) {
+  .db-waves {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    height: 34px;
+    background: currentColor;
+    opacity: 0.4;
+    mask:
+      linear-gradient(90deg, #000 30%, transparent),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='34' fill='none' stroke='%23000' stroke-width='1.6'%3E%3Cpath d='M0 7q12-8 24 0t24 0M0 17q12-8 24 0t24 0M0 27q12-8 24 0t24 0'/%3E%3C/svg%3E") 0 0 / 48px 34px repeat-x;
+    mask-composite: intersect;
+    animation: db-ink 0.9s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .db-waves.moving { animation: db-drift 1.6s linear infinite; }
+}
+
+.db-today-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 26px;
+  padding: 16px 20px;
+  animation: db-rise 0.5s calc(var(--i) * 45ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: border-color 0.2s, box-shadow 0.25s, translate 0.35s var(--spring), opacity 0.3s;
+}
+.db-today-item:not(.closed):hover { border-color: var(--accent); box-shadow: 0 12px 32px rgba(61, 42, 92, 0.1); translate: 0 -3px; }
+.db-today-item > input, .db-today-item > svg { width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; }
+.db-today-item > svg { padding: 6px; background: var(--primary-soft); color: var(--ink); }
+.db-today-item > input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--accent);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.35s var(--spring);
+}
+.db-today-item > input:hover { background: var(--primary-soft); border-color: var(--primary); transform: scale(1.1); }
+.db-today-item > input:checked { background: var(--primary); border-color: var(--primary); }
+.db-today-item > input::before {
+  content: "";
+  width: 13px;
+  height: 7px;
+  margin-top: -4px;
+  border: solid #fff;
+  border-width: 0 0 2.5px 2.5px;
+  rotate: -45deg;
+  clip-path: inset(-2px 100% -2px -2px);
+  transition: clip-path 0.3s 0.05s ease-out;
+}
+.db-today-item > input:checked::before { clip-path: inset(-2px); }
+
+.db-today-main {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+}
+.db-today-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
+.db-today-title strong {
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text);
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 56% / 0 1.5px;
+  transition: background-size 0.35s ease-out, color 0.2s;
+}
+.db-today-when { border-radius: 999px; padding: 3px 14px; background: var(--primary-soft); color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.overdue .db-today-when { background: #fbeaea; color: #a32d2d; }
+.db-today-more { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s, visibility 0.35s; }
+.db-today-more > span { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 3px; }
+.db-today-more > span::before { content: ""; height: 1px; }
+/* The email's own words are in serif; what Sherlock says is not. */
+.db-today-main q {
+  font-family: var(--serif);
+  font-size: 20px;
+  line-height: 1.3;
+  font-style: italic;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.db-today-main small { font-size: 14px; color: var(--muted); }
+.db-today-remove, .db-today-undo, .db-today-off { border: none; background: transparent; color: var(--muted); font-size: 15px; }
+.db-today-remove { flex-shrink: 0; width: 32px; height: 32px; margin-top: -2px; padding-bottom: 3px; border-radius: 50%; font-size: 24px; line-height: 1; transition: background 0.2s, color 0.2s, transform 0.35s var(--spring); }
+.db-today-remove:hover { background: #fbeaea; color: #a32d2d; transform: rotate(90deg); }
+.db-today-undo { color: var(--ink); font-weight: 700; padding: 3px 6px; animation: db-rise 0.3s both; }
+.db-today-item.closed { opacity: 0.65; }
+.db-today-item.closed strong { background-size: 100% 1.5px; }
+.db-today-item.closed .db-today-more { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
+.db-today-off { align-self: center; padding: 6px 6px 14px; text-decoration: underline; }
+
+.db-today-note { display: flex; align-items: center; gap: 18px; font-size: 16px; color: var(--ink); background: var(--primary-soft); border-radius: 22px; padding: 14px 22px; }
+.db-today-empty { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 48px 8px; color: var(--ink); font-family: var(--serif); font-size: 32px; }
+.db-today-offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  max-width: 680px;
+  padding: 32px 36px;
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  background: var(--surface);
+  font-size: 17px;
+  color: var(--text2);
+  animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.db-today-offer .db-today-head { align-self: stretch; justify-content: space-between; color: var(--ink); }
+.db-today-offer strong { font-family: var(--serif); font-size: 36px; font-weight: 400; line-height: 1.1; letter-spacing: -0.5px; }
+.db-today-offer a { color: var(--ink); text-decoration: underline; }
+.db-today-offer button { font-size: 17px; font-weight: 600; padding: 12px 28px; transition: background 0.2s, transform 0.3s var(--spring); }
+.db-today-offer button:hover { background: var(--primary-hover); transform: scale(1.04); }
+
+@keyframes db-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes db-stamp { from { opacity: 0; transform: rotate(6deg) scale(1.9); } 60% { opacity: 1; transform: rotate(-11deg) scale(0.94); } }
+@keyframes db-ink { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes db-drift { to { mask-position: 0 0, 48px 0; } }
+
+.db * { scrollbar-width: thin; scrollbar-color: var(--accent-soft) transparent; }
+.db :is(button, a, input):focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.db .db-input-wrap input:focus-visible { outline: none; } /* its box shows the focus */
+
+@media (max-width: 768px) {
+  .db-today { padding: 4px 16px 0; gap: 24px; }
+  .db-today-head { gap: 14px; }
+  .db-today-head h2 { font-size: 32px; }
+  .db-postmark { width: 66px; height: 66px; }
+  .db-today-item { gap: 12px; padding: 16px; border-radius: 24px; }
+  .db-today-offer { padding: 26px 22px; }
+}
+@media (max-width: 480px) {
+  .db-today { padding: 4px 12px 0; }
+  .db-view-tabs button { font-size: 15px; padding: 7px 14px; }
+  .db-input-wrap { padding-left: 18px; }
+  .db-input-wrap input { font-size: 16px; text-overflow: ellipsis; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db *, .db *::before { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
 
 .db-input-bar { border-top: none; background: transparent; }
 .db-input-wrap {
@@ -1598,13 +1833,14 @@ button.db-cite:hover {
 .db-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
 .db-reader-topbar, .db-reader-header, .db-reader-body, .db-reader-loading, .db-reader-empty {
-  min-width: 360px;
+  min-width: 400px;
 }
+.db-reader-header, .db-reader-body { animation: db-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 .db-event-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.24);
+  background: rgba(61, 42, 92, 0.28);
   backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
@@ -1612,17 +1848,18 @@ button.db-cite:hover {
   z-index: 650;
 }
 .db-event-modal {
-  width: 360px;
-  background: rgba(255, 255, 255, 0.94);
+  width: 440px;
+  background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: 32px;
+  padding: 26px 28px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 14px;
+  animation: db-popup-in 0.28s var(--spring) both;
 }
 .db-event-modal-head { display: flex; align-items: center; justify-content: space-between; }
-.db-event-modal-head h3 { margin: 0; font-size: 14px; }
+.db-event-modal-head h3 { margin: 0; font-family: var(--serif); font-size: 32px; font-weight: 400; line-height: 1.1; color: var(--ink); }
 .db-event-modal-close {
   border: none;
   background: transparent;
@@ -1633,22 +1870,22 @@ button.db-cite:hover {
 }
 .db-event-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .db-event-field { display: flex; flex-direction: column; gap: 4px; }
-.db-event-field span { font-size: 11px; color: var(--muted2); }
+.db-event-field span { font-size: 13px; color: var(--muted2); }
 .db-event-field input,
 .db-event-field textarea {
   border: 0.5px solid var(--border2);
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 8px 10px;
   background: rgba(255, 255, 255, 0.8);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 14px;
 }
 .db-event-error {
-  font-size: 11px;
+  font-size: 13px;
   color: #dc2626;
   background: #fef2f2;
   border: 0.5px solid #fecaca;
-  border-radius: 7px;
+  border-radius: 12px;
   padding: 6px 8px;
 }
 .db-event-actions { display: flex; justify-content: flex-end; gap: 8px; }
@@ -1656,7 +1893,7 @@ button.db-cite:hover {
 .db-event-submit {
   border-radius: 999px;
   padding: 6px 12px;
-  font-size: 12px;
+  font-size: 14px;
   cursor: pointer;
   font-family: inherit;
 }
@@ -1693,8 +1930,8 @@ button.db-cite:hover {
 .db-onboard-popup {
   background: var(--surface);
   border: 0.5px solid var(--border);
-  border-radius: 18px;
-  width: 360px;
+  border-radius: 32px;
+  width: 440px;
   box-shadow: 0 20px 60px rgba(155, 114, 207, 0.22);
   overflow: hidden;
   animation: db-popup-in 0.28s cubic-bezier(0.34, 1.36, 0.64, 1) both;
@@ -1709,12 +1946,12 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 18px 14px;
+  padding: 18px 26px 16px;
   border-bottom: 0.5px solid var(--border);
 }
 
 .db-onboard-popup-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--text);
   letter-spacing: 0.01em;
@@ -1736,7 +1973,7 @@ button.db-cite:hover {
 .db-onboard-popup-close:hover { background: var(--border2); color: var(--text); }
 
 .db-onboard-popup-body {
-  padding: 24px 22px 20px;
+  padding: 26px 26px 22px;
   min-height: 210px;
 }
 
@@ -1754,14 +1991,16 @@ button.db-cite:hover {
 }
 
 .db-onboard-slide-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--ink);
   margin-bottom: 8px;
 }
 
 .db-onboard-slide-desc {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--muted);
   line-height: 1.55;
   margin-bottom: 14px;
@@ -1775,10 +2014,10 @@ button.db-cite:hover {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   padding: 5px 11px;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .db-onboard-status-row.is-syncing {
   background: var(--primary-soft);
@@ -1811,12 +2050,12 @@ button.db-cite:hover {
 }
 
 .db-onboard-retry {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--primary);
   background: var(--primary-soft);
   border: none;
-  border-radius: 5px;
+  border-radius: 10px;
   padding: 2px 8px;
   cursor: pointer;
   font-family: inherit;
@@ -1829,12 +2068,12 @@ button.db-cite:hover {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: #fff;
   background: var(--primary);
   border: none;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 7px 16px;
   cursor: pointer;
   font-family: inherit;
@@ -1853,10 +2092,10 @@ button.db-cite:hover {
 }
 
 .db-onboard-example {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--primary);
   background: var(--primary-soft);
-  border-radius: 7px;
+  border-radius: 12px;
   padding: 5px 10px;
   font-style: italic;
 }
@@ -1867,7 +2106,7 @@ button.db-cite:hover {
   gap: 10px;
   background: var(--bg);
   border: 0.5px solid var(--border2);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 8px 14px;
   margin-top: 4px;
 }
@@ -1878,7 +2117,7 @@ button.db-cite:hover {
   border-radius: 50%;
   background: var(--accent-soft);
   color: #72243e;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -1886,7 +2125,7 @@ button.db-cite:hover {
 }
 
 .db-onboard-hint-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--text);
 }
@@ -1896,7 +2135,7 @@ button.db-cite:hover {
   align-items: center;
   gap: 7px;
   margin-top: 18px;
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: var(--muted2);
   cursor: pointer;
   user-select: none;
@@ -1914,7 +2153,7 @@ button.db-cite:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 18px 16px;
+  padding: 14px 26px 18px;
   border-top: 0.5px solid var(--border);
 }
 
@@ -1968,9 +2207,9 @@ button.db-cite:hover {
 .db-onboard-nav-btn.primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
 .db-onboard-nav-btn.done {
   width: auto;
-  border-radius: 16px;
+  border-radius: 22px;
   padding: 0 16px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   font-family: inherit;
 }
@@ -1980,13 +2219,13 @@ button.db-cite:hover {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--muted);
   background: transparent;
   border: 0.5px solid var(--border2);
   padding: 6px 14px;
-  border-radius: 14px;
+  border-radius: 22px;
   cursor: pointer;
   font-family: inherit;
   transition: color 0.15s, border-color 0.15s, background 0.15s;
@@ -2020,7 +2259,7 @@ button.db-cite:hover {
   border-radius: 50%;
   background: #a32d2d;
   color: #fff;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -2032,7 +2271,7 @@ button.db-cite:hover {
   background: var(--bg);
   border: 0.5px solid var(--border2);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   display: flex;
   align-items: center;
@@ -2057,7 +2296,7 @@ button.db-cite:hover {
   background: transparent;
   cursor: pointer;
   color: var(--muted);
-  border-radius: 8px;
+  border-radius: 12px;
   flex-shrink: 0;
   transition: background 0.13s, color 0.13s;
 }
@@ -2073,19 +2312,16 @@ button.db-cite:hover {
 
   /* Sidebar becomes a slide-in drawer, starting below the nav (nav ≈ 72px at this breakpoint) */
   .db-sidebar {
-    display: flex;
-    flex-direction: column;
     position: fixed;
     top: 72px;
     left: 0;
     height: calc(100vh - 72px);
-    width: min(280px, 82vw);
+    width: min(340px, 88vw);
     z-index: 300;
     transform: translateX(-100%);
     transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
-    box-shadow: 4px 0 32px rgba(0, 0, 0, 0.14);
   }
-  .db-sidebar--open { transform: translateX(0); }
+  .db-sidebar--open { transform: translateX(0); box-shadow: 4px 0 32px rgba(61, 42, 92, 0.18); }
 
   .db-sidebar-backdrop {
     display: block;
@@ -2122,8 +2358,8 @@ button.db-cite:hover {
   }
   .db-bubble { max-width: 88%; }
   .db-modal { width: min(360px, calc(100vw - 32px)); }
-  .db-event-modal { width: min(360px, calc(100vw - 32px)); }
-  .db-onboard-popup { width: min(360px, calc(100vw - 32px)); }
+  .db-event-modal { width: min(440px, calc(100vw - 32px)); }
+  .db-onboard-popup { width: min(440px, calc(100vw - 32px)); }
   .db-account-pill { max-width: min(420px, calc(100vw - 200px)); }
 }
 
@@ -2135,8 +2371,8 @@ button.db-cite:hover {
   .db-sync-nav-label { display: none; }
   .db-sync-nav-btn { padding: 5px 9px; }
   .db-nav-right { gap: 6px; }
-  .db-topbar-h1 { font-size: 15px; }
-  .db-topbar-sub { font-size: 11px; }
+  .db-topbar-h1 { font-size: 29px; }
+  .db-topbar-sub { font-size: 13px; }
   .db-input-bar { padding: 8px 12px 12px; }
   .db-chat-area { padding: 8px 12px 0; }
   .db-topbar { padding: 10px 12px 0; }

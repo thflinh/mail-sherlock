@@ -223,26 +223,37 @@ async def _check_conversation(db, mine: dict, thread: str, name: str, now: datet
     return True
 
 
+def _mail_to_check(account: dict, now: datetime) -> dict:
+    """The user's mail that can have tasks in it, checked or not."""
+    address = account["email"]
+    return {**eligible_filter(account["owner_session"], [address], now=now, account_email=address), "isPromo": {"$ne": True}}
+
+
+async def count_unchecked(db, account: dict) -> int:
+    return await db["emails"].count_documents({**_mail_to_check(account, datetime.now(UTC)), **_UNCHECKED})
+
+
 async def check_new_mail(db, account: dict, now: datetime | None = None) -> None:
     """Find what the user has to do in the mail that wasn't checked yet. What doesn't fit in today's limit waits."""
     if not client:
         return
     now = now or datetime.now(UTC)
-    address = account["email"]
-    mine = {**eligible_filter(account["owner_session"], [address], now=now, account_email=address), "isPromo": {"$ne": True}}
+    mine = _mail_to_check(account, now)
     unchecked = await db["emails"].find({**mine, **_UNCHECKED}, {"threadId": 1}).sort("message_timestamp", -1).to_list(length=None)
     today = now.date().isoformat()
     used = (account.get("task_calls") or {}).get(today, 0)
     threads = list(dict.fromkeys(e["threadId"] for e in unchecked))[: max(CALLS_PER_DAY - used, 0)]
     if not threads:
         return
-    by_me = {"owner_session": account["owner_session"], "sender": {"$regex": re.escape(address), "$options": "i"}}
+    by_me = {"owner_session": account["owner_session"], "sender": {"$regex": re.escape(account["email"]), "$options": "i"}}
     sent = await db["emails"].find_one(by_me, {"sender": 1})
     name = getaddresses([sent["sender"]])[0][0] if sent else ""
     limit = asyncio.Semaphore(CALLS_AT_ONCE)
 
     async def check(thread: str) -> bool:
         async with limit:
+            if await db["gmail_accounts"].find_one({"_id": account["_id"], "tasks_on": False}, {"_id": 1}):
+                return False  # the user turned it off a moment ago, so send no more of their mail
             return await _check_conversation(db, mine, thread, name, now)
 
     async with asyncio.TaskGroup() as group:

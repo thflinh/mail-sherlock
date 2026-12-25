@@ -357,3 +357,111 @@ def test_task_fields_stay_out_of_search_results(app):
     email = app.run(app.db["emails"].find_one({"id": "m1"}))
     assert email["tasks_checked"] and email["to"] == ME
     assert not {"to", "cc", "isPromo", "tasks_checked", "task_failures"} & main._strip_email_for_api(email).keys()
+
+
+# ── The Today tab ─────────────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def browser(app, sign_in, monkeypatch):
+    monkeypatch.setattr(main, "get_db", lambda: app.db)
+    return sign_in(ME)
+
+
+def test_the_tab_shows_what_is_open(app, browser):
+    app.receive("m1", f"{LEASE} See you at the viewing on Monday.", age_days=3)
+    app.receive("m2", "When can I pick up the keys?", age_days=2, sender=f"Alice <{ME}>", labels=("SENT",), to=DANA)
+    app.sync({"items": [item(LEASE, why="It starts soon", date_words="by Friday", due=day(2), time="17:00"),
+                        item("the viewing on Monday", what="Apartment viewing", kind="appointment", due=day(4)),
+                        item("When can I pick up the keys?", what="Pickup time", email=2, kind="waiting"),
+                        item("signed lease", what="Sign the lease")]})
+    app.run(app.db["tasks"].update_one({"what": "Sign the lease"}, {"$set": {"status": "done"}}))
+    ids = {t["what"]: t["_id"] for t in app.saved()}
+    assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "tasks": [
+        {"id": ids["Send Dana the signed lease"], "kind": "task", "what": "Send Dana the signed lease", "why": "It starts soon",
+         "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1"},
+        {"id": ids["Apartment viewing"], "kind": "appointment", "what": "Apartment viewing", "why": None,
+         "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1"}]}
+
+
+@pytest.mark.parametrize("status", ["done", "removed"])
+def test_a_task_can_be_closed_and_opened_again(app, browser, status):
+    app.receive("m1", LEASE, age_days=2)
+    app.sync({"items": [item(LEASE)]})
+    [task] = browser.get("/tasks").json()["tasks"]
+    assert browser.patch(f"/tasks/{task['id']}", json={"status": status}).status_code == 200
+    assert browser.get("/tasks").json()["tasks"] == []
+    app.receive("m2", "Did you see this?")
+    [prompt] = app.sync().prompts
+    assert "Saved items that are over:\n- Send Dana the signed lease" in prompt  # so it doesn't come back
+
+    assert browser.patch(f"/tasks/{task['id']}", json={"status": "open"}).status_code == 200
+    assert browser.get("/tasks").json()["tasks"] == [task]
+    assert browser.patch(f"/tasks/{task['id']}", json={"status": "gone"}).status_code == 422
+    assert browser.patch("/tasks/unknown", json={"status": "done"}).status_code == 404
+
+
+def test_turning_it_on_checks_stored_mail_and_turning_it_off_stops(monkeypatch, sign_in):
+    app = App(monkeypatch, tasks_on=False)
+    monkeypatch.setattr(main, "get_db", lambda: app.db)
+    monkeypatch.setattr(tasks, "CALLS_PER_DAY", 1)
+    browser = sign_in(ME)
+    app.receive("m1", LEASE)
+    app.receive("m2", "Lunch?", thread="t2", age_days=2)
+    app.receive("ad", "Sale!", thread="t3", labels=("INBOX", "CATEGORY_PROMOTIONS"))
+    assert app.sync().calls == []
+    assert browser.get("/tasks").json() == {"on": False, "unchecked": 2, "tasks": []}
+    assert browser.get("/status").json()["tasksOn"] is False
+
+    assert browser.put("/tasks/setting", json={"on": True}).status_code == 200
+    assert len(app.sync({"items": [item(LEASE)]}).calls) == 1
+    tab = browser.get("/tasks").json()
+    assert (tab["on"], tab["unchecked"], len(tab["tasks"])) == (True, 1, 1)
+    assert sign_in(ME).get("/status").json()["tasksOn"] is True  # signing in again keeps it on
+
+    monkeypatch.setattr(tasks, "CALLS_PER_DAY", 100)
+    browser.put("/tasks/setting", json={"on": False})
+    assert app.sync().calls == []
+    tab = browser.get("/tasks").json()
+    assert (tab["on"], len(tab["tasks"])) == (False, 1)
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_the_setting_counts_from_the_moment_it_changes(app, browser, monkeypatch, on):
+    """A first sync downloads mail for minutes, and the user can change their mind during it."""
+    app.run(app.db["gmail_accounts"].update_one({}, {"$set": {"tasks_on": not on}}))
+    app.receive("m1", LEASE)
+    store = main._store_emails
+
+    async def change_it_while_storing(db, *args):
+        await store(db, *args)
+        await db["gmail_accounts"].update_one({}, {"$set": {"tasks_on": on}})
+
+    monkeypatch.setattr(main, "_store_emails", change_it_while_storing)
+    assert len(app.sync().calls) == (1 if on else 0)
+
+
+def test_turning_it_off_stops_a_check_that_is_running(app, monkeypatch):
+    monkeypatch.setattr(tasks, "CALLS_AT_ONCE", 1)
+    for i in range(3):
+        app.receive(f"m{i}", LEASE, thread=f"t{i}")
+    parse = Claude.parse
+
+    async def answer_and_turn_off(self, **call):
+        await app.db["gmail_accounts"].update_one({}, {"$set": {"tasks_on": False}})
+        return await parse(self, **call)
+
+    monkeypatch.setattr(Claude, "parse", answer_and_turn_off)
+    assert len(app.sync().calls) == 1
+    assert app.account()["task_calls"] == {day(0): 1}
+
+
+def test_a_user_cannot_see_or_change_another_users_tasks(app, browser, sign_in):
+    app.receive("m1", LEASE)
+    app.sync({"items": [item(LEASE)]})
+    [task] = app.saved()
+    bob = sign_in("bob@example.com")
+    assert bob.get("/tasks").json() == {"on": False, "unchecked": 0, "tasks": []}
+    assert bob.patch(f"/tasks/{task['_id']}", json={"status": "removed"}).status_code == 404
+    bob.put("/tasks/setting", json={"on": False})
+    assert browser.get("/tasks").json()["on"] and app.saved() == [task]

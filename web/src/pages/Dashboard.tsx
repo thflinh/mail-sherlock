@@ -5,6 +5,8 @@ import type { AgentMode, Citation, EmailDetail, EmailResult } from "../types";
 import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
+import TodayPanel from "../components/TodayPanel";
+import { parseLocalDate, toLocalDateStr } from "../dates";
 
 type Suggestion = { label: string; query: string };
 type SidebarTab = "history" | "calendar";
@@ -81,18 +83,6 @@ function formatRelativeTime(d: Date): string {
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
-function parseLocalDate(dateStr: string): Date {
-  const [y, m, d] = dateStr.split("-").map(Number);
-  return new Date(y, m - 1, d);
-}
-
-function toLocalDateStr(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 function isSameDay(a: Date, b: Date) {
   return (
     a.getFullYear() === b.getFullYear() &&
@@ -136,6 +126,7 @@ export default function Dashboard() {
   const [repliesDone, setRepliesDone] = useState(0);
   const [conversationList, setConversationList] = useState<{ id: string; title: string; updated_at: string }[]>([]);
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("history");
+  const [mainView, setMainView] = useState<"chat" | "today">("chat");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
@@ -165,6 +156,7 @@ export default function Dashboard() {
     lastSyncedAt?: number | null;
     syncFailed?: number;
     syncProblem?: string | null;
+    tasksOn?: boolean;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -173,6 +165,8 @@ export default function Dashboard() {
       leaveDashboard();
       return;
     }
+    // The first answer after opening the app. People who use tasks see them without asking.
+    if (!signedInAsRef.current && d.tasksOn) setMainView("today");
     signedInAsRef.current = primary;
     localStorage.setItem(SIGNED_IN_AS_KEY, primary);
     setGmailEmail(primary);
@@ -311,6 +305,11 @@ export default function Dashboard() {
     }, 50);
   }
 
+  // Going back to the chat shows its newest message, not its first.
+  useEffect(() => {
+    if (mainView === "chat") chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
+  }, [mainView]);
+
   function openEmailWithContext(email: EmailResult) {
     setOpenEmailId(email.id);
     const firstName = email.from.split("@")[0].split(/[\s.]/)[0];
@@ -391,6 +390,7 @@ export default function Dashboard() {
     if (typing) return;
     const currentEmailId = emailId !== undefined ? emailId : openEmailId;
     setQuery("");
+    setMainView("chat");
 
     setMessages((prev) => [
       ...prev,
@@ -643,7 +643,7 @@ export default function Dashboard() {
     setAvatarOpen(false);
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
-      "This deletes your synced emails, chats, and calendar events from Mail Sherlock, and signs you out everywhere. " +
+      "This deletes your synced emails, tasks, chats, and calendar events from Mail Sherlock, and signs you out everywhere. " +
       "Your emails in Gmail are not affected. This can't be undone.";
     if (!window.confirm(question)) return;
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
@@ -782,7 +782,7 @@ export default function Dashboard() {
               )}
             </button>
           )}
-          <button type="button" className="db-new-conv" onClick={() => clearChat()}>
+          <button type="button" className="db-new-conv" onClick={() => { clearChat(); setMainView("chat"); }}>
             New chat
           </button>
           <button
@@ -841,32 +841,32 @@ export default function Dashboard() {
         {mobileDrawerOpen && <div className="db-sidebar-backdrop" onClick={() => setMobileDrawerOpen(false)} />}
         <aside className={`db-sidebar${mobileDrawerOpen ? " db-sidebar--open" : ""}`}>
           <div className="db-sidebar-tabrail">
-            <div className="db-sidebar-tabrow">
-              <button
-                type="button"
-                className={`db-sidebar-tabbtn${sidebarTab === "history" ? " active" : ""}`}
-                onClick={() => setSidebarTab("history")}
-                aria-label="History panel"
-              >
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                  <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5"/>
-                  <path d="M7 4.5V7l2 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                </svg>
-              </button>
-              <button
-                type="button"
-                className={`db-sidebar-tabbtn${sidebarTab === "calendar" ? " active" : ""}`}
-                onClick={() => setSidebarTab("calendar")}
-                aria-label="Calendar panel"
-              >
-                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                  <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
-                  <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                </svg>
-              </button>
-              <span className="db-sidebar-tablabel">{sidebarPanelLabel}</span>
-            </div>
+            <button
+              type="button"
+              className={`db-sidebar-tabbtn${sidebarTab === "history" ? " active" : ""}`}
+              onClick={() => setSidebarTab("history")}
+              aria-label="History panel"
+              title="History"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" strokeWidth="1.5"/>
+                <path d="M7 4.5V7l2 1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`db-sidebar-tabbtn${sidebarTab === "calendar" ? " active" : ""}`}
+              onClick={() => setSidebarTab("calendar")}
+              aria-label="Calendar panel"
+              title="Calendar"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
+                <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+              </svg>
+            </button>
           </div>
+          <div className="db-sidebar-tablabel">{sidebarPanelLabel}</div>
           {sidebarTab === "calendar" && (
             <div className="db-sidebar-panel">
               <div className="db-side-cal-head">
@@ -968,6 +968,8 @@ export default function Dashboard() {
                       className={`db-side-item${isActive ? " active" : ""}`}
                       onClick={() => {
                         if (isActive) {
+                          setMainView("chat");
+                          setMobileDrawerOpen(false);
                           chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
                           return;
                         }
@@ -976,6 +978,7 @@ export default function Dashboard() {
                           .then((d: { messages?: { role: string; content: string; time: string; results?: EmailResult[]; mode?: AgentMode; citations?: Citation[]; context?: unknown }[] }) => {
                             const saved = d.messages ?? [];
                             setActiveConvId(conv.id);
+                            setMainView("chat");
                             setMessages(saved.map((m) => ({
                               id: ++msgIdRef.current,
                               role: m.role === "user" ? ("user" as const) : ("ai" as const),
@@ -1018,13 +1021,20 @@ export default function Dashboard() {
             <div className="db-topbar-row">
               <div>
                 <h1 className="db-topbar-h1">
-                  {greetingForHour()}, {firstName}
+                  {greetingForHour()}, <em>{firstName}</em>
                 </h1>
                 <p className="db-topbar-sub">{topbarLine}</p>
+              </div>
+              <div className={`db-view-tabs ${mainView}`} role="group" aria-label="View">
+                <button type="button" aria-pressed={mainView === "chat"} onClick={() => setMainView("chat")}>Chat</button>
+                <button type="button" aria-pressed={mainView === "today"} onClick={() => setMainView("today")}>Today</button>
               </div>
             </div>
           </div>
 
+          {mainView === "today" ? (
+            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
+          ) : (
           <div className="db-chat-area" ref={chatRef}>
             {messages.map((msg) => (
               <div key={msg.id} className={`db-msg-row${msg.role === "user" ? " user" : ""}`}>
@@ -1141,6 +1151,7 @@ export default function Dashboard() {
               </div>
             )}
           </div>
+          )}
 
           <div className="db-input-bar">
             {openEmailResult && (
@@ -1184,7 +1195,7 @@ export default function Dashboard() {
         </main>
 
         {/* ── Email Reader Panel ── */}
-        <aside className={`db-reader${openEmailId ? " db-reader--open" : ""}`} style={openEmailId ? { width: "360px" } : undefined}>
+        <aside className={`db-reader${openEmailId ? " db-reader--open" : ""}`} style={openEmailId ? { width: "400px" } : undefined}>
           <div className="db-reader-topbar">
             <button
               type="button"

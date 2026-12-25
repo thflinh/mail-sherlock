@@ -7,13 +7,16 @@
   --primary-soft: #F5EEFF;
   --accent:       #DCA8CC;
   --accent-soft:  #F0C4DC;
-  --text:         #1a1a1a;
-  --text2:        #444;
-  --muted:        #888;
-  --muted2:       #bbb;
+  --ink:          #3d2a5c;
+  --text:         #2a1f3d;
+  --text2:        #4c4160;
+  --muted:        #6f6580;
+  --muted2:       #8d8399;
   --border:       #f0e8f5;
   --border2:      #e0d0ec;
   --radius:       12px;
+  --serif:        "Instrument Serif", Georgia, serif;
+  --spring:       cubic-bezier(0.34, 1.36, 0.64, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

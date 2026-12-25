@@ -50,7 +50,7 @@ from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from evidence import EVIDENCE_EMAILS, fit_evidence
 from retrieval import rank_emails
-from tasks import check_new_mail, ensure_task_indexes
+from tasks import check_new_mail, count_unchecked, ensure_task_indexes
 
 logger = logging.getLogger(__name__)
 
@@ -447,7 +447,8 @@ async def sync_account(db, email: str, session_id: str) -> None:
     try:
         failed = await _sync_window(db, account)
         result = {"last_sync_at": int(time.time()), "sync_failed": failed, "sync_problem": None}
-        if account.get("tasks_on"):
+        account = await db["gmail_accounts"].find_one(mine)  # the user can turn this on or off during the sync
+        if account and account.get("tasks_on"):
             await check_new_mail(db, account)
     except Exception as exc:
         logger.warning("Sync failed for %s: %r", email, exc)
@@ -609,6 +610,7 @@ async def app_status(request: Request, response: Response):
         "lastSyncedAt": account.get("last_sync_at"),
         "syncFailed": account.get("sync_failed", 0),
         "syncProblem": None if syncing else account.get("sync_problem"),
+        "tasksOn": account.get("tasks_on", False),
     }
 
 
@@ -951,6 +953,51 @@ async def delete_event(event_id: str, request: Request):
     session_id = await _resolve_session(request)
     db = get_db()
     await db["events"].delete_one({"_id": event_id, "owner_session": session_id})
+    return {"ok": True}
+
+
+class TaskSetting(BaseModel):
+    on: bool
+
+
+class TaskChange(BaseModel):
+    status: Literal["open", "done", "removed"]
+
+
+@app.get("/tasks")
+async def get_tasks(request: Request):
+    """What the Today tab shows. It only reads what tasks.py saved."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    rows = await _get_gmail_account_rows(db, session_id=session_id)
+    account = rows[0] if rows else {}
+    found = await db["tasks"].find(
+        {"owner_session": session_id, "status": "open", "kind": {"$in": ["task", "appointment"]}},
+        {k: 1 for k in ("kind", "what", "why", "due", "time", "quote", "sender", "email_id")},
+    ).to_list(length=None)
+    return {
+        "on": account.get("tasks_on", False),
+        "unchecked": await count_unchecked(db, account) if account else 0,
+        "tasks": [{"id": t.pop("_id"), **t} for t in found],
+    }
+
+
+@app.put("/tasks/setting")
+async def set_task_finding(setting: TaskSetting, request: Request):
+    """Turn task finding on or off. The next sync checks the mail; tasks that were found stay when it's off."""
+    session_id = await _resolve_session(request)
+    await get_db()["gmail_accounts"].update_one({"owner_session": session_id}, {"$set": {"tasks_on": setting.on}})
+    return {"ok": True}
+
+
+@app.patch("/tasks/{task_id}")
+async def change_task(task_id: str, change: TaskChange, request: Request):
+    """Tick a task, remove it, or undo that. It isn't deleted, so tasks.py knows not to add it again."""
+    session_id = await _resolve_session(request)
+    result = await get_db()["tasks"].update_one(
+        {"_id": task_id, "owner_session": session_id}, {"$set": {"status": change.status}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="This task no longer exists.")
     return {"ok": True}
 
 

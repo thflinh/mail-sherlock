@@ -1,11 +1,11 @@
 # Plan: tasks, waiting for a reply, calendar
 
 Date: 2026-12-25  
-Status: steps 1 and 2 done. Next: step 3.
+Status: steps 1 to 3 done. Next: step 4.
 
 **Goal:** open the app and see what you have to do, by when, and why, without asking.
 
-A new **Today** tab in the sidebar shows:
+A new **Today** tab next to the chat shows:
 
 - **To do:** each task with its deadline, the reason, and the sentence from the email that says so. Click it to open the email, tick it when it's done, or remove it if it's wrong.
 - **Appointments:** interviews, bookings, visits, and personal invitations, with their day and time. Not events that a newsletter tells everyone about.
@@ -60,7 +60,12 @@ One commit each.
    - First sync, with a whole conversation at once: 10 of 11 tasks found, 13 of 13 dates right, 1 of 17 shown wrong.
    - Known gaps: "Friday" in an email about a later event can become this Friday, and one line in a long notice can be missed.
    - Run it again: `python -m evals.run_task_eval --answers evals/results/2026-12-25-tasks.jsonl`. It's free until the prompt or the test mail changes, then about $0.06.
-3. **Today tab.** The button that turns task finding on. Overdue, today, this week, later, no date. Tick, remove, open the email.
+3. ~~**Today tab.**~~ Done. It has the button that turns task finding on or off, and lists what's overdue, due today, in the next 7 days, later, and without a date. You can tick a task, remove it, undo both, and open its email.
+   - It fills the conversation area. The question box stays, and asking something goes back to the chat.
+   - Once task finding is on, the app opens on this tab.
+   - After turning it off, no more mail is sent to Claude, even if a sync is running. Tasks found so far stay.
+   - Each task shows the sender's address, not their name, because a fake email can carry any name.
+   - An appointment disappears the day after it. Only tasks can be overdue.
 4. **Waiting for a reply.** A short list in the same tab. Someone appears on it after 3 days without an answer.
 5. **Calendar.** A button that saves to the app's calendar, and a link that opens Google Calendar with the event filled in. Neither needs more access to Google.
 6. **Try it on real mail** for a week, and turn each mistake into a test.
