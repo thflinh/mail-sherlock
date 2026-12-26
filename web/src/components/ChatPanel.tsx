@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import type { Message, useChat } from "../useChat";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { nameOfDay, toLocalDateStr } from "../dates";
+import { dayOf, type Message, type useChat } from "../useChat";
 import Reply from "./Reply";
 import Sherlock from "./Sherlock";
 
@@ -33,11 +34,12 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
   const { messages, loaded, typing, chatRef } = chat;
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const today = toLocalDateStr(new Date());
 
-  // Opening the chat shows its newest message, not its first.
+  // Opening the chat shows its newest message, not its first. On a new day, the greeting is below that.
   useEffect(() => {
     if (showMessages) chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [showMessages, loaded]);
+  }, [showMessages, loaded, today]);
 
   function sendMessage(text: string = query, emailId?: string) {
     const msg = text.trim();
@@ -49,7 +51,8 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
 
   const openEmail = openEmailId ? messages.flatMap((m) => m.results ?? []).find((r) => r.id === openEmailId) ?? null : null;
 
-  const newest = messages[messages.length - 1];
+  const newest: Message | undefined = messages[messages.length - 1];
+  const startsFresh = !newest || dayOf(newest) !== today; // Claude remembers nothing from the days before
 
   // A reply about one email can be continued. With an email open, the buttons for it are at the question box.
   function followUps(m: Message) {
@@ -68,7 +71,22 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
     <>
       {showMessages && (
         <div className="db-chat-area" ref={chatRef}>
-          {loaded && messages.length === 0 && (
+          {messages.map((m, i) => {
+            const day = dayOf(m);
+            return (
+              <Fragment key={m.id}>
+                {day && (i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
+                {m.role === "user" ? <p className="db-question">{m.content}</p> : (
+                  <div>
+                    <Reply message={m} writing={typing && m === newest} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+                    {followUps(m)}
+                  </div>
+                )}
+              </Fragment>
+            );
+          })}
+          {newest && startsFresh && <p className="db-day">Today</p>}
+          {loaded && startsFresh && (
             <div className="db-welcome">
               <Sherlock />
               <h2>{canSearch ? <>{greetingForHour()}, <em>{name}</em></> : "Connect your Gmail to start"}</h2>
@@ -80,13 +98,6 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
               )}
             </div>
           )}
-          {messages.map((m) =>
-            m.role === "user" ? <p key={m.id} className="db-question">{m.content}</p> : (
-              <div key={m.id}>
-                <Reply message={m} writing={typing && m === newest} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
-                {followUps(m)}
-              </div>
-            ))}
         </div>
       )}
 

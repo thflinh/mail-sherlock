@@ -12,6 +12,14 @@ export function toLocalDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** "Today", "Yesterday", or a day like "Wed, Dec 23". */
+export function nameOfDay(dateStr: string): string {
+  const now = new Date();
+  if (dateStr === toLocalDateStr(now)) return "Today";
+  if (dateStr === toLocalDateStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return "Yesterday";
+  return parseLocalDate(dateStr).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+}
+
 /** An email's date, for example "Dec 25, 2026". */
 export function formatEmailDate(raw: string | undefined): string {
   if (!raw) return "";

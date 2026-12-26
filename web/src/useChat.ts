@@ -63,10 +63,15 @@ type Options = {
   showChat: () => void;
 };
 
+/** The day a message was written, in the user's own time zone. */
+export function dayOf(m: Message): string | undefined {
+  return m.at && toLocalDateStr(new Date(m.at));
+}
+
 /** The last messages, and only from the user's today: in a reply from yesterday, "tomorrow" means another day. */
 function remembered(messages: Message[]): Message[] {
   const today = toLocalDateStr(new Date());
-  return messages.filter((m) => m.at && toLocalDateStr(new Date(m.at)) === today).slice(-REMEMBERED);
+  return messages.filter((m) => dayOf(m) === today).slice(-REMEMBERED);
 }
 
 /** The user's one chat: its messages, and sending a new one. ChatPanel shows them. */

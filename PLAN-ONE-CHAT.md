@@ -1,7 +1,7 @@
 # Plan: one chat
 
 Date: 2026-12-26  
-Status: steps 1 to 3 are done. Claude remembers 6 messages, not 10. Next: step 4. Don't deploy step 3 before step 5 is ready.
+Status: steps 1 to 4 are done. Claude remembers 6 messages, not 10. Next: step 5. Don't deploy steps 3 and 4 before step 5 is ready.
 
 **Goal:** one chat that goes on, like in WhatsApp or Messenger. You can scroll back 14 days, but Claude remembers only the last messages.
 
@@ -95,6 +95,8 @@ One commit each. Deploy steps 3 to 5 together, or the old chats are missing unti
      - Until step 5 has run, the old chats are still stored but no longer shown. "Disconnect and delete my data" deletes them too.
 4. **Show the days.** A small line, "Today", "Yesterday", or "Wed, Dec 23", before the first message of each day. The greeting and the example questions come back on each new day.
    - Done when: a browser check passes on desktop and phone, for an empty chat, a chat over several days, and the first question of a new day. Free.
+   - **Done (2026-12-26):** checked on a desktop in New York time and on a phone in Tokyo time. The greeting is there when the newest message isn't from today, and then Claude gets only the new question. If the tab stays open until the next day, it moves down to the new greeting when you come back.
+   - Also new: Chat, Today, and Calendar are icons in one column on the left, and on a phone in the top bar. The calendar opens as a glass bubble over the page, so the chat keeps its full width.
 5. **Move the old chats.** A script that runs once, `scripts/keep_newest_chat.py`. For each user it moves the messages of the newest chat that are not older than 14 days, and deletes everything else in `chat_history`. A message without a time gets the time its chat was last saved.
    - It has a dry run that only counts, like `migrate_accounts.py`. If that script hasn't run yet, it goes first, because it still moves old chats.
    - Done when: tests pass, and you have seen the numbers of the dry run. **The real run deletes chats for good, so it is asked for first.**

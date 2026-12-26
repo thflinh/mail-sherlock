@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Postmark from "./Postmark";
 import Sherlock from "./Sherlock";
 
@@ -13,18 +13,16 @@ function ago(d: Date): string {
 }
 
 /** The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
-export default function NavBar({ name, email, initials, view, onView, syncing, syncProblem, lastSyncedAt, onSync, onHome, onPanel, onHelp, onClearChat, onSignOut, onDeleteMyData }: {
+export default function NavBar({ name, email, initials, viewButtons, syncing, syncProblem, lastSyncedAt, onSync, onHome, onHelp, onClearChat, onSignOut, onDeleteMyData }: {
   name: string;
   email: string | null;
   initials: string;
-  view: "chat" | "today";
-  onView: (view: "chat" | "today") => void;
+  viewButtons: ReactNode;
   syncing: boolean;
   syncProblem: string | null; // "reconnect" if Google wants a new sign-in
   lastSyncedAt: Date | null;
   onSync: () => void;
   onHome: () => void;
-  onPanel: () => void;
   onHelp: () => void;
   onClearChat: () => void;
   onSignOut: () => void;
@@ -39,19 +37,11 @@ export default function NavBar({ name, email, initials, view, onView, syncing, s
 
   return (
     <nav className="db-nav">
-      <button type="button" className="db-hamburger" onClick={onPanel} aria-label="Open panel">
-        <svg width="20" height="20" viewBox="0 0 16 16" fill="none" aria-hidden>
-          <path d="M2 4h12M2 8h12M2 12h7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-        </svg>
-      </button>
       <button type="button" className="db-brand" onClick={onHome} aria-label="Mail Sherlock">
         <Sherlock busy={syncing} />
         <span>Mail <em>Sherlock</em></span>
       </button>
-      <div className={`db-view-tabs ${view}`} role="group" aria-label="View">
-        <button type="button" aria-pressed={view === "chat"} onClick={() => onView("chat")}>Chat</button>
-        <button type="button" aria-pressed={view === "today"} onClick={() => onView("today")}>Today</button>
-      </div>
+      <div className="db-view-tabs">{viewButtons}</div>
 
       {email && (
         <button type="button" className={`db-sync${syncProblem ? " problem" : ""}`} onClick={reconnect ? () => (window.location.href = "/auth/login") : onSync}

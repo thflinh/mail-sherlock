@@ -7,6 +7,7 @@ import { apiFetch, leaveDashboard } from "../api/http";
 import ChatPanel from "../components/ChatPanel";
 import NavBar from "../components/NavBar";
 import TodayPanel from "../components/TodayPanel";
+import ViewButtons from "../components/ViewButtons";
 import { formatEmailDate, parseLocalDate, toLocalDateStr } from "../dates";
 import { initials, useChat } from "../useChat";
 
@@ -26,16 +27,11 @@ function isSameDay(a: Date, b: Date) {
   );
 }
 
-function eventColor(source: CalendarEvent["source"]) {
-  return source === "from_email" ? "#9B72CF" : "#185FA5";
-}
-
 export default function Dashboard() {
 // openEmailId: email currently open in the in-app reader panel
   const [openEmailId, setOpenEmailId] = useState<string | null>(null);
   const [readerEmail, setReaderEmail] = useState<EmailDetail | null>(null);
   const [readerLoading, setReaderLoading] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const [gmailEmail, setGmailEmail] = useState<string | null>(null);
   const [gmailName, setGmailName] = useState(""); // stays empty until an email the user sent is synced
@@ -50,8 +46,8 @@ export default function Dashboard() {
   const syncNeedsReauth = syncProblem === "reconnect";
   const syncError = syncNeedsReauth ? null : syncProblem;
   const syncDone = lastSyncedAt !== null && !syncProblem;
-  const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem("mailSherlockHidePanel") === "1");
   const [mainView, setMainView] = useState<"chat" | "today">("chat");
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
   const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
@@ -73,9 +69,9 @@ export default function Dashboard() {
     setShowOnboard(false);
   }
 
-  function hidePanel(hide: boolean) {
-    setPanelHidden(hide);
-    localStorage.setItem("mailSherlockHidePanel", hide ? "1" : "0");
+  function openView(view: "chat" | "today") {
+    setMainView(view);
+    setCalendarOpen(false);
   }
 
   function applyStatusPayload(d: {
@@ -297,122 +293,85 @@ export default function Dashboard() {
         .sort((a, b) => a.dateObj.getTime() - b.dateObj.getTime())
         .slice(0, 6);
 
+  // A phone has them in the top bar, a wider screen in the column on the left.
+  const viewButtons = <ViewButtons view={mainView} onView={openView} calendarOpen={calendarOpen} onCalendar={() => setCalendarOpen(!calendarOpen)} />;
+
   return (
     <div className="db">
-      <NavBar name={gmailName} email={primaryEmail} initials={userInitials} view={mainView} onView={setMainView} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
-        onSync={handleSync} onHome={() => setMainView("chat")}
-        onPanel={() => setMobileDrawerOpen((o) => !o)} onHelp={() => { setOnboardStep(0); setShowOnboard(true); }}
+      <NavBar name={gmailName} email={primaryEmail} initials={userInitials} viewButtons={viewButtons} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
+        onSync={handleSync} onHome={() => openView("chat")}
+        onHelp={() => { setOnboardStep(0); setShowOnboard(true); }}
         onClearChat={handleClearChat} onSignOut={handleSignOut} onDeleteMyData={handleDeleteMyData} />
 
       <div className="db-layout">
-        {mobileDrawerOpen && <div className="db-sidebar-backdrop" onClick={() => setMobileDrawerOpen(false)} />}
-        <aside className={`db-sidebar${mobileDrawerOpen ? " db-sidebar--open" : ""}${panelHidden ? " db-sidebar--closed" : ""}`}>
-          <div className="db-sidebar-tabrail">
-            <button
-              type="button"
-              className="db-sidebar-tabbtn active"
-              onClick={() => hidePanel(!panelHidden)}
-              aria-label="Calendar panel"
-              aria-expanded={!panelHidden}
-              title="Calendar"
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
-                <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
-          <div className="db-sidebar-tablabel">
-            Calendar
-            <button type="button" onClick={() => hidePanel(true)} aria-label="Hide Calendar" title="Hide Calendar">
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M8 4 4 8l4 4M12.5 4l-4 4 4 4" />
-              </svg>
-            </button>
-          </div>
-          <div className="db-sidebar-panel">
-            <div className="db-side-cal-head">
-              <button
-                type="button"
-                onClick={() =>
-                  setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))
-                }
-              >
-                ←
-              </button>
-              <span>{calendarMonth.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))
-                }
-              >
-                →
-              </button>
-            </div>
-            <div className="db-side-cal-grid">
-              {WEEKDAY_LABELS.map((d) => (
-                <div key={d} className="db-side-cal-dow">
-                  {d}
-                </div>
-              ))}
-              {calendarCells.map((d) => {
-                const inMonth = d.getMonth() === calendarMonth.getMonth();
-                const hasEvent = parsedCalendarEvents.some((e) => isSameDay(e.dateObj, d));
-                const isSelected = selectedDate ? isSameDay(selectedDate, d) : false;
-                const isToday = isSameDay(new Date(), d);
-                return (
-                  <button
-                    key={d.toISOString()}
-                    type="button"
-                    className={`db-side-cal-day${inMonth ? "" : " out"}${isSelected ? " sel" : ""}${isToday ? " today" : ""}`}
-                    onClick={() => setSelectedDate(isSelected ? null : d)}
-                  >
-                    <span>{d.getDate()}</span>
-                    {hasEvent && <em />}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="db-side-events">
-              {calendarLoading && <div className="db-side-empty">Loading events...</div>}
-              {calendarError && <div className="db-side-empty">{calendarError}</div>}
-              {visibleEvents.length === 0 && <div className="db-side-empty">No events</div>}
-              {visibleEvents.map((e) => (
-                <div key={e.id} className="db-side-event-wrap">
-                  <button
-                    type="button"
-                    className="db-side-event"
-                    onClick={() => {
-                      if (e.source_email_id) setOpenEmailId(e.source_email_id);
-                    }}
-                  >
-                  <span className="db-side-event-bar" style={{ background: eventColor(e.source) }} />
-                  <span className="db-side-event-main">
-                    <strong>{e.title}</strong>
-                    <small>
-                      {e.dateObj.toLocaleDateString([], { month: "short", day: "numeric" })}
-                      {e.time ? ` · ${e.time}` : ""}
-                      {e.source === "from_email" ? " · from email" : " · manual"}
-                    </small>
-                  </span>
-                  </button>
-                  <button
-                    type="button"
-                    className="db-side-event-del"
-                    onClick={() => handleDeleteEvent(e.id)}
-                    aria-label="Delete event"
-                    title="Delete event"
-                  >
-                    ×
+        <aside className="db-sidebar" onKeyDown={(e) => e.key === "Escape" && setCalendarOpen(false)}>
+          <div className="db-sidebar-tabrail">{viewButtons}</div>
+          {calendarOpen && (
+            <>
+              <div className="db-calendar-backdrop" onClick={() => setCalendarOpen(false)} />
+              <div className="db-calendar" role="dialog" aria-label="Calendar">
+                <div className="db-calendar-bubble">
+                  <div className="db-side-cal-head">
+                    <button type="button" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} aria-label="Previous month" title="Previous month">
+                      <svg viewBox="0 0 18 18" aria-hidden><path d="M11 4 6 9l5 5" /></svg>
+                    </button>
+                    <span>{calendarMonth.toLocaleDateString([], { month: "long", year: "numeric" })}</span>
+                    <button type="button" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} aria-label="Next month" title="Next month">
+                      <svg viewBox="0 0 18 18" aria-hidden><path d="m7 4 5 5-5 5" /></svg>
+                    </button>
+                  </div>
+                  <div className="db-side-cal-grid">
+                    {WEEKDAY_LABELS.map((d) => (
+                      <div key={d} className="db-side-cal-dow">
+                        {d}
+                      </div>
+                    ))}
+                    {calendarCells.map((d) => {
+                      const inMonth = d.getMonth() === calendarMonth.getMonth();
+                      const hasEvent = parsedCalendarEvents.some((e) => isSameDay(e.dateObj, d));
+                      const isSelected = selectedDate ? isSameDay(selectedDate, d) : false;
+                      const isToday = isSameDay(new Date(), d);
+                      return (
+                        <button
+                          key={d.toISOString()}
+                          type="button"
+                          className={`db-side-cal-day${inMonth ? "" : " out"}${isSelected ? " sel" : ""}${isToday ? " today" : ""}`}
+                          onClick={() => setSelectedDate(isSelected ? null : d)}
+                        >
+                          <span>{d.getDate()}</span>
+                          {hasEvent && <em />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="db-side-events">
+                    {calendarLoading && <div className="db-side-empty">Loading events...</div>}
+                    {calendarError && <div className="db-side-empty">{calendarError}</div>}
+                    {visibleEvents.length === 0 && <div className="db-side-empty">No events</div>}
+                    {visibleEvents.map((e) => (
+                      <div key={e.id} className="db-side-event">
+                        <button
+                          type="button"
+                          className="db-side-event-open"
+                          disabled={!e.source_email_id}
+                          title={e.source_email_id && "Open the email"}
+                          onClick={() => { setOpenEmailId(e.source_email_id!); setCalendarOpen(false); }}
+                        >
+                          <strong>{e.title}</strong>
+                          <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email"].filter(Boolean).join(" · ")}</small>
+                        </button>
+                        <button type="button" className="db-today-remove" onClick={() => handleDeleteEvent(e.id)} aria-label={`Delete the event: ${e.title}`} title="Delete">×</button>
+                      </div>
+                    ))}
+                  </div>
+                  <button type="button" className="db-side-add-event" onClick={() => setShowAddEventModal(true)}>
+                    <svg viewBox="0 0 18 18" aria-hidden><path d="M9 3.5v11M3.5 9h11" /></svg>
+                    Add event
                   </button>
                 </div>
-              ))}
-            </div>
-            <button type="button" className="db-side-add-event" onClick={() => setShowAddEventModal(true)}>
-              + Add event
-            </button>
-          </div>
+              </div>
+            </>
+          )}
         </aside>
 
         <main className="db-main">
