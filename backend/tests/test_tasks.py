@@ -5,7 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
 import anthropic
-import httpx
+import httpx2
 import pytest
 import search
 import tasks
@@ -18,7 +18,7 @@ from mongomock_motor import AsyncMongoMockClient
 main = harness.import_main()
 ME, DANA = "alice@example.com", "Dana Cole <dana@mail.example>"
 NOW = datetime.now(UTC)
-BUSY = anthropic.APIConnectionError(request=httpx.Request("POST", "https://api.example"))
+BUSY = anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.example"))
 LEASE = "Please send me the signed lease by Friday."
 
 
