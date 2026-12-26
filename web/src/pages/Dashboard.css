@@ -470,6 +470,10 @@
 .db-bubble > span {
   white-space: pre-wrap;
 }
+.db-bubble > .db-status {
+  color: var(--muted);
+  font-style: italic;
+}
 .db-bubble-ts {
   font-size: 13px;
   color: var(--muted2);
@@ -485,6 +489,11 @@
   flex-direction: column;
   gap: 7px;
   margin-top: 10px;
+}
+.db-rc-count {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text2);
 }
 
 .db-rc {

@@ -10,6 +10,10 @@ export type Message = {
   role: "user" | "ai";
   content: string;
   results?: EmailResult[];
+  // How many emails fit, for a list. It can be more than the results: a list shows the newest 50.
+  total?: number;
+  // What the server is doing. It stands in place of the reply until its text comes.
+  status?: string;
   suggestions?: Suggestion[];
   mode?: AgentMode;
   citations?: Citation[];
@@ -19,7 +23,7 @@ export type Message = {
   time: string;
 };
 
-type SavedMessage = Pick<Message, "content" | "time" | "results" | "mode" | "citations" | "context"> & { role: string };
+type SavedMessage = Pick<Message, "content" | "time" | "results" | "total" | "mode" | "citations" | "context"> & { role: string };
 
 function newConvId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -81,6 +85,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       content: m.content,
       time: m.time ?? "",
       results: m.results,
+      total: m.total,
       mode: m.mode,
       citations: m.citations,
       context: m.context,
@@ -125,7 +130,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         conv_id: activeConvId,
-        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, mode: m.mode, citations: m.citations, context: m.context })),
+        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, total: m.total, mode: m.mode, citations: m.citations, context: m.context })),
       }),
     }).then((r) => {
       if (!r.ok) return;
@@ -139,6 +144,15 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
   function scrollToBottom() {
     setTimeout(() => {
       chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
+    }, 50);
+  }
+
+  /** The whole reply, or its start if it's too long for the screen: the newest emails of a list are there. */
+  function scrollToReply() {
+    setTimeout(() => {
+      const area = chatRef.current;
+      const reply = area?.lastElementChild as HTMLElement | null | undefined;
+      if (area && reply) area.scrollTo({ top: reply.offsetTop - area.offsetTop, behavior: "smooth" });
     }, 50);
   }
 
@@ -231,6 +245,11 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
             setMessages((prev) =>
               prev.map((m) => (m.id === aiMsgId ? { ...m, content: "..." } : m)),
             );
+          } else if (payload.type === "status") {
+            citesAnEmail = false;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === aiMsgId ? { ...m, status: payload.text as string, content: "", citations: undefined } : m)),
+            );
           } else if (payload.type === "meta") {
             const rawResults = (payload.results as unknown[]) ?? [];
             metaResults = rawResults.map((r) => {
@@ -259,7 +278,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
-                  ? { ...m, mode: metaMode, context: payload.context ?? undefined, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
+                  ? { ...m, mode: metaMode, context: payload.context ?? undefined, total: (payload.total as number | null) ?? undefined, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
                   : m,
               ),
             );
@@ -268,7 +287,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
-                  ? { ...m, content: (m.content === "..." ? "" : m.content) + chunk }
+                  ? { ...m, status: undefined, content: (m.content === "..." ? "" : m.content) + chunk }
                   : m,
               ),
             );
@@ -350,13 +369,13 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       setMessages((prev) =>
         prev.map((m) =>
           m.id === aiMsgId
-            ? { ...m, content: m.content && m.content !== "..." ? `${m.content}… ${detail}` : detail }
+            ? { ...m, status: undefined, content: m.content && m.content !== "..." ? `${m.content}… ${detail}` : detail }
             : m,
         ),
       );
     } finally {
       setTyping(false);
-      scrollToBottom();
+      scrollToReply();
     }
   }
 

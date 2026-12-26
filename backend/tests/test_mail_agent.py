@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace
 
 import mail_agent
+import mail_tools
 import pytest
 from anthropic.types.beta import BetaMessage
 from evals import harness
@@ -98,14 +99,23 @@ def test_a_list_comes_from_the_database_and_not_from_claude(ask):
     looks = FakeClaude([use("list_emails", **TODAY)], [text("You got 6 emails today.")])
     assert "list" not in {e["type"] for e in ask(looks)}
     shows = FakeClaude([use("list_emails", **TODAY, show=True)], [text("Here is one of them.")])
-    assert ask(shows)[-1] == {"type": "list", "ids": right}
+    assert ask(shows)[-1] == {"type": "list", "ids": right, "count": len(right)}
     assert "The page shows" in shows.results()[0] and "The page shows" not in looks.results()[0]
 
 
 def test_two_lists_become_one_newest_first(ask):
     claude = FakeClaude([use("list_emails", sender="priya", show=True), use("list_emails", sender="maya lin", show=True)], [text("Here they are.")])
-    ids = ask(claude)[-1]["ids"]
-    assert {BY_ID[i]["from"].split()[0] for i in ids} == {"Priya", "Maya"} and everyday.newest_first(ids, EMAILS)
+    shown = ask(claude)[-1]
+    assert {BY_ID[i]["from"].split()[0] for i in shown["ids"]} == {"Priya", "Maya"} and everyday.newest_first(shown["ids"], EMAILS)
+    assert shown["count"] == len(shown["ids"]) == len(set(shown["ids"]))
+
+
+def test_a_long_list_is_cut_but_its_count_is_real(ask, monkeypatch):
+    monkeypatch.setattr(mail_tools, "LISTED", 3)
+    unread = everyday.matching({"unread": True}, EMAILS)
+    # The second list is part of the first one, and no email is counted twice.
+    claude = FakeClaude([use("list_emails", unread=True, show=True), use("list_emails", unread=True, sender="priya", show=True)], [text("Here.")])
+    assert ask(claude)[-1] == {"type": "list", "ids": unread[:3], "count": len(unread)}
 
 
 def test_stops_after_the_last_round_and_says_so(ask):

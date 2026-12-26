@@ -5,7 +5,7 @@ Run from backend/:
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --agent
 
---agent sends every question straight to mail_agent.py, which the chat doesn't use yet.
+--agent sends every question straight to mail_agent.py. Without it, the chat picks the path.
 
 This calls Claude with the key in backend/.env and costs money, about $0.05 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
@@ -189,8 +189,8 @@ async def ask(db, q: dict) -> dict:
     for text in filter(None, (q.get("before"), q["question"])):
         messages.append({"role": "user", "content": text})
         req = chat.ChatRequest(messages=messages, top_k=harness.TOP_K, context=context,
-                               today=NOW.astimezone(USER_TIME).date())
-        events = [json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, harness.SESSION_ID)]
+                               today=NOW.astimezone(USER_TIME).date(), utc_offset=USER_TIME.utcoffset(None) // timedelta(minutes=1))
+        events = harness.on_page([json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, harness.SESSION_ID)])
         reply = "".join(e["text"] for e in events if e["type"] == "token")
         messages.append({"role": "assistant", "content": reply})
         context = next((e["context"] for e in reversed(events) if "context" in e), None)

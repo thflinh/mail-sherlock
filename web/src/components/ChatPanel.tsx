@@ -65,7 +65,7 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
               </div>
             )}
             <div className={`db-bubble ${msg.role}`}>
-              <span>{formatContent(msg.content, msg.citations)}</span>
+              {msg.status ? <span className="db-status">{msg.status}</span> : <span>{formatContent(msg.content, msg.citations)}</span>}
 
               {(() => {
                 if (!msg.results || msg.results.length === 0) return null;
@@ -81,6 +81,11 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
                 if (resultsToShow.length === 0) return null;
                 return (
                 <div className="db-rc-list">
+                  {msg.total !== undefined && (
+                    <div className="db-rc-count">
+                      {msg.total > resultsToShow.length ? `The newest ${resultsToShow.length} of ${msg.total} emails` : `${msg.total} email${msg.total === 1 ? "" : "s"}`}
+                    </div>
+                  )}
                   {resultsToShow.map((r) => {
                     const smartLabels = r.smartLabels ?? [];
                     const isOpen = openEmailId === r.id;
@@ -209,7 +214,7 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
             </svg>
           </button>
         </div>
-        <div className="db-input-hint">results ranked by semantic similarity</div>
+        <div className="db-input-hint">answers come from your last 14 days of mail</div>
       </div>
     </>
   );

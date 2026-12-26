@@ -47,7 +47,7 @@ class MailTools:
         self.user_time = timezone(timedelta(minutes=utc_offset))
         self.ids: list[str] = []  # the email with the number 1 is ids[0]
         self.texts: dict[str, str] = {}  # the longest text Claude got of each email
-        self.shown: dict[str, datetime] = {}  # the emails the user asked to see, and when they came
+        self.shown: list[dict] = []  # the lists the user asked to see, as database queries
 
     async def list_emails(
         self,
@@ -85,8 +85,8 @@ class MailTools:
             query["sender"] = {"$regex": _sender_pattern(sender), "$options": "i"}
         count = await self.db["emails"].count_documents(query)
         emails = await self.db["emails"].find(query, _NO_TEXT).sort("message_timestamp", -1).limit(LISTED).to_list(length=None)
-        if show:
-            self.shown |= {e["id"]: e["message_timestamp"] for e in emails}
+        if show and emails:
+            self.shown.append(query)
         entries = await self._entries([(e, e.get("snippet") or "") for e in emails])
         title = f"Emails that fit: {count}" + (f". These are the newest {LISTED}:" if count > LISTED else "")
         note = ["The page shows the user this list. Write one sentence about it, and don't repeat what is in it."] if show and emails else []
@@ -159,6 +159,12 @@ class MailTools:
                 details = " | ".join(filter(None, [day, i["why"], f"From: {sender}"]))
             lines.append(f"- {i['kind']}: {i['what']} | {details}{number}")
         return "\n".join(lines) or "Nothing is open."
+
+    async def shown_list(self) -> tuple[list[str], int]:
+        """The emails of all lists the user asked to see, newest first, and how many there are without the cut at LISTED."""
+        query = {"$or": self.shown}
+        emails = await self.db["emails"].find(query, {"id": 1}).sort("message_timestamp", -1).limit(LISTED).to_list(length=None)
+        return [e["id"] for e in emails], await self.db["emails"].count_documents(query)
 
     def _start_of(self, day: date) -> datetime:
         return datetime.combine(day, time(), self.user_time).astimezone(UTC)

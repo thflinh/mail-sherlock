@@ -297,6 +297,12 @@ async def ingest(main, db, emails: list[dict], now: datetime) -> dict[str, FakeG
 # ── Running and scoring questions ─────────────────────────────────────────────
 
 
+def on_page(events: list[dict]) -> list[dict]:
+    """The events of what stays on the page: a status line replaces the text before it."""
+    last = max((i for i, e in enumerate(events) if e["type"] == "status"), default=-1)
+    return events[last + 1:]
+
+
 async def _skip_generation(*_args, **_kwargs):
     for _ in ():
         yield ""
@@ -309,7 +315,8 @@ def score(q: dict, mode: str | None, returned: list[str], used: str | None, ages
     expect = q["expect"]
     hit = None
     if expect == "found":
-        picked = ([used] if used else []) if mode in ANSWER_MODES else returned
+        # An answer from several emails is built from all that it cites, and it returns only those.
+        picked = [used] if mode in ANSWER_MODES and used else returned
         hit = bool(set(q["relevant_ids"]) & set(picked))
         if not hit:
             problems.append(f"missed {q['relevant_ids']}, got {picked[:3]}")
@@ -442,7 +449,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
 
     async def send(messages: list[dict], **request) -> list[dict]:
         req = chat.ChatRequest(messages=messages, top_k=TOP_K, filters=filters, **request)
-        return [json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, SESSION_ID)]
+        return on_page([json.loads(chunk.removeprefix("data: ")) async for chunk in chat.chat_stream(db, req, SESSION_ID)])
 
     fallback = importlib.import_module("agent_search")._fallback
 

@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 import gmail
+import mail_agent
 import search
 from agent import (
     NOT_FOUND,
@@ -21,11 +22,23 @@ from agent import (
 )
 from agent_search import understand_query_async
 from citations import matching_quote, read_marks
-from claude import today_line
+from claude import conversation, today_line
 from email_scope import WINDOW
 from evidence import EVIDENCE_EMAILS, fit_evidence
+from mail_tools import LISTED
 
 logger = logging.getLogger(__name__)
+
+# What the page says while the agent uses a tool.
+_DOING = {
+    "list_emails": "Looking through your mail…",
+    "search_emails": "Searching your mail…",
+    "read_emails": "Reading emails…",
+    "read_conversation": "Reading a conversation…",
+    "get_tasks": "Checking your tasks…",
+}
+_DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today that take several look-ups, and that's the limit. "
+                   "You can ask them again tomorrow. Questions about a single email still work.")
 
 
 class ChatMessage(BaseModel):
@@ -156,6 +169,35 @@ async def chat_stream(db, req: ChatRequest, session_id: str):
                     "detail": "Sorry, something went wrong and I couldn't finish this reply. Please try again."})
 
 
+async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, accounts: list[str],
+                        messages: list[dict], shown_ids: list[str]):
+    """The agent's reply. Its emails are known only at the end, so here the meta event comes after the text."""
+    about = {"intent": intent, "clarification": None, "gmailAuthEmail": accounts[0] if accounts else None, "accounts": accounts}
+    if accounts and not await mail_agent.count_question(db, accounts[0]):
+        yield _sse({"type": "meta", "mode": "answer", "results": [], **about,
+                    "context": _build_chat_context_dict("answer", shown_ids, None, req.top_k, None)})
+        yield _sse({"type": "token", "text": _DAY_LIMIT_NOTE})
+        yield _sse({"type": "done"})
+        return
+    mode, ids, total = "answer", [], None  # ids: the emails it cites, or the list the user asked for
+    open_id = (req.active_email_id or "").strip() or None
+    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id):
+        if event["type"] == "tools":
+            ids = []
+            yield _sse({"type": "status", "text": _DOING.get(event["calls"][0]["name"], _DOING["list_emails"])})
+        elif event["type"] == "list":
+            mode, ids, total = "find", event["ids"], event["count"]
+        else:
+            if event["type"] == "citation" and event["id"] not in ids:
+                ids.append(event["id"])
+            yield _sse(event)
+    # The page numbers the emails under an answer too, so "the second one" counts in these from now on.
+    context = _build_chat_context_dict(mode, ids, ids[0] if len(ids) == 1 else None, req.top_k, None)
+    yield _sse({"type": "meta", "mode": mode, "total": total, **about, "context": context,
+                "results": await search.fetch_emails_by_ids_ordered(db, session_id, ids, accounts)})
+    yield _sse({"type": "done"})
+
+
 async def _chat_events(db, req: ChatRequest, session_id: str):
     query_text = _latest_user_message(req.messages)
     if not query_text:
@@ -216,9 +258,20 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         yield _sse({"type": "done"})
         return
 
-    # Only find shows a list, so other replies keep the one ordinals already count in.
-    shown_ids = list(req.context.result_ids)[: req.top_k] if prior_ok else []
+    # On the quick path only find shows a list, so other replies keep the one ordinals already count in.
+    shown_ids = req.context.result_ids[:LISTED] if prior_ok else []
     summarize_shown = False
+
+    # The quick path answers a follow-up from the open email or the ones shown last, and reads up to 5.
+    # The agent can read more, or look up again what "You have 8 unread emails" was about.
+    open_id = (req.active_email_id or "").strip()
+    can_follow_up = 1 <= len(shown_ids) <= EVIDENCE_EMAILS if context_ref == "all" else shown_ids or open_id
+    for_agent = needs_agent(intent) or (uses_prior and not can_follow_up)
+    if for_agent and not filters:  # the agent doesn't know the request's filters
+        messages = [*conversation(history), {"role": "user", "content": query_text}]
+        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids):
+            yield event
+        return
 
     # Follow-up: which of the emails already discussed does the user mean?
     if uses_prior and prior_ok and mode in ("answer", "extract", "summarize"):
@@ -274,7 +327,6 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
 
     if mode in ("answer", "extract"):
         # The email pointed at or open goes first, then the search results, best first.
-        open_id = (req.active_email_id or "").strip()
         first = preloaded_email["id"] if preloaded_email else open_id
         ids = [i for i in dict.fromkeys([first, *(c["id"] for c in candidates)]) if i]
         evidence = []

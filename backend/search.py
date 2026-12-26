@@ -41,7 +41,7 @@ def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
 async def fetch_email_doc(db, session_id: str, email_id: str, accounts: list[str]) -> Optional[dict]:
     """One email this session may read now (see eligible_filter), or None.
 
-    Every lookup by ID goes through here: IDs the browser sends back, the open email, and the
+    Every lookup of one email goes through here: an ID the browser sends back, the open email, and the
     reader. `owner_session` stays on the document for internal use; API output strips it.
     """
     doc = await db["emails"].find_one(
@@ -54,14 +54,9 @@ async def fetch_email_doc(db, session_id: str, email_id: str, accounts: list[str
 async def fetch_emails_by_ids_ordered(
     db, session_id: str, ids: list[str], accounts: list[str], *, score: float = 0.0
 ) -> list[dict]:
-    out: list[dict] = []
-    for eid in ids:
-        if not eid:
-            continue
-        doc = await fetch_email_doc(db, session_id, str(eid), accounts)
-        if doc:
-            out.append(_strip_email_for_api(doc, score=score))
-    return out
+    query = {**eligible_filter(session_id, accounts), "id": {"$in": ids}}
+    found = {e["id"]: e for e in await db["emails"].find(query, {"body": 0, "body_sections": 0}).to_list(length=None)}
+    return [_strip_email_for_api(found[i], score=score) for i in ids if i in found]
 
 
 # Claude date hints narrow the 14-day window; eligible_filter clamps longer ranges to it.

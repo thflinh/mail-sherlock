@@ -28,7 +28,7 @@ export default function Privacy() {
         <div className="ls-card ls-doc-card">
           <p className="ls-card-eyebrow">Legal</p>
           <p className="ls-card-title">Privacy Policy</p>
-          <p className="ls-card-sub">Effective date: December 25, 2026</p>
+          <p className="ls-card-sub">Effective date: December 26, 2026</p>
 
           <div className="ls-doc-content">
             <h3>1. Who we are</h3>
@@ -57,7 +57,9 @@ export default function Privacy() {
             </p>
             <p>
               Anthropic's Claude API processes some of this data for us. When you ask a question, we send it the
-              question, the recent messages in that chat, and the relevant parts of your emails. When new
+              question, the messages in that chat, and the relevant parts of your emails. For some questions,
+              like "What did I miss today?", it looks things up in several steps. One such question can send it parts
+              of many of your stored emails, your name and Gmail address, and the tasks saved by task finding. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
               If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
               date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails

@@ -20,6 +20,7 @@ logger = logging.getLogger(__name__)
 _SETTINGS = {**SETTINGS, "output_config": {"effort": "medium"}}
 ROUNDS = 8  # how often Claude can look things up for one question. It can use several tools each time
 MAX_CHARS = 60_000  # of tool results for one question
+QUESTIONS_PER_DAY = 100  # for each user
 _NO_ROOM = "This is more text than you can still get for this question. Ask for less, or answer from what you have."
 _LIMIT_NOTE = "\n\nI reached the limit of what I can look up for one question, so this may not be complete. Try asking about fewer emails."
 
@@ -69,6 +70,18 @@ def _about_the_user(name: str, accounts: list[str], now: datetime, follow_up: bo
     return "\n".join(lines)
 
 
+async def count_question(db, account: str) -> bool:
+    """Count one more question today for the user of this account. False if they already had QUESTIONS_PER_DAY."""
+    today = datetime.now(UTC).date().isoformat()
+    users = db["gmail_accounts"]
+    await users.update_one({"email": account, "agent_questions.day": {"$ne": today}},
+                           {"$set": {"agent_questions": {"day": today, "used": 0}}})
+    # Checked and counted in one step, so questions sent at the same time can't get past the limit.
+    counted = await users.update_one({"email": account, "agent_questions.used": {"$lt": QUESTIONS_PER_DAY}},
+                                     {"$inc": {"agent_questions.used": 1}})
+    return counted.matched_count == 1
+
+
 async def answer(
     db, session_id: str, messages: list[dict], utc_offset: int = 0, shown: list[str] | None = None, open_id: str | None = None
 ) -> AsyncGenerator[dict, None]:
@@ -77,7 +90,7 @@ async def answer(
     token     a piece of the reply
     citation  the email that the text before it comes from
     tools     Claude looks something up. The text and citations before this aren't part of the reply
-    list      comes last: the emails the user asked to see, newest first
+    list      comes last: the emails the user asked to see, newest first, and how many there are in all
 
     `shown` are the emails the page showed last, and `open_id` the one that is open. The first message is the user's.
     """
@@ -148,4 +161,5 @@ async def answer(
     if limit_reached:
         yield {"type": "token", "text": _LIMIT_NOTE}
     if mail.shown:
-        yield {"type": "list", "ids": sorted(mail.shown, key=mail.shown.get, reverse=True)}
+        ids, count = await mail.shown_list()
+        yield {"type": "list", "ids": ids, "count": count}

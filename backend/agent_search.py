@@ -3,12 +3,11 @@
 import logging
 import re
 from datetime import date
-from itertools import dropwhile
 from typing import Literal
 
 from pydantic import BaseModel
 
-from claude import SETTINGS, parsed, today_line, written_by
+from claude import SETTINGS, conversation, parsed, today_line, written_by
 from claude import client as _client
 from email_scope import WINDOW
 from passage_select import extract_relevant_passage
@@ -106,8 +105,7 @@ async def understand_query_async(
     user_query: str, history: list[dict] | None = None, today: date | None = None
 ) -> dict:
     """What the user wants, as the fields of Intent. `history` is the turns before this message."""
-    # The page's history starts with its own greeting. Claude needs a user message first, and no empty ones.
-    history = list(dropwhile(lambda t: t["role"] == "assistant", (t for t in history or [] if t["content"].strip())))
+    history = conversation(history or [])
     if not _client or (not history and _ONLY_A_NUMBER_RE.fullmatch(user_query)):
         return _fallback(user_query)
 

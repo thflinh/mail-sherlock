@@ -3,6 +3,7 @@
 import os
 from datetime import UTC, date, datetime
 from email.utils import getaddresses
+from itertools import dropwhile
 
 import anthropic
 
@@ -27,6 +28,12 @@ def today_line(today: date | None) -> str:
     """`today` is the user's own date. The server's (UTC) is already tomorrow in a US evening."""
     today = today or datetime.now(UTC).date()
     return f"Today is {today:%A, %B} {today.day}, {today.year}."
+
+
+def conversation(turns: list[dict]) -> list[dict]:
+    """Earlier turns as Claude accepts them. The page's start with its own greeting, but Claude needs a user
+    message first, and no empty ones."""
+    return list(dropwhile(lambda t: t["role"] == "assistant", (t for t in turns if t["content"].strip())))
 
 
 def written_by(email: dict) -> str:

@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: steps 1 to 4 done. Next: step 5.
+Status: steps 1 to 5 done. Next: step 6.
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -136,14 +136,23 @@ One commit each.
    - The app remembers the whole list. Now it remembers 5, so after a list of 12, "the last one" would open the fifth.
    - The privacy page says that one question can send Claude parts of many emails, and your saved tasks.
    - Done when: a browser check passes for a list, an overview, a to-do, and a follow-up on each. Paid: less than $0.05.
+   - **Done on 2026-12-26, with one known mistake.** The paid check cost $0.008: 6 follow-ups in a real browser, and 5 of the 6 replies were right, checked by hand.
+   - The wrong one came from the quick path. An email sent on Friday says that the power is off "tomorrow". Read on Saturday, the reply made that Sunday. The agent gets the date next to such words, but the quick path doesn't yet. Fix it before step 6.
+   - Follow-ups the quick path can't answer go to the agent too: "summarize them" about more than 5 emails, and a question about emails that the last reply didn't show ("You have 8 unread emails").
+   - Two lists in one reply become one, and no email in it is counted twice.
+   - The limit of 100 agent questions per day is counted for each Gmail account and starts again at midnight UTC. After that, the reply says so, and questions about one email still work.
+   - Requests with filters stay on the quick path, because the agent doesn't know them. The page doesn't send any.
+   - A long reply now opens at its start. Before, a list of 12 opened at its oldest email.
+   - Not nice yet: a summary of the week shows 27 sources as big cards. The new chat screen in PLAN-CHAT makes them one line each.
 6. **Test everything and decide.** Run all 213 questions once, and read the 52 new replies by hand.
+   - First, for free: put the date in place of words like "tomorrow", and do it on the quick path too.
    - Keep the agent if at least 36 of the 40 everyday questions, 9 of the 12 new ones, and 153 of the old 161 are right, the ad changes nothing, and the 52 new questions cost $0.003 or less on average. Paid run: about $0.25.
 
 ## Decisions for you
 
 1. **Does this replace steps 3, 4, and 6 of PLAN-CHAT?** Yes, decided on 2026-12-25. The filters and the targets are the same, and building both would be double work. Step 5 there (new chat screen) stays.
 2. **Do simple questions stay on the quick path?** Yes, decided on 2026-12-25. It is cheaper, and it already works.
-3. **Is 100 agent questions per user per day right?** Reaching every limit all day would cost less than $2 per user. Normal use is far below that.
+3. **Is 100 agent questions per user per day right?** Yes, decided on 2026-12-26. Reaching every limit all day would cost less than $2 per user. Normal use is far below that.
 
 ## Later
 
