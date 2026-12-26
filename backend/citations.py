@@ -8,6 +8,8 @@ from retrieval import query_words
 _MARK_RE = re.compile(r"\s*\[(\d{1,3}(?:,\s*\d{1,3})*)\]")
 _MAYBE_MARK_RE = re.compile(r"\s*(?:\[[\d,\s]*)?$")
 _WRAPPED_LINE_RE = re.compile(r"^(.{60,})\n(?=[^\s>*•-])", re.MULTILINE)
+# "Email [1] says" or "the offer in [1] covers": here the number is a word of the sentence.
+_NUMBER_AS_WORD_RE = re.compile(r"(?:(?:^|\n|[^\w\s]\s+)(Email)|\bin)$")
 _SENTENCE_END_RE = re.compile(r"\n|(?<=[.!?])(?<!\b[A-Z][a-z]\.)\s+")  # not after "Dr."
 
 
@@ -33,6 +35,19 @@ async def read_marks(chunks: AsyncIterable[str]) -> AsyncGenerator[str | tuple[i
             waiting = waiting[len(text):]
     if waiting:
         yield waiting
+
+
+async def fill_gaps(pieces: AsyncIterable[str | tuple[int, str]], senders: list[str]) -> AsyncGenerator[str | tuple[int, str], None]:
+    """Put the sender where Claude used a number as a word, although it's told not to. Without a word, "Email [1] says" has a gap."""
+    said = word = ""
+    async for piece in pieces:
+        if isinstance(piece, str):
+            if word and re.match(r" [a-z]", piece):  # not in "the city you live in [1]."
+                yield word
+            said, word = said + piece, ""
+        elif not word and 1 <= piece[0] <= len(senders) and (gap := _NUMBER_AS_WORD_RE.search(said)):
+            word = f" from {senders[piece[0] - 1]}" if gap[1] else f" the email from {senders[piece[0] - 1]}"
+        yield piece
 
 
 def matching_quote(claim: str, body: str) -> str:

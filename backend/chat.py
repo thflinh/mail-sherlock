@@ -4,6 +4,7 @@ import hashlib
 import json
 import logging
 from datetime import date, timedelta, timezone
+from email.utils import parseaddr
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -21,8 +22,8 @@ from agent import (
     summarize_prompt,
 )
 from agent_search import understand_query_async
-from citations import matching_quote, read_marks
-from claude import conversation, today_line
+from citations import fill_gaps, matching_quote, read_marks
+from claude import conversation, today_line, written_by
 from email_scope import WINDOW
 from evidence import EVIDENCE_EMAILS, fit_evidence, with_dates
 from mail_tools import LISTED
@@ -418,7 +419,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     said = ""
     cited: list[str] = []  # the emails cited, in the order the reply first uses them
     reply = stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok)
-    async for piece in read_marks(reply) if fitted else reply:
+    senders = [parseaddr(written_by(e))[0] or written_by(e) for e in fitted]
+    async for piece in fill_gaps(read_marks(reply), senders) if fitted else reply:
         if isinstance(piece, str):
             said += piece
             yield _sse({"type": "token", "text": piece})

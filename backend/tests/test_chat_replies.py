@@ -320,6 +320,12 @@ def test_citations_name_the_emails_in_the_order_they_are_used(chat):
     assert text(events) == "The total was $134.98. You got $89.99 back, without shipping."
 
 
+def test_a_number_used_as_a_word_becomes_the_sender(chat):
+    fake = FakeClaude(["I couldn't find that. Email [", "1] confirms the interview."])
+    events = chat("Where is the final round?", {"mode": "answer"}, claude=fake, active_email_id="acme-04")
+    assert text(events) == "I couldn't find that. Email from Priya Shah confirms the interview."
+
+
 def test_a_follow_up_continues_from_the_email_that_was_cited(chat):
     events = chat("When is my interview?", {"mode": "answer"}, claude=FakeClaude(["Tuesday [3]."]))
     third = meta(events)["results"][2]["id"]

@@ -3,16 +3,17 @@
 import asyncio
 
 import pytest
-from citations import matching_quote, read_marks
+from citations import fill_gaps, matching_quote, read_marks
 
 
-def read(*chunks: str) -> list:
+def read(*chunks: str, senders: list[str] | None = None) -> list:
     async def stream():
         for chunk in chunks:
             yield chunk
 
     async def pieces():
-        return [piece async for piece in read_marks(stream())]
+        marked = read_marks(stream())
+        return [piece async for piece in (marked if senders is None else fill_gaps(marked, senders))]
 
     return asyncio.run(pieces())
 
@@ -36,6 +37,26 @@ def test_splitting_the_stream_anywhere_changes_nothing(reply):
 def test_ordinary_brackets_stay():
     assert "".join(read("a [b] c [", "x [2026]")) == "a [b] c [x [2026]"
     assert "".join(read("It ends with [")) == "It ends with ["
+
+
+@pytest.mark.parametrize("reply, shown", [
+    ("I couldn't find that. Email [1] confirms the interview.", "I couldn't find that. Email from Priya confirms the interview."),
+    ("The offer in [2] covers salary, and the stipend in [1] doesn't.",
+     "The offer in the email from Bluefin covers salary, and the stipend in the email from Priya doesn't."),
+    ("The terms in [1][2] say so.", "The terms in the email from Priya say so."),
+])
+def test_a_number_used_as_a_word_becomes_the_sender(reply, shown):
+    senders = ["Priya", "Bluefin"]
+    for pieces in (read(reply, senders=senders), read(*reply, senders=senders)):
+        assert "".join(p for p in pieces if isinstance(p, str)) == shown
+        assert [p for p in pieces if not isinstance(p, str)] == [p for p in read(reply) if not isinstance(p, str)]
+
+
+@pytest.mark.parametrize("reply", [
+    "AutoPay is on [1]. It's what you're proud of [1].", "The city you live in [1]. Yes [2] and no.", "It came in [1]",
+    "The parking email [1] says so.", "Pixelbay sent 3 emails [1][2].", "Email [9] says so.", "Check in [1], then rest."])
+def test_a_sentence_that_is_whole_without_its_number_stays(reply):
+    assert read(reply, senders=["Priya", "Bluefin"]) == read(reply)
 
 
 def test_the_quote_is_the_sentence_closest_to_the_claim():

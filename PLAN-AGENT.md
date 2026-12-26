@@ -168,7 +168,7 @@ One commit each.
    - One old question passes although its reply is wrong: `q23` ("What about the second one?", asked with another email open) says that it found nothing.
    - 8 old questions went to the agent, and all 8 passed.
    - Known mistake: "next week", "by Tuesday", and "in 5 days" aren't turned into dates yet, so a reply can repeat "next week" from an older email.
-   - Known mistake: the page removes the email numbers from a reply, but sometimes the number is part of the sentence. Then a gap stays: "The offer summary in covers salary". That happened in 3 of the 161 old replies, all on the quick path.
+   - Fixed after the test: the page removes the email numbers from a reply, but sometimes the number is part of the sentence. Then a gap stayed: "The offer summary in covers salary". That happened in 3 of the 161 old replies, all on the quick path. Now the sender takes the place of the number: "in the email from Hannah Cole covers". Played again with the saved answers, only those 3 replies changed.
 
 ## Decisions for you
 
