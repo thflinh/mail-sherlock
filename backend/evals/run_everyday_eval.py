@@ -4,8 +4,14 @@ Run from backend/:
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --split dev
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --agent
+    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --earlier 5
 
 --agent sends every question straight to mail_agent.py. Without it, the chat picks the path.
+
+--earlier 5 asks each question in a chat that already has 5 others about other topics, with their
+replies: 10 messages. They come from the last full test. Without --split it also asks 30 questions of
+questions.jsonl that were right in that test, because those take the quick path (see chat.py). The
+replies need a person to read them: none may use an email from the other topics by mistake.
 
 This calls Claude with the key in backend/.env and costs money, about $0.05 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
@@ -46,6 +52,7 @@ import asyncio
 import contextlib
 import importlib
 import json
+import random
 import re
 from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta, timezone
@@ -61,6 +68,9 @@ from evals.run_task_eval import AT_ONCE, PRICE, SavedAnswers
 NOW = datetime(2026, 12, 25, 22, tzinfo=UTC)  # Friday, 5 PM for the user
 USER_TIME = timezone(timedelta(hours=-5))  # New York in winter
 KINDS = ("list", "count", "newest", "overview", "to do", "nothing", "several")
+FULL_TEST = {name: harness.EVALS_DIR / "results" / f"2026-12-26-{name}-full.json" for name in ("everyday", "old")}
+OLD_NOW = datetime(2026, 12, 26, 6, 40, tzinfo=UTC)  # when the old questions ran in that test
+OLD_QUESTIONS = 30
 _NUMBERS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
             "sixteen seventeen eighteen nineteen twenty").split()
 _DATE_OR_TIME_RE = re.compile(
@@ -181,11 +191,69 @@ def score(q: dict, reply: dict, emails: list[dict]) -> dict:
     return out
 
 
-async def ask(db, q: dict) -> dict:
-    """Ask as the page does, and return what the user sees."""
+def load_turns(emails: list[dict]) -> list[dict]:
+    """The questions of the last full test with their replies. `about` has every email of the topic."""
+    chat, questions = importlib.import_module("chat"), {q["id"]: q for q in load_questions()}
+    turns = []
+    for r in json.loads(FULL_TEST["everyday"].read_text(encoding="utf-8"))["questions"]:
+        shown, rules = r["cards"] or r["cited"], [questions[r["id"]][k] for k in ("match", "may") if k in questions[r["id"]]]
+        turns.append({"id": r["id"], "question": r["question"], "text": r["text"], "mode": r["mode"], "shown": shown,
+                      "about": {*shown, *(i for rule in rules for i in matching(rule, emails))},
+                      "quick": not chat.needs_agent(r["intent"])})
+    return turns
+
+
+def saved_turns(emails: list[dict]) -> list[dict]:
+    """The ones that make sense before any other question."""
+    follow_ups = {q["id"] for q in load_questions() if "before" in q}
+    return [t for t in load_turns(emails) if t["id"] not in follow_ups]
+
+
+def old_turns() -> tuple[list[dict], list[dict]]:
+    """Which old questions to ask, and those that can come before them. All were right and took the quick path."""
+    emails, questions = harness.load_emails(), {q["id"]: q for q in harness.load_questions()}
+    threads = {e["id"]: e["thread"] for e in emails}
+    turns = []
+    for r in json.loads(FULL_TEST["old"].read_text(encoding="utf-8"))["questions"]:
+        by_agent = r["facts_in_prompt"] and not any(r["facts_in_prompt"])
+        if not r["passed"] or not r.get("reply") or by_agent:
+            continue
+        shown = r["reply"]["cited"] or [r["used"]]
+        about = {threads[i] for i in (*shown, *questions[r["id"]]["relevant_ids"])}
+        turns.append({"id": r["id"], "question": questions[r["id"]]["question"], "text": r["reply"]["text"], "mode": r["mode"],
+                      "shown": shown, "about": {i for i, thread in threads.items() if thread in about}, "quick": True})
+    follow_ups = [t for t in turns if "history" in questions[t["id"]]]
+    others = [t for t in turns if "history" not in questions[t["id"]]]
+    return follow_ups + random.Random("old").sample(others, OLD_QUESTIONS - len(follow_ups)), others
+
+
+def other_topics(turn: dict, saved: list[dict], count: int) -> list[dict]:
+    """`count` turns that share no email with this one, so that no earlier reply gives its answer away."""
+    others = [t for t in saved if t["id"] != turn["id"] and not t["about"] & turn["about"]]
+    return random.Random(turn["id"]).sample(others, count)
+
+
+def as_chat(turns: list[dict]) -> tuple[list[dict], dict | None]:
+    """The turns as the page sends them with the next question (useChat.ts): the messages, and the last list."""
     chat = importlib.import_module("chat")
     messages: list[dict] = []
     context = None
+    listed: list[str] = []
+    for t in turns:
+        plain = re.sub(r"[^\S\n]+", " ", re.sub(r"\*\*(.+?)\*\*", r"\1", t["text"])).strip()
+        messages += [{"role": "user", "content": t["question"]}, {"role": "assistant", "content": plain}]
+        if t["quick"]:  # it shows no list, so "the second one" still counts in the one before
+            listed, active = listed or t["shown"][:1], next(iter(t["shown"]), None)
+        else:
+            listed, active = t["shown"], t["shown"][0] if len(t["shown"]) == 1 else None
+        context = chat._build_chat_context_dict(t["mode"], listed, active, harness.TOP_K, None)
+    return messages, context
+
+
+async def ask(db, q: dict, earlier: tuple[list[dict], dict | None] = ([], None)) -> dict:
+    """Ask as the page does, and return what the user sees."""
+    chat = importlib.import_module("chat")
+    messages, context = list(earlier[0]), earlier[1]
     for text in filter(None, (q.get("before"), q["question"])):
         messages.append({"role": "user", "content": text})
         req = chat.ChatRequest(messages=messages, top_k=harness.TOP_K, context=context,
@@ -235,6 +303,12 @@ class _Clock(datetime):
         return NOW
 
 
+class _OldClock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        return OLD_NOW
+
+
 @contextlib.asynccontextmanager
 async def mailbox(main):
     """The database at NOW, with the mail and tasks the app would have saved by then."""
@@ -252,17 +326,52 @@ async def mailbox(main):
             yield db
 
 
-async def run_all(main, split: str | None = None, ask=ask) -> list[dict]:
+def _mixed(before: list[dict], shown: list[str]) -> dict:
+    """Which questions came first, and the emails of the reply that belong to them. A person has to look at those."""
+    return {"earlier": [t["id"] for t in before], "from_earlier": [i for i in shown if any(i in t["about"] for t in before)]}
+
+
+async def run_all(main, split: str | None = None, ask=ask, earlier: int = 0) -> list[dict]:
     emails = load_emails()
     limit = asyncio.Semaphore(AT_ONCE)
+    saved = saved_turns(emails) if earlier else []
+    turns = {t["id"]: t for t in load_turns(emails)} if earlier else {}
 
     async def run(db, q: dict) -> dict:
+        before = other_topics(turns[q["id"]], saved, earlier) if earlier else []
         async with limit:
-            reply = await ask(db, q)
-        return {**{k: q[k] for k in ("id", "split", "kind", "question")}, **score(q, reply, emails), **reply}
+            reply = await (ask(db, q, as_chat(before)) if earlier else ask(db, q))
+        return {**{k: q[k] for k in ("id", "split", "kind", "question")}, **score(q, reply, emails), **reply,
+                **(_mixed(before, reply["cards"] or reply["cited"]) if earlier else {})}
 
     async with mailbox(main) as db:
         return await asyncio.gather(*(run(db, q) for q in load_questions() if split in (None, q["split"])))
+
+
+async def run_old(main, earlier: int) -> list[dict]:
+    """Old questions after `earlier` others, on their own mailbox and at the time of the last full test."""
+    chosen, saved = old_turns()
+    questions = {q["id"]: q for q in harness.load_questions()}
+    emails = harness.load_emails()
+    ages = {e["id"]: e["age_days"] for e in emails}
+    db = AsyncMongoMockClient()["old_eval"]
+    rows = []
+    with (mock.patch.object(email_scope, "datetime", _OldClock),
+          mock.patch.object(importlib.import_module("claude"), "datetime", _OldClock),
+          mock.patch.object(importlib.import_module("mail_agent"), "datetime", _OldClock),
+          mock.patch.object(importlib.import_module("labels"), "_client", None),
+          harness.mail_window()):
+        fakes = await harness.ingest(main, db, emails, OLD_NOW)
+        for turn in chosen:
+            before = other_topics(turn, saved, earlier)
+            q = {**questions[turn["id"]], "earlier": as_chat(before)}
+            r = await harness.run_question(main, db, q, ages, fakes, live=True, replies=True)
+            reply = r.get("reply") or {"text": "", "cited": [], "cited_right_email": False}  # a list isn't an answer
+            failed = [*([] if r["passed"] else [r["detail"]]), *([] if reply.get("cited_right_email", True) else ["right source"])]
+            rows.append({"id": q["id"], "split": q["split"], "kind": "old", "question": q["question"], "passed": not failed,
+                         "failed": failed, "mode": r["mode"], "text": reply["text"], "cards": [], "cited": reply["cited"],
+                         "error": r.get("error"), **_mixed(before, reply["cited"])})
+    return rows
 
 
 def main() -> None:
@@ -270,23 +379,32 @@ def main() -> None:
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
     parser.add_argument("--agent", action="store_true", help="ask the agent, not the chat")
+    parser.add_argument("--earlier", type=int, default=0, help="how many questions about other topics come first")
     parser.add_argument("--out", type=Path, help="write the replies and the score as JSON")
     parser.add_argument("--max-cost", type=float, default=0.06, help="dollars, for one run")
     args = parser.parse_args()
+    if args.agent and args.earlier:
+        parser.error("--earlier only works without --agent")
+
+    async def run() -> list[dict]:
+        rows = await run_all(app, args.split, ask_agent if args.agent else ask, args.earlier)
+        return rows + (await run_old(app, args.earlier) if args.earlier and not args.split else [])
 
     app = harness.import_main(live=True)
     agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
     claude = SavedAnswers(agent._client, args.answers, args.max_cost)
     agent._client = agent_search._client = mail_agent._client = claude
-    rows = asyncio.run(run_all(app, args.split, ask_agent if args.agent else ask))
+    rows = asyncio.run(run())
 
     totals = defaultdict(list)
     for r in rows:
         totals[r["kind"]].append(r["passed"])
         why = "" if r["passed"] else r["error"] or ", ".join(r["failed"])
+        if r.get("from_earlier"):
+            why += f" [from an earlier topic: {', '.join(r['from_earlier'])}]"
         print(f"{'ok  ' if r['passed'] else 'FAIL'} {r['kind']:<9} {r['id']:<20} {r['mode'] or '':<10} {why}")
     print()
-    for kind in KINDS:
+    for kind in (*KINDS, "old"):
         if totals[kind]:
             print(f"{kind:<9} {sum(totals[kind])}/{len(totals[kind])}")
     print(f"{'all':<9} {sum(r['passed'] for r in rows)}/{len(rows)}")

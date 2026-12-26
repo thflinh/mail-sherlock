@@ -485,7 +485,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         for module, name, step in ((chat, "understand_query_async", "understand"), (search, "rerank_async", "rerank")):
             stack.enter_context(mock.patch.object(module, name, _timed(getattr(module, name), timings, step)))
         stack.enter_context(mock.patch.object(search, "semantic_search", _timed(search_to_rank_depth, timings, "search")))
-        context = None
+        earlier, context = q.get("earlier", ([], None))  # other topics in the same chat, see run_everyday_eval.py
         if q.get("context_ids"):
             context = {"result_ids": q["context_ids"],
                        "search_key": chat._conversation_search_key(TOP_K, filters.model_dump() if filters else None)}
@@ -500,7 +500,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
         if replies:
             generate = write_reply  # only for the question itself, not the turns before it
         started = time.perf_counter()
-        events = await send([*history, {"role": "user", "content": q["question"]}],
+        events = await send([*earlier, *history, {"role": "user", "content": q["question"]}],
                             active_email_id=q.get("open_email_id"), context=context)
         timings["total"] = (time.perf_counter() - started) * 1000
 

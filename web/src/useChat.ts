@@ -45,12 +45,13 @@ function addCitationMark(content: string, n: number): string {
   return marksAtEnd.includes(mark) ? content : text + mark + content.slice(text.length);
 }
 
+// The line breaks stay, because Claude copies the style of its earlier replies: without them, lists become one block.
 function stripForApi(text: string): string {
   return text
     .replace(/\[\^\d+\]/g, "")
     .replace(/\*\*(.+?)\*\*/g, "$1")
     .replace(/<[^>]+>/g, "")
-    .replace(/\s+/g, " ")
+    .replace(/[^\S\n]+/g, " ")
     .trim();
 }
 

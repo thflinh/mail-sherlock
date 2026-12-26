@@ -94,6 +94,14 @@ def test_a_sender_matches_from_the_start_of_a_word(name, sender, fits):
     assert with_mailbox(use) == (["xmas-07"] if fits else [])
 
 
+def test_a_mistyped_account_is_not_an_empty_list():
+    async def use(_, tools):
+        return await tools.list_emails(account="arivera@univ.example.com", show=True), tools.shown
+
+    text, shown = with_mailbox(use)
+    assert "Emails that fit" not in text and "arivera@univ.example" in text.split("Their accounts: ")[1] and not shown
+
+
 def test_numbers_stay_the_same_and_are_the_only_way_to_open_an_email():
     async def use(_, tools):
         before = await tools.read_emails([1]), await tools.read_conversation(1)

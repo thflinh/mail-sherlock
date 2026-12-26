@@ -60,7 +60,8 @@ def _about_the_user(name: str, accounts: list[str], now: datetime, follow_up: bo
         f"Calendar: {', '.join(f'{d:%a} {d}' for d in days)}",
     ]
     if follow_up:
-        lines.append("Your earlier replies in this conversation came from look-ups too, but you can't see those anymore.")
+        lines.append("Your earlier replies in this conversation came from look-ups too, but you can't see those anymore. "
+                     "A new question needs as many look-ups as the first one did.")
     # Only the numbers: what is in an email reaches Claude through the tools, and never as instructions.
     if shown:
         lines.append(f"The page showed the user these emails last, in this order: {', '.join(f'[{n}]' for n in range(1, shown + 1))}. "

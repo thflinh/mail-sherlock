@@ -167,3 +167,59 @@ def test_every_question_runs_and_a_second_run_is_free(monkeypatch, tmp_path):
 
     again, second = run(None)
     assert again == rows and second.cost == 0 < first.cost and len(second.used) == len(first.used)
+
+
+# ── Other topics first ────────────────────────────────────────────────────────
+
+
+def test_the_questions_before_are_about_other_topics():
+    saved = everyday.saved_turns(EMAILS)
+    assert len(saved) == 50  # not the two follow-ups: alone they make no sense
+    for turn in everyday.load_turns(EMAILS):
+        before = everyday.other_topics(turn, saved, 5)
+        assert len({t["id"] for t in before}) == 5 and turn["id"] not in {t["id"] for t in before}
+        assert not any(turn["about"] & t["about"] for t in before), turn["id"]
+        assert before == everyday.other_topics(turn, saved, 5)  # the same ones in the next run
+
+
+def test_the_page_sends_the_earlier_messages_and_the_last_list():
+    def turn(name, shown, quick):
+        return {"question": f"{name}?", "text": f"**{name}**\n- one", "mode": "answer" if quick else "find", "shown": shown, "quick": quick}
+
+    messages, context = everyday.as_chat([turn("A", ["a1", "a2"], False), turn("B", ["b1", "b2"], True)])
+    assert messages == [{"role": "user", "content": "A?"}, {"role": "assistant", "content": "A\n- one"},
+                        {"role": "user", "content": "B?"}, {"role": "assistant", "content": "B\n- one"}]
+    # A quick answer shows no list, so "the second one" still means a2, and "it" means b1.
+    assert (context["result_ids"], context["active_email_id"]) == (["a1", "a2"], "b1")
+    assert everyday.as_chat([turn("B", ["b1"], True), turn("A", ["a1", "a2"], False)])[1]["result_ids"] == ["a1", "a2"]
+    assert everyday.as_chat([]) == ([], None)
+
+
+def test_30_old_questions_were_right_and_have_other_topics_too():
+    chosen, saved = everyday.old_turns()
+    assert len(chosen) == len({t["id"] for t in chosen}) == 30
+    questions = {q["id"]: q for q in harness.load_questions()}
+    assert sum("history" in questions[t["id"]] for t in chosen) == 12  # every follow-up that was right
+    for turn in chosen:
+        before = everyday.other_topics(turn, saved, 5)
+        assert not any(turn["about"] & t["about"] or "history" in questions[t["id"]] for t in before), turn["id"]
+
+
+def test_every_question_can_come_after_five_others(monkeypatch, tmp_path):
+    claude = FakeClaude()
+    saved = SavedAnswers(claude, tmp_path / "answers.jsonl", max_cost=1)
+    monkeypatch.setattr(agent, "_client", saved)
+    monkeypatch.setattr(agent_search, "_client", saved)
+    rows = asyncio.run(everyday.run_all(main, earlier=5))
+    asked = {c["messages"][-1]["content"]: c for c in claude.calls if c.get("output_format") is agent_search.Intent}
+    for r in rows:
+        messages = asked[r["question"]]["messages"]
+        assert len(r["earlier"]) == 5 and len(messages) == 11 + 2 * ("before" in QUESTIONS[r["id"]]), r["id"]
+    claude.calls.clear()
+    rows = asyncio.run(everyday.run_old(main, earlier=5))
+    assert len(rows) == 30 and not any(r["error"] for r in rows)
+    assert not any(r["passed"] and not r["text"] for r in rows)  # a list isn't an answer
+    # The question, after the 10 messages and its own earlier turns.
+    lengths = {len(c["messages"]) for c in claude.calls if c.get("output_format") is agent_search.Intent}
+    assert {1, 11, 13} <= lengths  # 1: a follow-up's first question runs alone, to get its list
+    assert all("Saturday, December 26, 2026" in c["system"] for c in claude.calls if c.get("output_format") is agent_search.Intent)

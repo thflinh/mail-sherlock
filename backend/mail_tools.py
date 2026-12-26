@@ -63,6 +63,8 @@ class MailTools:
             show: put this whole list on the page. Set it if the user asks to see emails or which ones there are ("show me", "which emails", "what did I get"), not for a count, a summary, or a look around
         """
         accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        if account and account not in accounts:  # "0 emails" would be a wrong answer to a typing mistake
+            return f"{account} isn't an account of the user. Their accounts: {', '.join(accounts)}"
         query = eligible_filter(
             self.session_id, accounts, account_email=account, unread_only=unread, has_attachment=attachment,
             after=self._start_of(first_day) if first_day else None,
