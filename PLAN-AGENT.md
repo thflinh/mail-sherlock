@@ -183,7 +183,7 @@ One commit each.
 
 ## Later
 
-- **Actions that you confirm:** write a reply for you to copy, add a calendar event, tick a task.
+- **Actions that you confirm:** write a reply for you to copy, add a calendar event, tick a task. Planned in [PLAN-ACTIONS.md](PLAN-ACTIONS.md).
 - **More Gmail access:** save drafts, label, archive. Every user has to approve new permissions for this.
 - **Mail older than 14 days.**
 - **Topic searches with no match.** They stay on the quick path, which still shows the closest emails.

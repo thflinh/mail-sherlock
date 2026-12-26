@@ -31,3 +31,11 @@ _Avoid_: Appointment
 **Daily message**:
 The one message a day that Sherlock writes first in the chat: the tasks and appointments that are overdue, due today, or due in the next 3 days.
 _Avoid_: Reminder, notification, digest, morning brief
+
+**Draft**:
+A reply to an email in the user's mailbox that Sherlock wrote for the user to copy. Sherlock never sends it, and it isn't saved in Gmail.
+_Avoid_: Suggested reply, Gmail draft
+
+**Proposal**:
+A change that Sherlock prepared because the user asked for it: a new calendar event, or a task or a "waiting for a reply" marked as done. Nothing changes until the user approves it with a click.
+_Avoid_: Suggestion, action, pending change
