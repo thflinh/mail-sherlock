@@ -3,7 +3,7 @@
 import hashlib
 import json
 import logging
-from datetime import date
+from datetime import date, timedelta, timezone
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
@@ -24,7 +24,7 @@ from agent_search import understand_query_async
 from citations import matching_quote, read_marks
 from claude import conversation, today_line
 from email_scope import WINDOW
-from evidence import EVIDENCE_EMAILS, fit_evidence
+from evidence import EVIDENCE_EMAILS, fit_evidence, with_dates
 from mail_tools import LISTED
 
 logger = logging.getLogger(__name__)
@@ -292,7 +292,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             # "The second one" names a result explicitly, so it beats the email open in the reader.
             tid = _resolve_ordinal(shown_ids, context_ref)
         elif mode == "summarize" and context_ref == "all":
-            candidates = await search.fetch_emails_by_ids_ordered(db, session_id, shown_ids, connected_accounts)
+            found = [await search.fetch_email_doc(db, session_id, i, connected_accounts) for i in shown_ids]
+            candidates = [e for e in found if e]
             summarize_shown = bool(candidates)
         else:
             discussed = req.context.active_email_id
@@ -338,6 +339,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     max_tok: int = 512
     ctx_dict: dict = {}
     results_for_meta: list[dict] = candidates
+    user_time = timezone(timedelta(minutes=req.utc_offset))
 
     if mode in ("answer", "extract"):
         # The email pointed at or open goes first, then the search results, best first.
@@ -364,7 +366,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         logger.info("rag_context mode=%s emails=%s stored_chars=%s sent_chars=%s", mode, len(fitted),
                     sum(len(e.get("body") or "") for e in evidence), sum(len(e["body"]) for e in fitted))
         write_prompt = answer_prompt if mode == "answer" else extract_prompt
-        system, user_p, max_tok = write_prompt(question, fitted, open_id)
+        system, user_p, max_tok = write_prompt(question, [with_dates(e, user_time) for e in fitted], open_id)
         # The best email goes first: the page builds its suggestions from it.
         results_for_meta = evidence
         best_id = evidence[0]["id"]
@@ -390,7 +392,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         max_raw = max((len(e.get("body") or "") for e in emails_to_summarize), default=0)
         logger.info("rag_context mode=summarize email_count=%s max_raw_body_len=%s",
                     len(emails_to_summarize), max_raw)
-        system, user_p, max_tok = summarize_prompt(emails_to_summarize, question)
+        system, user_p, max_tok = summarize_prompt([with_dates(e, user_time) for e in emails_to_summarize], question)
         results_for_meta = emails_to_summarize
         ids = [e["id"] for e in emails_to_summarize]
         ctx_dict = _build_chat_context_dict("summarize", shown_ids or ids, ids[0] if len(ids) == 1 else None,
@@ -406,7 +408,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             yield _sse({"type": "done"})
             return
         ctx_dict = _build_chat_context_dict("find", [c["id"] for c in candidates], None, req.top_k, filters)
-        system, user_p, max_tok = find_prompt(question, candidates)
+        system, user_p, max_tok = find_prompt(question, [with_dates(c, user_time) for c in candidates])
 
     # Send meta (results + context) before text starts streaming
     yield _sse({"type": "meta", "mode": mode, "results": _results_for_client(results_for_meta),

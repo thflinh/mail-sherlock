@@ -10,6 +10,13 @@ const EXAMPLES = [
   "When is my next appointment?",
 ];
 
+function greetingForHour(): string {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
+}
+
 type Props = {
   chat: ReturnType<typeof useChat>;
   // The box for questions is always there. The messages are hidden while the Today view is open.
@@ -17,9 +24,12 @@ type Props = {
   openEmailId: string | null;
   setOpenEmailId: (id: string | null) => void;
   canSearch: boolean;
+  name: string;
+  emailCount: number;
+  notDownloaded: number;
 };
 
-export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmailId, canSearch }: Props) {
+export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -61,7 +71,8 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
           {loaded && messages.length === 0 && (
             <div className="db-welcome">
               <Sherlock />
-              <h2>{canSearch ? "What are you looking for?" : "Connect your Gmail to start"}</h2>
+              <h2>{canSearch ? <>{greetingForHour()}, <em>{name}</em></> : "Connect your Gmail to start"}</h2>
+              {canSearch && <p>What are you looking for?</p>}
               {canSearch && (
                 <div className="db-asks">
                   {EXAMPLES.map((q) => <button key={q} type="button" onClick={() => sendMessage(q)}>{q}</button>)}
@@ -116,7 +127,11 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
             </button>
           )}
         </div>
-        <div className="db-input-hint">Answers come from your last 14 days of mail</div>
+        <div className="db-input-hint">
+          Answers come from your last 14 days of mail
+          {emailCount > 0 && ` · ${emailCount.toLocaleString()} emails`}
+          {notDownloaded > 0 && ` · ${notDownloaded} couldn't be downloaded`}
+        </div>
       </div>
     </>
   );

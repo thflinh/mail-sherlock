@@ -1,6 +1,7 @@
 """The email text a reply is written from: a few emails, best first, within a fixed size."""
 
 import re
+from datetime import UTC, timedelta, timezone
 
 from chunk_index import merged_chunk_body_for_query
 from email_parser import mark_sections
@@ -9,6 +10,38 @@ from passage_select import body_for_llm
 EVIDENCE_EMAILS = 5
 EVIDENCE_CHARS = 12_000  # about 3,000 tokens
 BEST_EMAIL_CHARS = 5_200  # the best email can't use more, so there is always room for the others
+_DAY_WORDS = {"yesterday": -1, "today": 0, "tonight": 0, "tomorrow": 1, "tmrw": 1}
+# Not in a web address, like "shop.example/ends-today".
+_DAY_WORD_RE = re.compile(rf"(?<![\w/@=])(?<!\w-)({'|'.join(_DAY_WORDS)})( morning| afternoon| evening| night)?(?![\w/@=]|[.-]\w)",
+                          re.IGNORECASE)
+# Where an older email starts: a quote, or one that was forwarded.
+_OLDER_RE = re.compile(r"^\s*>|\bwrote:|-{2,} ?(?:original|forwarded) message|^begin forwarded message:|^From:.*\n(?:.*\n){0,2}Sent:",
+                       re.IGNORECASE | re.MULTILINE)
+_REPLY_SUBJECT_RE = re.compile(r"\s*(?:re|fwd?)\s*:", re.IGNORECASE)
+
+
+def with_dates(email: dict, user_time: timezone) -> dict:
+    """The email for a prompt, with dates in place of words like "tomorrow".
+
+    Claude often counts those from now, not from the day of the email. In an older email, quoted or forwarded,
+    they mean yet another day, so there they stay.
+    """
+    sent = email["message_timestamp"].replace(tzinfo=UTC).astimezone(user_time)
+
+    def as_date(match: re.Match) -> str:
+        word, part = match[1].lower(), match[2] or ""
+        day = sent + timedelta(days=_DAY_WORDS[word])
+        return f"{day:%A}{' night' if word == 'tonight' else part.lower()}, {day:%B} {day.day}"
+
+    dated = dict(email)
+    for field in ("subject", "snippet", "body"):
+        text = email.get(field) or ""
+        if field == "subject" and _REPLY_SUBJECT_RE.match(text):
+            continue
+        older = _OLDER_RE.search(text)
+        end = older.start() if older else len(text)
+        dated[field] = _DAY_WORD_RE.sub(as_date, text[:end]) + text[end:]
+    return dated
 
 
 def squeeze(text: str) -> str:

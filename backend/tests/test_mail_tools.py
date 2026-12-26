@@ -145,25 +145,15 @@ def test_says_when_a_conversation_has_later_emails():
         assert not any("later" in line for line in about if "2026-12-22" in line)
 
 
-def test_words_like_tomorrow_get_their_date():
+def test_words_like_tomorrow_become_dates():
     async def use(_, tools):
         listed = await tools.list_emails(first_day=date(2026, 12, 24))
         return listed, tools.texts["xmas-06"]
 
     listed, original = with_mailbox(use)
-    assert "no electricity in your building tomorrow (Sat 2026-12-26) from 9 to 11 AM" in listed
-    assert "help desk shift tomorrow (Fri 2026-12-25) from 6 to 9 PM" in listed  # sent the day before
+    assert "no electricity in your building Saturday, December 26 from 9 to 11 AM" in listed
+    assert "help desk shift Friday, December 25 from 6 to 9 PM" in listed  # sent the day before
     assert "tomorrow from 9 to 11 AM" in original  # quotes on the page stay as they were written
-
-
-@pytest.mark.parametrize(("text", "dated"), [
-    ("Tonight, not TOMORROW.", "Tonight (Thu 2026-12-31), not TOMORROW (Fri 2027-01-01)."),
-    ("Today's list is from yesterday", "Today's list is from yesterday (Wed 2026-12-30)"),
-    ("See you today\n\nOn Tue, Maya wrote:\n> Is tomorrow OK?", "See you today (Thu 2026-12-31)\n\nOn Tue, Maya wrote:\n> Is tomorrow OK?"),
-    ("> Is tomorrow OK?\nYes", "> Is tomorrow OK?\nYes"),
-])
-def test_only_the_emails_own_words_get_a_date(text, dated):
-    assert mail_tools._with_dates(text, date(2026, 12, 31)) == dated
 
 
 def test_tasks_come_from_the_today_tab():

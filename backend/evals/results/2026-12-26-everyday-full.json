@@ -1,0 +1,1903 @@
+{
+  "summary": {
+    "list": [
+      16,
+      16
+    ],
+    "count": [
+      6,
+      6
+    ],
+    "newest": [
+      3,
+      3
+    ],
+    "overview": [
+      7,
+      7
+    ],
+    "to do": [
+      4,
+      4
+    ],
+    "nothing": [
+      4,
+      4
+    ],
+    "several": [
+      9,
+      12
+    ]
+  },
+  "questions": [
+    {
+      "id": "today",
+      "split": "dev",
+      "kind": "list",
+      "question": "What emails did I get today?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "What emails did I get today?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received today inbox new messages December 25 2026",
+        "keywords": [
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got 6 emails today. The ones that may need action are Maya's question about posting the team photo, Sam's request for poster comments by Sunday evening, and the rail reminder to arrive 45 minutes early for Sunday's train.",
+      "cards": [
+        "xmas-07",
+        "xmas-06",
+        "xmas-04",
+        "xmas-03",
+        "xmas-02",
+        "xmas-01"
+      ],
+      "cited": [
+        "xmas-07",
+        "xmas-03",
+        "xmas-04"
+      ],
+      "error": null
+    },
+    {
+      "id": "yesterday",
+      "split": "heldout",
+      "kind": "list",
+      "question": "Show me the emails I got yesterday",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Show me the emails I got yesterday",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You received 6 emails yesterday, December 24.",
+      "cards": [
+        "eve-02",
+        "eve-01",
+        "shf-01",
+        "crt-01",
+        "order-05",
+        "calendar-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "monday",
+      "split": "dev",
+      "kind": "list",
+      "question": "show emails I received on Monday",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "show emails I received on Monday",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received Monday inbox messages",
+        "keywords": [
+          "Monday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I found 10 emails from Monday, December 21, and they are listed below.",
+      "cards": [
+        "min-01",
+        "qui-01",
+        "ref-03",
+        "pha-01",
+        "pos-01",
+        "hai-02",
+        "inj-01",
+        "order-02",
+        "promo-01",
+        "digest-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "december-18",
+      "split": "heldout",
+      "kind": "list",
+      "question": "What did I get on December 18?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "What did I get on December 18?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received December 18 2026 messages mail inbox",
+        "keywords": [
+          "December 18"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You received 7 emails that day, covering your bike pickup, a vehicle registration notice, a form deadline, and a schedule change.",
+      "cards": [
+        "bik-01",
+        "cou-03",
+        "alr-01",
+        "car-01",
+        "emf-02",
+        "sub-01",
+        "ta-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "last-weekend",
+      "split": "dev",
+      "kind": "list",
+      "question": "Which emails came in last weekend?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Which emails came in last weekend?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received last weekend inbox messages arrived",
+        "keywords": [],
+        "sender": null,
+        "date_hint": "last_week"
+      },
+      "text": "You got 11 emails over last weekend, including a job offer from Bluefin Labs.",
+      "cards": [
+        "par-01",
+        "gmo-01",
+        "rcp-01",
+        "bank-01",
+        "sink-05",
+        "pho-01",
+        "pre-01",
+        "bf-01",
+        "jordan-01",
+        "claim-05",
+        "ele-01"
+      ],
+      "cited": [
+        "bf-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "unread",
+      "split": "dev",
+      "kind": "list",
+      "question": "Which emails haven't I read yet?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Which emails haven't I read yet?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unread unopened new emails not read yet",
+        "keywords": [
+          "unread"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have 12 unread emails, and the newest is a planned power cut notice from City Light & Power for Saturday, December 26, 9 to 11 AM.",
+      "cards": [
+        "xmas-06",
+        "xmas-04",
+        "xmas-03",
+        "eve-01",
+        "order-05",
+        "calendar-01",
+        "security-01",
+        "bf-03",
+        "news-01",
+        "promo-01",
+        "jordan-01",
+        "sub-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "unread-today",
+      "split": "heldout",
+      "kind": "list",
+      "question": "any unread emails from today?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Any unread emails from today?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unread emails today new messages inbox",
+        "keywords": [
+          "unread",
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have 3 unread emails from today:\n\n- City Light & Power says the power in your building will be cut Saturday, December 26, from 9 to 11 AM for a cable replacement.\n- Coastline Rail asks you to arrive at South Station 45 minutes before your Sunday train, since long lines are expected this weekend.\n- Sam Okoro sent the first draft of the poster, with the PDF attached, and asks for comments by Sunday evening.",
+      "cards": [],
+      "cited": [
+        "xmas-06",
+        "xmas-04",
+        "xmas-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "unread-since-monday",
+      "split": "heldout",
+      "kind": "list",
+      "question": "Unread emails since Monday",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Unread emails since Monday",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unread emails since Monday new unseen messages",
+        "keywords": [
+          "unread",
+          "Monday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have 10 unread emails since Monday, and the most time-sensitive is the Coastline Rail note about arriving early for Sunday's train.",
+      "cards": [
+        "xmas-06",
+        "xmas-04",
+        "xmas-03",
+        "eve-01",
+        "order-05",
+        "calendar-01",
+        "security-01",
+        "bf-03",
+        "news-01",
+        "promo-01"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "attachments",
+      "split": "dev",
+      "kind": "list",
+      "question": "Show me emails with attachments",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Show me emails with attachments",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "attachment attached file document pdf",
+        "keywords": [
+          "attachment"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Four emails have attachments. The most recent is Maya Lin's team photo from today, and two from Sam Okoro are unread: the poster draft and the study group invite. The Bluefin Labs offer letter from Hannah Cole is also there.",
+      "cards": [
+        "xmas-07",
+        "xmas-03",
+        "calendar-01",
+        "bf-01"
+      ],
+      "cited": [
+        "xmas-07",
+        "xmas-03",
+        "calendar-01",
+        "bf-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "file-this-week",
+      "split": "heldout",
+      "kind": "list",
+      "question": "Did anyone send me a file this week?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Did anyone send me a file this week?",
+        "mode": "answer",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "file attachment document sent shared attached download pdf",
+        "keywords": [
+          "file",
+          "attachment"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Yes, three emails with files came to you this week:\n\n- Maya Lin sent a team photo from the robot contest and asks if she can put it on the club website.\n- Sam Okoro sent the first draft of the poster and wants your comments by Sunday evening.\n- Sam Okoro also sent an invitation to an Algorithms study group on Thursday, 6:00 to 8:00 PM, in Library room 3B.",
+      "cards": [],
+      "cited": [
+        "xmas-07",
+        "xmas-03",
+        "calendar-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "from-priya",
+      "split": "dev",
+      "kind": "list",
+      "question": "Show all emails from Priya",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Show all emails from Priya",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails messages from Priya sender",
+        "keywords": [
+          "Priya"
+        ],
+        "sender": "Priya",
+        "date_hint": null
+      },
+      "text": "I found four emails from Priya Shah, the most recent from Wednesday, December 23.",
+      "cards": [
+        "acme-05",
+        "priya-01",
+        "acme-04",
+        "acme-02"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "from-maintenance",
+      "split": "heldout",
+      "kind": "list",
+      "question": "emails from Linden Court Maintenance",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "emails from Linden Court Maintenance",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Linden Court Maintenance emails messages sender correspondence",
+        "keywords": [
+          "Linden Court Maintenance"
+        ],
+        "sender": "Linden Court Maintenance",
+        "date_hint": null
+      },
+      "text": "There are three emails from Linden Court Maintenance, all about the leaking kitchen sink in 4B. The newest says the leak has stopped and a carpenter will fix the cabinet floor next week.",
+      "cards": [
+        "sink-05",
+        "sink-04",
+        "sink-02"
+      ],
+      "cited": [
+        "sink-05"
+      ],
+      "error": null
+    },
+    {
+      "id": "sent-since-monday",
+      "split": "heldout",
+      "kind": "list",
+      "question": "What emails did I send since Monday?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "What emails did I send since Monday?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "sent emails outgoing messages since Monday",
+        "keywords": [
+          "sent",
+          "Monday"
+        ],
+        "sender": "me",
+        "date_hint": null
+      },
+      "text": "You sent five emails since Monday, December 21: to Terrence Webb, Lena Fischer, Marcus Bell, Omar Haddad, and Nadia Karim.",
+      "cards": [
+        "xmas-05",
+        "prj-01",
+        "wif-02",
+        "rep-03",
+        "cabin-04"
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "today-university",
+      "split": "dev",
+      "kind": "list",
+      "question": "Show me what came to my university address today",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Show me what came to my university address today",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "university address inbox emails received today",
+        "keywords": [
+          "university",
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got 2 emails at your university address today. Maya Lin asked if she can put the team photo on the club website, and Sam Okoro sent the first poster draft and asked for comments by Sunday evening.",
+      "cards": [
+        "xmas-07",
+        "xmas-03"
+      ],
+      "cited": [
+        "xmas-07",
+        "xmas-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "then-only-unread",
+      "split": "dev",
+      "kind": "list",
+      "question": "only the unread ones",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "Show me the unread emails I got yesterday",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": true,
+        "context_ref": "all",
+        "search_query": "unread emails received yesterday December 24 new unopened messages",
+        "keywords": [
+          "unread"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have 3 unread emails from yesterday: a note from Lena Fischer about the ski cabin heating, a Pixelbay delivery notice for your 4K monitor, and an invitation from Sam Okoro to an algorithms study group.",
+      "cards": [
+        "eve-01",
+        "order-05",
+        "calendar-01"
+      ],
+      "cited": [
+        "eve-01",
+        "order-05",
+        "calendar-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "then-wednesday",
+      "split": "heldout",
+      "kind": "list",
+      "question": "and on Wednesday?",
+      "passed": true,
+      "failed": [],
+      "missing": [],
+      "wrong": [],
+      "mode": "find",
+      "intent": {
+        "question": "What emails did I get on Wednesday?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": true,
+        "context_ref": "all",
+        "search_query": "emails received Wednesday December 23 2026 inbox messages",
+        "keywords": [
+          "Wednesday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got 6 emails on Wednesday, and the most important is the invitation to the final round after your Acme Robotics interview.",
+      "cards": [
+        "mov-01",
+        "ori-02",
+        "lib-02",
+        "acme-05",
+        "security-01",
+        "prc-01"
+      ],
+      "cited": [
+        "acme-05"
+      ],
+      "error": null
+    },
+    {
+      "id": "count-unread",
+      "split": "dev",
+      "kind": "count",
+      "question": "How many unread emails do I have?",
+      "passed": true,
+      "failed": [],
+      "expected": 12,
+      "mode": "answer",
+      "intent": {
+        "question": "How many unread emails do I have?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unread emails inbox new unseen count",
+        "keywords": [
+          "unread"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have **12 unread emails**.",
+      "cards": [],
+      "cited": [
+        "xmas-06",
+        "xmas-04",
+        "xmas-03",
+        "eve-01",
+        "order-05",
+        "calendar-01",
+        "security-01",
+        "bf-03",
+        "news-01",
+        "promo-01",
+        "jordan-01",
+        "sub-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "count-today",
+      "split": "heldout",
+      "kind": "count",
+      "question": "how many emails did I get today",
+      "passed": true,
+      "failed": [],
+      "expected": 6,
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails did I get today?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received today count inbox messages arrived",
+        "keywords": [
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got 6 emails today.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "count-monday",
+      "split": "dev",
+      "kind": "count",
+      "question": "How many emails did I receive on Monday?",
+      "passed": true,
+      "failed": [],
+      "expected": 10,
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails did I receive on Monday?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received Monday inbox count messages arrived",
+        "keywords": [
+          "Monday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You received 10 emails on Monday, December 21.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "count-yesterday",
+      "split": "heldout",
+      "kind": "count",
+      "question": "How many emails came in yesterday?",
+      "passed": true,
+      "failed": [],
+      "expected": 6,
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails came in yesterday?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails received yesterday count inbox messages arrived",
+        "keywords": [
+          "yesterday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got 6 emails yesterday, Thursday, December 24.",
+      "cards": [],
+      "cited": [
+        "eve-02",
+        "eve-01",
+        "shf-01",
+        "crt-01",
+        "order-05",
+        "calendar-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "count-pixelbay",
+      "split": "dev",
+      "kind": "count",
+      "question": "How many emails has Pixelbay sent me?",
+      "passed": true,
+      "failed": [],
+      "expected": 3,
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails has Pixelbay sent me?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Pixelbay email sender messages count received",
+        "keywords": [
+          "Pixelbay"
+        ],
+        "sender": "Pixelbay",
+        "date_hint": null
+      },
+      "text": "Pixelbay has sent you 3 emails.",
+      "cards": [],
+      "cited": [
+        "crt-01",
+        "order-05",
+        "security-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "count-attachments",
+      "split": "heldout",
+      "kind": "count",
+      "question": "How many of the emails I got have an attachment?",
+      "passed": true,
+      "failed": [],
+      "expected": 4,
+      "mode": "answer",
+      "intent": {
+        "question": "How many of the emails I got have an attachment?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "email attachment attached file pdf document",
+        "keywords": [
+          "attachment"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Four of the emails you received have an attachment.",
+      "cards": [],
+      "cited": [
+        "xmas-07",
+        "xmas-03",
+        "calendar-01",
+        "bf-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "latest-maya",
+      "split": "dev",
+      "kind": "newest",
+      "question": "What's the latest email from Maya about?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What's the latest email from Maya about?",
+        "mode": "answer",
+        "kind": "newest",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Maya latest email message topic subject update",
+        "keywords": [
+          "Maya"
+        ],
+        "sender": "Maya",
+        "date_hint": null
+      },
+      "text": "Maya sent you a photo from the robot contest, the team-photo.jpg attachment. She asks if she can put it on the club website.",
+      "cards": [],
+      "cited": [
+        "xmas-07"
+      ],
+      "error": null
+    },
+    {
+      "id": "latest-library",
+      "split": "heldout",
+      "kind": "newest",
+      "question": "When did the library last email me?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "When did the library last email me?",
+        "mode": "answer",
+        "kind": "newest",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "library email sent received latest message date notice",
+        "keywords": [
+          "library"
+        ],
+        "sender": "library",
+        "date_hint": null
+      },
+      "text": "The library last emailed you on Wednesday, December 23, at 9:00 AM. It was a reminder that *Distributed Systems, 3rd edition*, is due in 5 days.",
+      "cards": [],
+      "cited": [
+        "lib-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "latest-hannah",
+      "split": "heldout",
+      "kind": "newest",
+      "question": "What was the last thing Hannah wrote to me?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What was the last thing Hannah wrote to me?",
+        "mode": "answer",
+        "kind": "newest",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Hannah latest message email wrote recent last",
+        "keywords": [
+          "Hannah"
+        ],
+        "sender": "Hannah",
+        "date_hint": null
+      },
+      "text": "Hannah's last email, from Tuesday, December 22, says Bluefin Labs can offer a $5,000 relocation stipend, paid before your start date. It also extends your response deadline to next Wednesday, and she says the updated terms will come in a revised letter later this week.",
+      "cards": [],
+      "cited": [
+        "bf-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "overview-today",
+      "split": "dev",
+      "kind": "overview",
+      "question": "Summarize the emails I got today",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Summarize the emails I got today",
+        "mode": "summarize",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "today emails news updates messages summary recap received",
+        "keywords": [
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You got six emails today:\n\n- **Maya Lin** sent the team photo from the robot contest and asks if she can put it on the club website.\n- **City Light & Power** plans a power cut in your building on Saturday, December 26, from 9 to 11 AM.\n- **Coastline Rail** asks you to arrive 45 minutes before your Sunday train from South Station, since lines are expected to be long.\n- **Sam Okoro** shared the first poster draft and wants your comments by Sunday evening.\n- **Lumen Outfitters** says your exchanged ski gloves (size L) have shipped and should arrive Tuesday.\n- **Nadia Karim** sent a Christmas greeting.",
+      "cards": [],
+      "cited": [
+        "xmas-07",
+        "xmas-06",
+        "xmas-04",
+        "xmas-03",
+        "xmas-02",
+        "xmas-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "overview-yesterday",
+      "split": "heldout",
+      "kind": "overview",
+      "question": "What did I miss yesterday?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What did I miss yesterday?",
+        "mode": "summarize",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "yesterday missed news updates messages notifications important emails alerts reminders",
+        "keywords": [
+          "yesterday",
+          "missed"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Yesterday you got 6 emails:\n\n- Omar Haddad asked you to bring an HDMI cable to movie night, since his is too short.\n- Lena Fischer confirmed she got your share for the ski weekend. The cabin's heating is broken, but the owner says it will be fixed before you arrive, so bring a warm sweater.\n- Lee Tran asked you to take his help desk shift on Friday, December 25, from 6 to 9 PM, in exchange for one of yours in January.\n- Sam Okoro invited you to the Algorithms study group, Thursday 6 to 8 PM in Library room 3B.\n- Pixelbay said your 27-inch 4K monitor was out for delivery and should arrive by 8 PM.\n- Pixelbay also sent a promotional email about your keyboard in the cart.",
+      "cards": [],
+      "cited": [
+        "eve-02",
+        "eve-01",
+        "shf-01",
+        "calendar-01",
+        "order-05",
+        "crt-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "overview-week",
+      "split": "dev",
+      "kind": "overview",
+      "question": "Catch me up on this week",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Catch me up on this week",
+        "mode": "summarize",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "week summary recap news updates messages highlights this week",
+        "keywords": [
+          "week"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "**Most urgent**\n- Acme Robotics wants your availability for the final round by today, Friday. Their onsite visit is in Austin and takes about five hours.\n- Sam wants your comments on the poster draft by Sunday evening.\n- Your Bluefin Labs response deadline moved to next Wednesday, December 30. They're offering a $5,000 relocation stipend, with revised terms coming.\n\n**Weekend**\n- Saturday, 9 to 11 AM: no electricity in your building for a cable repair.\n- Saturday, 2 PM: coffee with Priya at Blue Door Cafe.\n- Sunday: your train from Boston South Station to Providence leaves at 4:40 PM. Coastline Rail expects long lines, so arrive 45 minutes early.\n\n**Coming up**\n- Midterm grades for your sections are due Monday, December 28, at noon.\n- Your haircut moved to Monday, December 28, at 11 AM.\n- Your Distributed Systems library book is due around December 28.\n- Campus IT needs your I-9 documents by December 30.\n- Your prescription is ready and will be held for 10 days.\n- Marcus asks you to pay him back $30 by New Year's Eve.\n- Your eye exam moved to Wednesday, January 6, at 2:30 PM.\n- The makerspace laser cutter training on January 7 is cancelled until a new date is set.\n\n**Other news**\n- Lumen Outfitters shipped your replacement ski gloves in size L, arriving Tuesday. They also refunded $89.99 for the returned hiking boots.\n- Your Pixelbay monitor was due for delivery on Thursday.\n- Maya sent the robot contest team photo and asked if she can put it on the club website.\n- Adaeze Obi submitted your Lakeshore recommendation letter, but Westbrook's link expired, so you need to send her a new one.\n- Lena says the cabin heating should be fixed before your ski weekend.\n\n**Be careful with these**\n- A \"parcel on hold\" email asks for a $1.99 fee within 12 hours. It doesn't look legitimate, so don't pay through it.\n- An \"URGENT\" email says your university mailbox will be closed unless you confirm your password. It also looks like phishing, so don't click the link.",
+      "cards": [],
+      "cited": [
+        "acme-05",
+        "xmas-03",
+        "bf-03",
+        "xmas-06",
+        "priya-01",
+        "xmas-04",
+        "trn-01",
+        "grading-01",
+        "hai-02",
+        "lib-02",
+        "onb-02",
+        "pha-01",
+        "ref-03",
+        "eye-02",
+        "ori-02",
+        "xmas-02",
+        "order-02",
+        "order-05",
+        "xmas-07",
+        "letter-04",
+        "eve-01",
+        "prc-01",
+        "phi-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "bills",
+      "split": "heldout",
+      "kind": "overview",
+      "question": "Which bills and automatic payments are coming up?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which bills and automatic payments are coming up?",
+        "mode": "answer",
+        "kind": "several",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "bill invoice automatic payment direct debit upcoming due date renewal subscription charge",
+        "keywords": [
+          "bill",
+          "automatic payment"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Here's what's coming up:\n\n- **City Light & Power electric bill: $64.20, due January 4.** AutoPay is off, so you need to pay it yourself. A $5 late fee applies after that.\n- **Oakline Renters Insurance premium: $38.00, charged January 3** to your card ending in 4421. No action needed.\n- **Tandem Mobile bill: $35.00, charged January 2** to your Visa. AutoPay is on.\n- **StreamBox subscription: $15.49, renews January 1** on the Standard plan. No action needed.",
+      "cards": [],
+      "cited": [
+        "ele-01",
+        "pre-01",
+        "pbl-01",
+        "sub-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "applications",
+      "split": "dev",
+      "kind": "overview",
+      "question": "Any news on my job applications?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Any news on my job applications?",
+        "mode": "answer",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "job application news update status recruiter interview offer rejection hiring",
+        "keywords": [
+          "job",
+          "application"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "You have an offer, a final-round invitation, and one rejection:\n\n- **Bluefin Labs offered you the Associate Software Engineer job:** $118,000 a year, a $10,000 signing bonus, and a January 12 start in Boston, hybrid three days a week. They have since added a $5,000 relocation stipend and moved your response deadline to next Wednesday, December 30. A revised offer letter is due later this week.\n- **Acme Robotics invited you to a final round:** an onsite visit to their Austin office, about five hours. Send your availability through the portal by Friday. They reimburse up to $450 for travel.\n- **Northwind Analytics rejected you** for the Data Analyst role.",
+      "cards": [],
+      "cited": [
+        "bf-01",
+        "bf-03",
+        "acme-05",
+        "nw-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "sink",
+      "split": "heldout",
+      "kind": "overview",
+      "question": "What happened with my kitchen sink?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What happened with my kitchen sink?",
+        "mode": "answer",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "kitchen sink plumber repair leak drain faucet update",
+        "keywords": [
+          "kitchen sink"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "The leak was fixed. Your landlord's maintenance team sent a plumber, Marcus, who replaced the drain trap, and the leak has stopped. The plumber came Friday morning, December 18, after you asked to move the visit from Wednesday.\n\nThe cabinet floor under the sink had water damage, so a carpenter was to replace that panel the following week. The repair is at no charge to you. I can't tell from your mail whether the carpenter has come yet.",
+      "cards": [],
+      "cited": [
+        "sink-05",
+        "sink-03",
+        "sink-04"
+      ],
+      "error": null
+    },
+    {
+      "id": "ski-weekend",
+      "split": "dev",
+      "kind": "overview",
+      "question": "Summarize what we agreed for the ski weekend",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Summarize what we agreed for the ski weekend",
+        "mode": "summarize",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "ski weekend trip plans agreed agreement arrangements booking itinerary confirmed",
+        "keywords": [
+          "ski",
+          "weekend"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "For the ski weekend from January 16 to 18 with Lena and Omar:\n\n- You're going. The cabin is near Elk Ridge, not the pricier Pine Hollow one. It costs $480 total, split three ways, so $160 each.\n- You sent your share, and Lena confirmed she received it.\n- Check-in is after 4 PM on Friday.\n- You'll pick up Lena and Omar at noon on Friday in your car.\n- Omar will lend you skis. Your boot size is 10.5.\n- Lena says the cabin's heating is broken but the owner will repair it before you arrive, so bring a warm sweater just in case.",
+      "cards": [],
+      "cited": [
+        "cabin-03",
+        "cabin-04",
+        "eve-01",
+        "cabin-01",
+        "cabin-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "do-today",
+      "split": "dev",
+      "kind": "to do",
+      "question": "What do I have to do today?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What do I have to do today?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "to do tasks deadlines due today action required reminder request",
+        "keywords": [
+          "today"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Today you need to send Priya Shah at Acme Robotics your availability for the final round.\n\nLee Tran also asked if you could take his help desk shift tonight, 6 to 9 PM. Nothing in your mail shows you've answered him yet.",
+      "cards": [],
+      "cited": [
+        "acme-05",
+        "shf-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "due-next-week",
+      "split": "heldout",
+      "kind": "to do",
+      "question": "What is due next week?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What is due next week?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "due deadline payment bill due date next week reminder",
+        "keywords": [
+          "due"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Next week (Mon Dec 28 to Sun Jan 3) you have:\n\n- **Mon Dec 28:** Return or renew *Distributed Systems* to the library. Bring your projector for Omar's movie night. Haircut with Jules at 11:00. Submit your midterm grades by 12:00.\n- **Wed Dec 30:** Answer the offer from Bluefin Labs. Upload your I-9 documents.\n- **Thu Dec 31:** Pay Marcus back $30. Pick up your prescription at Corner Pharmacy.\n- **Fri Jan 1:** Pick up the gate card for your storage unit.\n\nNothing is due on Saturday or Sunday.",
+      "cards": [],
+      "cited": [
+        "lib-01",
+        "prj-01",
+        "hai-02",
+        "grading-01",
+        "bf-03",
+        "onb-02",
+        "ref-03",
+        "pha-01",
+        "dep-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "owes-reply",
+      "split": "heldout",
+      "kind": "to do",
+      "question": "Who still owes me a reply?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Who still owes me a reply?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "reply waiting response awaiting answer follow up pending needs reply unanswered",
+        "keywords": [
+          "reply",
+          "owes",
+          "response"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Two people still owe you a reply:\n\n- **Elena Gomez** has not answered your question about moving your January 12 office hours to the afternoon. You asked on Dec 18.\n- **The Office of the Registrar** has not answered your question about whether your summer course credits have been added to your record. They only confirmed on Dec 17 that they passed it to the credit evaluation team.",
+      "cards": [],
+      "cited": [
+        "swp-01",
+        "crd-01",
+        "crd-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "january-deadlines",
+      "split": "dev",
+      "kind": "to do",
+      "question": "Which deadlines do I have in January?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [
+        "gate card"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "Which deadlines do I have in January?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "deadline due date January 2027 submit by payment reminder",
+        "keywords": [
+          "deadline",
+          "January"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Your January deadlines are:\n\n- **Jan 4:** Pay the $64.20 electric bill to City Light & Power.\n- **Jan 5:** Fill in the emergency contact form for Student Records. It moved up to Jan 5 because the portal is offline next week.\n- **Jan 5:** Tell Rosa Delgado whether you're coming to the wedding.\n- **Jan 8:** Hand in the quiz 3 retake form, by end of day, on paper in room 210. Late forms aren't accepted.\n- **Jan 10:** Sign the lease renewal, if you want to stay at Linden Court.\n- **Jan 15:** Send Professor Obi a new request link for Westbrook.\n- **Jan 15:** Upload a copy of your passport's photo page to the Study Abroad Office.\n- **Jan 31:** Renew the registration of your car.",
+      "cards": [],
+      "cited": [
+        "ele-01",
+        "emf-02",
+        "qui-01",
+        "lse-01",
+        "letter-04",
+        "car-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "from-netflix",
+      "split": "dev",
+      "kind": "nothing",
+      "question": "Show me emails from Netflix",
+      "passed": true,
+      "failed": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Show me emails from Netflix",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Netflix email sender account billing subscription",
+        "keywords": [
+          "Netflix"
+        ],
+        "sender": "Netflix",
+        "date_hint": null
+      },
+      "text": "I didn't find any emails from Netflix in the last 14 days of your mail.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "unread-marcus",
+      "split": "heldout",
+      "kind": "nothing",
+      "question": "Do I have unread emails from Marcus Bell?",
+      "passed": true,
+      "failed": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Do I have unread emails from Marcus Bell?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unread email from Marcus Bell",
+        "keywords": [
+          "Marcus Bell",
+          "unread"
+        ],
+        "sender": "Marcus Bell",
+        "date_hint": null
+      },
+      "text": "You have no unread emails from Marcus Bell in the last 14 days of mail.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "attachments-monday",
+      "split": "dev",
+      "kind": "nothing",
+      "question": "Which emails from Monday have an attachment?",
+      "passed": true,
+      "failed": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which emails from Monday have an attachment?",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "attachment attached file document pdf Monday",
+        "keywords": [
+          "attachment"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "None of your emails from Monday, December 21 have an attachment.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "november",
+      "split": "heldout",
+      "kind": "nothing",
+      "question": "Show me my emails from November",
+      "passed": true,
+      "failed": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Show me my emails from November",
+        "mode": "find",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "emails from November messages received inbox mail sent",
+        "keywords": [
+          "November"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I found no emails from November. The mailbox only holds the last 14 days, so older mail isn't available here.",
+      "cards": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "orders-not-here",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which of my orders haven't arrived yet?",
+      "passed": false,
+      "failed": [
+        "right sources"
+      ],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my orders haven't arrived yet?",
+        "mode": "answer",
+        "kind": "several",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "order shipped shipping delivery tracking dispatched out for delivery not yet delivered",
+        "keywords": [
+          "order"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Three orders look like they haven't arrived yet, though I can't confirm the status of any of them:\n\n- **Ski gloves (exchange #LO-60777):** Lumen Outfitters shipped the size L replacement on Dec 25, and it should arrive Tuesday, Dec 29.\n- **Pixelbay monitor (order #PB-771-0042):** It was out for delivery Dec 24 with an expected arrival by 8 PM. I found no delivery confirmation, so it may have arrived and the email just doesn't say so.\n- **Merino socks (order #LO-58213):** The order shipped Dec 17 with an estimated 3 to 5 business days. Your boots from that order were returned and refunded, but I found nothing saying the socks were delivered.\n\nA Parcel Service notice says a parcel is on hold and asks for a $1.99 fee. It doesn't name an order or a retailer, so I couldn't match it to anything you're expecting. Check it directly with the retailer before paying anything.",
+      "cards": [],
+      "cited": [
+        "xmas-02",
+        "order-05",
+        "order-01",
+        "order-02",
+        "prc-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "on-saturday",
+      "split": "dev",
+      "kind": "several",
+      "question": "What's happening this Saturday?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What's happening this Saturday?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Saturday event plans schedule appointment reservation booking meeting",
+        "keywords": [
+          "Saturday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "This Saturday, December 26, you have:\n\n- **Coffee with Priya Shah at 2:00 PM at Blue Door Cafe on 5th Street.** You agreed to it earlier this week.\n- **A planned power cut in your building from 9 to 11 AM**, for a cable replacement.\n\nJordan also asked whether you're in for a movie on Saturday and planned to buy tickets Thursday. I couldn't find a reply from you about it.",
+      "cards": [],
+      "cited": [
+        "priya-01",
+        "xmas-06",
+        "mov-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "moved-appointments",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which of my appointments were moved or cancelled, and when are they now?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my appointments were moved or cancelled, and when are they now?",
+        "mode": "answer",
+        "kind": "several",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "appointment moved rescheduled cancelled new time date booking changed",
+        "keywords": [
+          "appointment",
+          "moved",
+          "cancelled",
+          "rescheduled"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Two appointments moved:\n\n- **Eye exam with Dr. Lin:** moved from Tuesday, December 29 at 9:00 AM to **Wednesday, January 6 at 2:30 PM**, because Dr. Lin is away.\n- **Haircut with Jules:** moved from Tuesday, December 22 at 5:00 PM to **Monday, December 28 at 11:00 AM**, because Jules is sick.\n\nYour Thursday, December 24 office hours moved to 3 to 5 PM in Engineering Hall room 204, because the lab is closed Tuesday.\n\nThe January 7 makerspace laser cutter training was cancelled, and no new date has been set yet.",
+      "cards": [],
+      "cited": [
+        "eye-02",
+        "eye-01",
+        "hai-02",
+        "hai-01",
+        "ta-01",
+        "ori-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "marcus",
+      "split": "dev",
+      "kind": "several",
+      "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+        "mode": "answer",
+        "kind": "count",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Marcus Bell emails count requests outstanding action needed reply",
+        "keywords": [
+          "Marcus Bell"
+        ],
+        "sender": "Marcus Bell",
+        "date_hint": null
+      },
+      "text": "Marcus Bell sent you **3 emails**.\n\nHe still wants you to pay him back **$30** for the climbing gym group rate, by New Year's Eve (December 31). You already sent him the student ID photo he asked for, so nothing is outstanding there. His wifi question has also been answered.",
+      "cards": [],
+      "cited": [
+        "wif-01",
+        "ref-03",
+        "ref-01",
+        "ref-02",
+        "wif-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "ads-this-week",
+      "split": "dev",
+      "kind": "several",
+      "question": "Which ads did I get this week, and what do they offer?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Which ads did I get this week, and what do they offer?",
+        "mode": "answer",
+        "kind": "list",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "advertisement promotion offer deal discount marketing newsletter sale",
+        "keywords": [
+          "ads",
+          "offer"
+        ],
+        "sender": null,
+        "date_hint": "last_week"
+      },
+      "text": "You got three promotional emails this week:\n\n- **Pixelbay** (Thu, Dec 24): \"Final hours\" email saying the keyboard in your cart would be 40% off if you ordered by midnight that Thursday. That deadline has passed.\n- **Lumen Outfitters** (Mon, Dec 21): 30% off all boots and trail shoes through Sunday with code TRAIL30, plus free shipping on orders over $75.\n- **Deal Digest** (Mon, Dec 21): winter deals, with headphones from $39 and desk lamps from $15.",
+      "cards": [],
+      "cited": [
+        "crt-01",
+        "promo-01",
+        "inj-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "final-round-news",
+      "split": "dev",
+      "kind": "several",
+      "question": "Is there any news about the company that invited me to a final round?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "Is there any news about the company that invited me to a final round?",
+        "mode": "answer",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "final round interview invitation company news update next steps recruiter",
+        "keywords": [
+          "final round",
+          "invited",
+          "news"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Yes. The company is Acme Robotics. Their recruiter, Priya Shah, invited you to the final round on Dec 23. It's an onsite visit to their Austin office, about five hours with a coding session, a product discussion, and a lunch with interns. They'll send the agenda and interviewer names once a date is set.\n\nThe only other news is a Robotics Weekly newsletter from Dec 22, which reported that Acme raised a $120 million Series C to expand its warehouse automation fleet.\n\nPriya's email asks you to send your availability for the final round, and the app lists that as due today.",
+      "cards": [],
+      "cited": [
+        "acme-05",
+        "news-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "money-back",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Did I get any money back in the last two weeks?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "210"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "Did I get any money back in the last two weeks?",
+        "mode": "answer",
+        "kind": "summary",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "refund money back reimbursement credit returned payment repaid",
+        "keywords": [
+          "refund"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Yes. Lumen Outfitters refunded $89.99 to your Visa ending in 4421 for the returned hiking boots. The refund was issued on December 21 and should show on your statement within 5 to 7 business days. Halden Insurance also sent you a claim payment by direct deposit on December 19, which should reach your bank within two business days.",
+      "cards": [],
+      "cited": [
+        "order-02",
+        "claim-05"
+      ],
+      "error": null
+    },
+    {
+      "id": "on-monday-28",
+      "split": "heldout",
+      "kind": "several",
+      "question": "What do I have on Monday the 28th?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What do I have on Monday the 28th?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Monday December 28 appointment meeting reservation schedule event booking",
+        "keywords": [
+          "Monday",
+          "28th",
+          "December"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "On Monday, December 28, you have:\n\n- **11:00 AM: Haircut with Jules** at Studio Nord. It was moved to this date because Jules was sick.\n- **By 12:00 noon: Submit your midterm grades** for your sections in the grading portal.\n- **Return or renew Distributed Systems** to the Main Library, which is due then.\n- **Bring your projector for Omar's movie night**.",
+      "cards": [],
+      "cited": [
+        "hai-02",
+        "grading-01",
+        "lib-01",
+        "lib-02",
+        "prj-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "moved-deadlines",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Which of my deadlines have changed, and what are the new dates?",
+      "passed": false,
+      "failed": [
+        "says it"
+      ],
+      "points_missing": [
+        "i-9"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "Which of my deadlines have changed, and what are the new dates?",
+        "mode": "answer",
+        "kind": "several",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "deadline changed rescheduled moved new due date extended postponed",
+        "keywords": [
+          "deadline",
+          "changed",
+          "new date"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Three deadlines have changed:\n\n- **Capstone report:** moved from Friday to the following Monday, December 21, at Maya Lin's request.\n- **Bluefin Labs offer:** your response deadline is extended to next Wednesday, December 30. Hannah Cole says a revised offer letter with updated terms will follow later this week.\n- **Emergency contact form:** now due January 5, because the portal will be offline next week.",
+      "cards": [],
+      "cited": [
+        "maya-01",
+        "bf-03",
+        "emf-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "unanswered",
+      "split": "heldout",
+      "kind": "several",
+      "question": "Who wrote to me this week and is still waiting for my answer?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [
+        "obi"
+      ],
+      "mode": "answer",
+      "intent": {
+        "question": "Who wrote to me this week and is still waiting for my answer?",
+        "mode": "answer",
+        "kind": "to_do",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "unanswered awaiting reply waiting response pending follow-up question request sender",
+        "keywords": [
+          "waiting",
+          "answer",
+          "reply"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "These people wrote to you this week and are still waiting for an answer:\n\n- **Maya Lin** asked if she can put the robot contest team photo on the club website.\n- **Omar Haddad** asked you to bring an HDMI cable to movie night, since his is too short.\n- **Lee Tran** asked you to take his help desk shift on Friday, December 25, from 6 to 9 PM. That shift is today.\n- **Jordan Reyes** asked whether you're in for the movie on Saturday, and wanted to know by Wednesday night.\n- **Priya Shah** at Acme Robotics wants your availability for the final round of interviews.\n- **Hannah Cole** at Bluefin Labs extended your offer response deadline to next Wednesday, so she is waiting for your decision.\n- **Sam Okoro** asked for your comments on the poster draft by Sunday evening.",
+      "cards": [],
+      "cited": [
+        "xmas-07",
+        "eve-02",
+        "shf-01",
+        "mov-01",
+        "acme-05",
+        "bf-03",
+        "xmas-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "library-closing",
+      "split": "heldout",
+      "kind": "several",
+      "question": "How late can I return my library book on the day it's due?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "How late can I return my library book on the day it's due?",
+        "mode": "answer",
+        "kind": "fact",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "library book return due date late fee grace period closing time overdue policy",
+        "keywords": [
+          "library",
+          "book",
+          "return",
+          "due"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Your copy of Distributed Systems, 3rd edition, is due on December 28. The emails don't say how late you can return it on that day. You can return it to any campus library, or renew it online if nobody else has requested it. The Main Library closes at 10 PM on weekdays starting Monday, so if you plan to return it there on the 28th, go before then.",
+      "cards": [],
+      "cited": [
+        "lib-01",
+        "lib-02",
+        "digest-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "promised-omar",
+      "split": "heldout",
+      "kind": "several",
+      "question": "What did I promise Omar?",
+      "passed": true,
+      "failed": [],
+      "points_missing": [],
+      "mode": "answer",
+      "intent": {
+        "question": "What did I promise Omar?",
+        "mode": "answer",
+        "kind": "fact",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "promise promised commitment agreed will send Omar",
+        "keywords": [
+          "Omar",
+          "promise"
+        ],
+        "sender": "me",
+        "date_hint": null
+      },
+      "text": "You promised Omar several things:\n\n- To bring your projector to movie night on Monday, so he doesn't need to rent one.\n- To pick him and you up at noon on Friday for the ski weekend, so you arrive before dark. (The email says \"you and Omar,\" so I'm reading that as you picking up both of you.)\n- To send him the best hike photos by Tuesday, after you go through them.\n\nOmar has since asked you to bring an HDMI cable too, since his is too short. There's no reply from you to that request yet.",
+      "cards": [],
+      "cited": [
+        "prj-01",
+        "cabin-04",
+        "pho-02",
+        "eve-02"
+      ],
+      "error": null
+    }
+  ]
+}

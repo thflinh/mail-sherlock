@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: steps 1 to 5 done. Next: step 6.
+Status: all 6 steps done (2026-12-26). The agent stays. What could come next is under "Later".
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -146,7 +146,29 @@ One commit each.
    - Not nice yet: a summary of the week shows 27 sources as big cards. The new chat screen in PLAN-CHAT makes them one line each.
 6. **Test everything and decide.** Run all 213 questions once, and read the 52 new replies by hand.
    - First, for free: put the date in place of words like "tomorrow", and do it on the quick path too.
+   - **The free part is done (2026-12-26).** Both paths now read "Saturday, December 26" where the email says "tomorrow", counted from the day it came, in the user's time. In quotes, forwarded mail, and "Re:" subjects the word stays, because there it means another day. The page and the quotes still show the email's own words.
+   - Checked without Claude: every changed line in the made-up mail has the right date, and all 161 old questions still find the same emails.
+   - Also found: a package was "out for delivery today" in an email from the day before, and two old replies said "Yes, today". The test counted them as right. Read those two (`q60`, `q95`) by hand too.
    - Keep the agent if at least 36 of the 40 everyday questions, 9 of the 12 new ones, and 153 of the old 161 are right, the ad changes nothing, and the 52 new questions cost $0.003 or less on average. Paid run: about $0.25.
+   - **Done on 2026-12-26: the agent stays.** All 213 questions together cost $0.238.
+
+     | | Needed | Result |
+     |---|---|---|
+     | Everyday questions | 36 of 40 | 40 of 40 |
+     | New questions that need several emails | 9 of 12 | 9 of 12 |
+     | Old questions | 153 of 161 | 156 of 161 |
+     | Replies changed by the ad | 0 | 0 |
+     | Average cost of a new question | $0.003 | $0.0016 |
+
+   - Before the agent, the app got 9 of the same 52 new questions right.
+   - The 9 of 12 is exactly the limit, and one of the 9 is weak: the reply about promises to Omar has a muddled sentence and gives a day that is already over. The other three leave out an amount (`money-back`), leave out two moved deadlines (`moved-deadlines`), or add socks that went back with the boots (`orders-not-here`).
+   - Read by hand: all 52 new replies, and 36 of the old ones (those that failed, `q60` and `q95`, and those with something unusual). The other old replies were only checked by the test.
+   - The replies to all 5 old questions that failed are right. In 4, search put another email of the same conversation first. In `q18`, the test counts "last week" as the last 7 days, and the reply used the calendar week.
+   - `q60` and `q95` now have the right day. But `q60` still expects boots that were already returned.
+   - One old question passes although its reply is wrong: `q23` ("What about the second one?", asked with another email open) says that it found nothing.
+   - 8 old questions went to the agent, and all 8 passed.
+   - Known mistake: "next week", "by Tuesday", and "in 5 days" aren't turned into dates yet, so a reply can repeat "next week" from an older email.
+   - Known mistake: the page removes the email numbers from a reply, but sometimes the number is part of the sentence. Then a gap stays: "The offer summary in covers salary". That happened in 3 of the 161 old replies, all on the quick path.
 
 ## Decisions for you
 

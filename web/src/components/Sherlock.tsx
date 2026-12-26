@@ -1,4 +1,4 @@
-/** The assistant's picture: an envelope with a hat. While it works, it looks around with a magnifying glass. */
+/** The assistant's picture: an envelope in a deerstalker hat. While it works, it looks around with a magnifying glass. */
 export default function Sherlock({ busy = false }: { busy?: boolean }) {
   return (
     <div className={`db-sherlock${busy ? " busy" : ""}`} aria-hidden="true">
@@ -8,10 +8,12 @@ export default function Sherlock({ busy = false }: { busy?: boolean }) {
           <rect x="9" y="25" width="46" height="31" rx="9" fill="#fff" />
           <path d="M12 29.5 29 41.4q3 2 6 0L52 29.5" />
           <g className="eyes" fill="var(--ink)" stroke="none"><ellipse cx="21.5" cy="45" rx="2.7" ry="3.2" /><ellipse cx="42.5" cy="45" rx="2.7" ry="3.2" /></g>
-          <path d="M15 24C15 9 49 9 49 24Z" fill="var(--primary)" />
-          <path d="M24 13.6q-3 5-3 10M40 13.6q3 5 3 10M32 12.6V24" strokeWidth="1.5" opacity="0.45" />
-          <path d="M6 27.5q3-6.5 12-6.5h28q9 0 12 6.5-6-2-12-2H18q-6 0-12 2Z" fill="var(--accent)" />
-          <circle cx="32" cy="10.5" r="3" fill="var(--accent)" />
+          {/* A deerstalker: front and back bills, a checked crown, and an ear flap tied up with a bow. */}
+          <path d="M17 19.5C8.5 19.5 3 24.5 2 32.5q6-4 18-5ZM47 19.5c8.5 0 14 5 15 13q-6-4-18-5Z" fill="var(--primary)" />
+          <path d="M13.5 27.5C11 0 53 0 50.5 27.5Z" fill="var(--primary)" />
+          <path d="M18.5 13V26M45.5 13V26M15 20h7M42 20h7" strokeWidth="1.5" opacity="0.45" />
+          <path d="M22.5 27.5C21.5 18 26 9.5 32 7c6 2.5 10.5 11 9.5 20.5Z" fill="var(--accent)" />
+          <path d="M32 6.5C28 2.5 22 2 22 5.5s6 4 10 1c4-4 10-4.5 10-1s-6 4-10 1Z" fill="var(--accent)" strokeWidth="2" />
         </g>
         <g className="glass">
           <path d="m49 53 7 7.5" strokeWidth="4" />

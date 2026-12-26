@@ -13,10 +13,12 @@ function ago(d: Date): string {
 }
 
 /** The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
-export default function NavBar({ name, email, initials, syncing, syncProblem, lastSyncedAt, onSync, onHome, onNewChat, onPanel, onHelp, onSignOut, onDeleteMyData }: {
+export default function NavBar({ name, email, initials, view, onView, syncing, syncProblem, lastSyncedAt, onSync, onHome, onNewChat, onPanel, onHelp, onSignOut, onDeleteMyData }: {
   name: string;
   email: string | null;
   initials: string;
+  view: "chat" | "today";
+  onView: (view: "chat" | "today") => void;
   syncing: boolean;
   syncProblem: string | null; // "reconnect" if Google wants a new sign-in
   lastSyncedAt: Date | null;
@@ -46,6 +48,10 @@ export default function NavBar({ name, email, initials, syncing, syncProblem, la
         <Sherlock busy={syncing} />
         <span>Mail <em>Sherlock</em></span>
       </button>
+      <div className={`db-view-tabs ${view}`} role="group" aria-label="View">
+        <button type="button" aria-pressed={view === "chat"} onClick={() => onView("chat")}>Chat</button>
+        <button type="button" aria-pressed={view === "today"} onClick={() => onView("today")}>Today</button>
+      </div>
 
       {email && (
         <button type="button" className={`db-sync${syncProblem ? " problem" : ""}`} onClick={reconnect ? () => (window.location.href = "/auth/login") : onSync}

@@ -5,7 +5,7 @@ import contextlib
 import json
 import re
 import threading
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 
@@ -254,6 +254,20 @@ def test_a_reply_can_use_several_emails(chat):
         assert "Email from: you | Date: " in text  # the user's own messages
         assert reply["context"]["active_email_id"] == reply["results"][0]["id"]
         assert len(reply["results"]) == 5 and not any("body" in r for r in reply["results"])
+
+
+@pytest.mark.parametrize("mode", ["find", "answer", "summarize", "extract"])
+def test_words_like_today_reach_claude_as_dates(chat, mode):
+    sent = datetime.now(UTC) - timedelta(days=1) + timedelta(hours=14)  # order-05, on the clock of a user far in the east
+    follow_up = {"uses_prior_context": True, "context_ref": "all" if mode == "summarize" else "first"}
+    for intent, request in (({}, {}), (follow_up, {"context": shown(["order-05", "gym-01"])})):
+        text, _ = prompt(chat, "Is my package out for delivery?", {"mode": mode, **intent}, utc_offset=14 * 60, **request)
+        assert f"Your package is out for delivery {sent:%A, %B} {sent.day} and should arrive by 8 PM." in text
+
+
+def test_a_quote_keeps_the_emails_own_words(chat):
+    reply = chat("Is my package out for delivery?", {"mode": "answer"}, claude=FakeClaude(["Your package is out for delivery [1]."]))
+    assert next(e for e in reply if e["type"] == "citation")["quote"].startswith("Your package is out for delivery today")
 
 
 def test_an_email_named_by_position_is_the_only_one_used(chat):

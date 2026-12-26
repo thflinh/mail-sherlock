@@ -19,13 +19,6 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-function greetingForHour(): string {
-  const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 17) return "Good afternoon";
-  return "Good evening";
-}
-
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
 function isSameDay(a: Date, b: Date) {
@@ -61,6 +54,7 @@ export default function Dashboard() {
   const syncError = syncNeedsReauth ? null : syncProblem;
   const syncDone = lastSyncedAt !== null && !syncProblem;
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>("history");
+  const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem("mailSherlockHidePanel") === "1");
   const [mainView, setMainView] = useState<"chat" | "today">("chat");
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -81,6 +75,17 @@ export default function Dashboard() {
   function closeOnboard() {
     if (onboardDontShow) localStorage.setItem("mailSherlockHideOnboard", "1");
     setShowOnboard(false);
+  }
+
+  function hidePanel(hide: boolean) {
+    setPanelHidden(hide);
+    localStorage.setItem("mailSherlockHidePanel", hide ? "1" : "0");
+  }
+
+  /** The icon of the open panel closes it. In the drawer of a phone, the panel is always open. */
+  function choosePanel(tab: SidebarTab) {
+    if (!mobileDrawerOpen) hidePanel(tab === sidebarTab && !panelHidden);
+    setSidebarTab(tab);
   }
 
   function applyStatusPayload(d: {
@@ -268,15 +273,6 @@ export default function Dashboard() {
 
   const userInitials = primaryEmail ? initials(gmailName || primaryEmail) : "?";
   const firstName = gmailName.split(" ")[0] || (primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : "there");
-  const topbarLine = (() => {
-    if (!primaryEmail) return "Connect Gmail to get started";
-    if (syncNeedsReauth) return "Google access expired · Reconnect Gmail to sync new mail";
-    if (emailCount === 0 && !syncDone)
-      return syncing ? "Syncing your inbox…" : "Sync your inbox to index emails";
-    const parts = [`${emailCount.toLocaleString()} emails indexed`];
-    if (!syncing && syncFailed > 0) parts.push(`${syncFailed} couldn't be downloaded`);
-    return parts.join(" · ");
-  })();
 
   const canSearch = statusLoaded && !!primaryEmail;
   const sidebarPanelLabel = sidebarTab === "calendar" ? "Calendar" : "History";
@@ -300,20 +296,21 @@ export default function Dashboard() {
 
   return (
     <div className="db">
-      <NavBar name={gmailName} email={primaryEmail} initials={userInitials} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
+      <NavBar name={gmailName} email={primaryEmail} initials={userInitials} view={mainView} onView={setMainView} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
         onSync={handleSync} onHome={() => chat.clearChat()} onNewChat={() => { chat.clearChat(); setMainView("chat"); }}
         onPanel={() => setMobileDrawerOpen((o) => !o)} onHelp={() => { setOnboardStep(0); setShowOnboard(true); }}
         onSignOut={handleSignOut} onDeleteMyData={handleDeleteMyData} />
 
       <div className="db-layout">
         {mobileDrawerOpen && <div className="db-sidebar-backdrop" onClick={() => setMobileDrawerOpen(false)} />}
-        <aside className={`db-sidebar${mobileDrawerOpen ? " db-sidebar--open" : ""}`}>
+        <aside className={`db-sidebar${mobileDrawerOpen ? " db-sidebar--open" : ""}${panelHidden ? " db-sidebar--closed" : ""}`}>
           <div className="db-sidebar-tabrail">
             <button
               type="button"
               className={`db-sidebar-tabbtn${sidebarTab === "history" ? " active" : ""}`}
-              onClick={() => setSidebarTab("history")}
+              onClick={() => choosePanel("history")}
               aria-label="History panel"
+              aria-expanded={sidebarTab === "history" && !panelHidden}
               title="History"
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -324,8 +321,9 @@ export default function Dashboard() {
             <button
               type="button"
               className={`db-sidebar-tabbtn${sidebarTab === "calendar" ? " active" : ""}`}
-              onClick={() => setSidebarTab("calendar")}
+              onClick={() => choosePanel("calendar")}
               aria-label="Calendar panel"
+              aria-expanded={sidebarTab === "calendar" && !panelHidden}
               title="Calendar"
             >
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
@@ -334,7 +332,14 @@ export default function Dashboard() {
               </svg>
             </button>
           </div>
-          <div className="db-sidebar-tablabel">{sidebarPanelLabel}</div>
+          <div className="db-sidebar-tablabel">
+            {sidebarPanelLabel}
+            <button type="button" onClick={() => hidePanel(true)} aria-label={`Hide ${sidebarPanelLabel}`} title={`Hide ${sidebarPanelLabel}`}>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M8 4 4 8l4 4M12.5 4l-4 4 4 4" />
+              </svg>
+            </button>
+          </div>
           {sidebarTab === "calendar" && (
             <div className="db-sidebar-panel">
               <div className="db-side-cal-head">
@@ -424,27 +429,12 @@ export default function Dashboard() {
         </aside>
 
         <main className="db-main">
-          <div className="db-topbar">
-            <div className="db-topbar-row">
-              <div>
-                <h1 className="db-topbar-h1">
-                  {greetingForHour()}, <em>{firstName}</em>
-                </h1>
-                <p className="db-topbar-sub">{topbarLine}</p>
-              </div>
-              <div className={`db-view-tabs ${mainView}`} role="group" aria-label="View">
-                <button type="button" aria-pressed={mainView === "chat"} onClick={() => setMainView("chat")}>Chat</button>
-                <button type="button" aria-pressed={mainView === "today"} onClick={() => setMainView("today")}>Today</button>
-              </div>
-            </div>
-          </div>
-
           {mainView === "today" && (
             <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents} onEventAdded={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
           <ChatPanel chat={chat} showMessages={mainView === "chat"} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
-            canSearch={canSearch} />
+            canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} />
         </main>
 
         {/* ── Email Reader Panel ── */}

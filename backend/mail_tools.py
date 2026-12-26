@@ -13,29 +13,19 @@ import gmail
 import tasks
 from claude import sent_to, written_by
 from email_scope import eligible_filter
-from evidence import fit_evidence
+from evidence import fit_evidence, with_dates
 from search import fetch_email_doc, semantic_search
 
 LISTED = 50  # emails in one list. The count above it is always the real one
 FOUND = 10  # emails from one search
 READ_AT_ONCE = 5
 _NO_TEXT = {"_id": 0, "body": 0, "body_sections": 0}
-_DAY_WORDS = {"yesterday": -1, "today": 0, "tonight": 0, "tomorrow": 1, "tmrw": 1}
-_DAY_WORD_RE = re.compile(rf"\b({'|'.join(_DAY_WORDS)})\b(?!['\u2019])", re.IGNORECASE)
-_QUOTED_RE = re.compile(r"^(?:>|.*wrote:$)", re.MULTILINE)
 
 
 def _sender_pattern(name: str) -> str:
     """Matches a sender by part of the name or address, but not from the middle of a word: "Lee" isn't in "Sleep Co".
     Addresses have no spaces: "Bluefin Labs" writes from bluefinlabs.example."""
     return r"(?<!\w)" + r"\s*".join(re.escape(c) for c in "".join(name.split()))
-
-
-def _with_dates(text: str, sent: date) -> str:
-    """Write the date after words like "tomorrow". Claude often counts them from now, not from the day of the email."""
-    quoted = _QUOTED_RE.search(text)  # an older email, from another day
-    end = quoted.start() if quoted else len(text)
-    return _DAY_WORD_RE.sub(lambda m: f"{m[0]} ({sent + timedelta(days=_DAY_WORDS[m[0].lower()]):%a %Y-%m-%d})", text[:end]) + text[end:]
 
 
 class MailTools:
@@ -189,6 +179,7 @@ class MailTools:
 
     def _entry(self, email: dict, text: str, later: int) -> str:
         self.texts[email["id"]] = max(self.texts.get(email["id"], ""), text, key=len)
+        email = with_dates({**email, "body": text}, self.user_time)
         at = email["message_timestamp"].replace(tzinfo=UTC).astimezone(self.user_time)
         about = [f"[{self._number(email['id'])}] From: {written_by(email)}{sent_to(email)}", f"Sent: {at:%a} {at:%Y-%m-%d %H:%M}",
                  f"Subject: {email.get('subject', '')}"]
@@ -198,7 +189,7 @@ class MailTools:
             about.append(f"Attached: {', '.join(email.get('attachment_names') or ['a file'])}")
         if later:
             about.append(f"{later} later in this conversation")
-        return f"{' | '.join(about)}\n{_with_dates(text, at.date())}"
+        return f"{' | '.join(about)}\n{email['body']}"
 
     async def _read(self, emails: list[dict | None]) -> str:
         fitted = await fit_evidence(self.db, self.question, [e for e in emails if e])
