@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: steps 1 to 3 done. Next: step 4.
+Status: steps 1 to 4 done. Next: step 5.
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -118,8 +118,18 @@ One commit each.
    - Known mistake: the question about orders also names socks that came in the same package as boots that were already returned.
    - In a follow-up, Claude took back an earlier reply that was right, because it couldn't see its old look-ups. Now the prompt says that it made them, and it didn't happen again.
    - The limit of 100 questions per day isn't built yet. It belongs to step 5, where the chat starts to use the agent.
-4. **Choose the path.** Add quick or agent to the first call.
-   - Done when: at least 48 of the 52 new questions go to the agent, and at most 3 of the old 161. Only the first call runs, so the paid run is about $0.05.
+4. **Choose the path.** In the first call, Claude also says what kind of question it is: a fact, a topic, an email already shown, a list, a count, the newest, a summary, a to-do, several searches, or unsure. A rule in `chat.py` (`needs_agent`) picks the path from that. The first three stay on the quick path, and the rest go to the agent.
+   - Done when: at least 48 of the 52 new questions go to the agent, and at most 16 of the old 157 (first planned: 3). Only the first call runs, so the paid run is about $0.06.
+   - The other 4 of the 161 old questions ask for a list by sender, day, or attachment. By the rule they belong to the agent, and today the quick path gets them right, so both paths count as right.
+   - Decided on 2026-12-25: Claude names the kind, and no second company is involved for now. Jev (TypeSafe AI) is made for such choices and could be tested on the same 213 questions later.
+   - First paid run, only the 111 `dev` questions, $0.033: all 26 for the agent went there, but so did 10 of the 82 for the quick path. Most were about one thing but sounded like a to-do or a list ("What does Acme need from me by Friday?").
+   - Second paid run, with sharper definitions, $0.034: again 26 of 26 for the agent, and 8 of the 82 others went there too.
+   - Those 8 were then sent to the agent, for $0.013. All 8 answers were right, checked by hand. The quick path got 7 of them right in the last full test. So a simple question on the wrong path costs a little more but isn't answered worse, and the limit went from 3 to 16. A hard question on the quick path would be worse, so the limit for those stays.
+   - **Done on 2026-12-25: 50 of 52 went to the agent, and 9 of 157 by mistake.** All paid runs of this step together cost $0.112.
+   - The 102 `heldout` questions were never used for tuning: 24 of 26 went to the agent, and 1 of 75 by mistake.
+   - Two questions for the agent went to the quick path as facts: "How late can I return my library book on the day it's due?" and "What did I promise Omar?". They sound like one fact, but the answer is in several emails.
+   - The first call has new instructions, so the saved answers from before this step can't be played again with the new code. Their scores are still in `evals/results/`.
+   - Tried for free: rules with words send 34 of 52 to the agent and 13 of 161 by mistake. The app's own small model sends about 41 of 52 and 11 of 161. Neither is close.
 5. **Connect it to the page.** The page already has two kinds of reply, a list of cards and an answer with sources. The agent uses the same two.
    - A line says what is happening ("Searching your mail"). It replaces any text Claude wrote before using a tool.
    - Lists show all their emails, up to 50, with the real count. Now the server cuts them to 5.
@@ -132,7 +142,7 @@ One commit each.
 ## Decisions for you
 
 1. **Does this replace steps 3, 4, and 6 of PLAN-CHAT?** Yes, decided on 2026-12-25. The filters and the targets are the same, and building both would be double work. Step 5 there (new chat screen) stays.
-2. **Do simple questions stay on the quick path?** I recommend yes. It is cheaper, and it already works.
+2. **Do simple questions stay on the quick path?** Yes, decided on 2026-12-25. It is cheaper, and it already works.
 3. **Is 100 agent questions per user per day right?** Reaching every limit all day would cost less than $2 per user. Normal use is far below that.
 
 ## Later

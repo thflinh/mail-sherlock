@@ -114,6 +114,16 @@ def _build_chat_context_dict(
     }
 
 
+# One search and its best 5 emails can't answer these kinds of questions (see Intent), so the agent does.
+# When Claude isn't sure, too: there a simple question costs a little more, but here a hard one gets a wrong answer.
+_AGENT_KINDS = {"list", "count", "newest", "summary", "to_do", "several", "unsure"}
+
+
+def needs_agent(intent: dict) -> bool:
+    """The router: Claude says what kind of question it is, and this decides who answers it."""
+    return intent["kind"] in _AGENT_KINDS and intent["mode"] != "chitchat" and not intent["needs_clarification"]
+
+
 def _latest_user_message(messages: list[ChatMessage]) -> str:
     """Return the most recent user message — this is the active search intent."""
     for m in reversed(messages):

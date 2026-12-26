@@ -27,6 +27,7 @@ if not _client:
 class Intent(BaseModel):
     question: str
     mode: Literal["find", "answer", "summarize", "extract", "chitchat"]
+    kind: Literal["fact", "topic", "shown", "list", "count", "newest", "summary", "to_do", "several", "unsure"]
     needs_clarification: bool
     clarifying_question: str | None
     uses_prior_context: bool
@@ -47,6 +48,18 @@ mode:
 - "find": the user wants to see emails, not an answer ("find", "show me", "any emails about", "emails from HR"), or typed only a name or an order number.
 - "summarize": the user asks for a summary, recap, or overview.
 - "chitchat": only greetings, thanks, and questions about what Sherlock can do. A question that sounds like general advice ("How do I cite sources?") is about something in their email, so it is "answer".
+
+kind: what the answer needs. Judge by what has to be looked up, not by how long or hard the question sounds.
+- "fact": something that one email or one conversation says: a date, place, price, name, code, or reason, what someone said or asked, or how one thing stands ("Did the refund go through?"). Also two facts about the same thing. If the question says which person, company, class, thing, or event it is about, it stays a fact even when the answer is a deadline, a list, or something the user has to do ("When do I have to return the drill?", "What does Dana still need from me?", "Which courses did I ask about?").
+- "topic": the user wants to find the email about something ("Find the gym invoice").
+- "shown": it is about the email or the list that the conversation is already about.
+- "list": emails picked by when they came, who sent them, or whether they are unread, have a file, or came to one account ("Tuesday's emails", "everything from my bank").
+- "count": how many emails there are. "How many days until my trip?" is a fact.
+- "newest": the latest or last email from someone.
+- "summary": what happened in a day or a longer time, or all the news on one subject ("What's new with my visa?").
+- "to_do": an open question about the user's own plans that doesn't say what it is about: what they have to do, what is due or planned in some time, or who still has to answer whom.
+- "several": everything of one kind, when each one comes in its own email, like orders, bills, or trips ("Which of my trips are paid?"), or something that has to be found first to look up the rest.
+- "unsure": it could be more than one of these.
 
 needs_clarification: true only when there is nothing to search for ("find that email", "what did they say?" with no conversation before it). Then write one short clarifying_question. Never ask because several emails could match or because there may be no such email: searching shows that.
 
@@ -194,6 +207,7 @@ def _fallback(user_query: str) -> dict:
         "needs_clarification": False,
         "clarifying_question": None,
         "mode": "find",
+        "kind": "topic",
         "search_query": user_query,
         "keywords": keywords,
         "sender": sender,
