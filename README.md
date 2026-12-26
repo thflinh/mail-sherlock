@@ -57,7 +57,7 @@ Or: `uvicorn main:app --reload --host 0.0.0.0 --port 8000`
 
 API base: **http://localhost:8000**
 
-**Landing page:** open **`http://localhost:8000/`** (or `http://127.0.0.1:8000/`) in a browser for a short product intro, setup notes, and **Authorize Gmail** (same host as `/auth/login`).
+**Landing page:** open **`http://localhost:8000/`** (or `http://127.0.0.1:8000/`) in a browser. It shows what the app does, has a demo on made-up mail, and links to the guide and the documents (privacy, security, terms, cookies). **Continue with Google** goes to `/auth/login`.
 
 **Populate email data** (pick one):
 
@@ -81,7 +81,7 @@ If sync returns **401**, do step 6 again. If **login** returns **500** about mis
 
 #### “Access blocked” / **Error 403: access_denied** (Testing mode)
 
-While the OAuth app is in **Testing** (default for new projects), **only** Google accounts listed as **Test users** can click **Authorize Gmail**. Everyone else gets *Mail Sherlock has not completed the Google verification process* / *only accessed by developer-approved testers*.
+While the OAuth app is in **Testing** (default for new projects), **only** Google accounts listed as **Test users** can use **Continue with Google**. Everyone else gets *Mail Sherlock has not completed the Google verification process* / *only accessed by developer-approved testers*.
 
 **Let a specific person use the app (quick fix):**
 
@@ -89,7 +89,7 @@ While the OAuth app is in **Testing** (default for new projects), **only** Googl
 2. Scroll to **Test users** → **+ Add users**.
 3. Add their full Gmail address (e.g. `friend@gmail.com`) → **Save**.
 
-They can try **Authorize Gmail** again (they may need to pick the right Google account).
+They can try **Continue with Google** again (they may need to pick the right Google account).
 
 **Let any Google account use it (production):**
 

@@ -1,372 +1,180 @@
-.ls-login-root {
-  min-height: 100vh;
-  background: #fdf6fb;
-  display: flex;
-  position: relative;
-  overflow: hidden;
-}
+/* The landing page. Its look comes from the app: an envelope, a stamp, postmarks, and a letter that travels down the page. */
+.ls main > section, .ls-route { padding-inline: max(32px, (100% - 1180px) / 2); }
+.ls h2 { font-size: clamp(38px, 4.6vw, 60px); line-height: 1.02; letter-spacing: -0.02em; }
 
-/* ── Background orbs ── */
-.ls-orb {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-}
+/* ── First screen ──────────────────────────────── */
+.ls-hero { display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr); align-items: center; gap: 64px; min-height: min(calc(100vh - 60px), 820px); padding-block: 64px 72px; }
+.ls-hero h1 { font-size: clamp(50px, 7.2vw, 98px); line-height: 0.96; letter-spacing: -0.028em; }
+.ls-hero h1 em { color: var(--primary); }
+.ls-hero > div:first-child > p { max-width: 33em; margin-top: 28px; font-size: 19px; line-height: 1.6; }
+.ls-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; margin-top: 34px; }
+.ls-link { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; transition: text-decoration-color 0.2s; }
+.ls-link:hover { text-decoration-color: var(--primary); }
+.ls-hero small { display: block; margin-top: 26px; font-size: 15px; color: var(--muted); }
 
-.ls-orb-1 {
-  width: 520px;
-  height: 520px;
-  background: radial-gradient(circle, rgba(155, 114, 207, 0.18) 0%, transparent 70%);
-  top: -140px;
-  left: -100px;
-}
-
-.ls-orb-2 {
-  width: 380px;
-  height: 380px;
-  background: radial-gradient(circle, rgba(220, 168, 204, 0.24) 0%, transparent 70%);
-  bottom: -80px;
-  right: -60px;
-}
-
-.ls-orb-3 {
-  width: 200px;
-  height: 200px;
-  background: radial-gradient(circle, rgba(240, 196, 220, 0.28) 0%, transparent 70%);
-  bottom: 80px;
-  left: 60px;
-}
-
-/* ── Left panel ── */
-.ls-left {
-  flex: 1;
+/* A big version of the stamp in the app's top bar. The holes are on a grid of 24px, so the size is a multiple of that. */
+.ls-stamp { position: relative; justify-self: center; rotate: 5deg; animation: ls-land 0.8s 0.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ls-stamp > div { filter: drop-shadow(0 26px 34px rgba(61, 42, 92, 0.3)); }
+.ls-stamp > div > div {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  padding: 64px 56px;
-  position: relative;
-  z-index: 1;
-}
-
-.ls-logo-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 72px;
-}
-
-.ls-logo-icon-img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-}
-
-.ls-logo-text {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: 24px;
-  color: #1a1a1a;
-  letter-spacing: -0.3px;
-}
-
-.ls-headline {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: clamp(34px, 5vw, 48px);
-  line-height: 1.06;
-  color: #1a1a1a;
-  letter-spacing: -1px;
-  margin: 0 0 16px;
-}
-
-.ls-headline em {
-  font-style: italic;
-  color: #9b72cf;
-}
-
-.ls-sub {
-  font-size: 15px;
-  color: #6f6875;
-  line-height: 1.6;
-  margin: 0 0 56px;
-  max-width: 420px;
-}
-
-.ls-features {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.ls-feature {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  color: #584f62;
-}
-
-.ls-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #dca8cc;
-  flex-shrink: 0;
-}
-
-/* ── Right panel ── */
-.ls-right {
-  width: 460px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px;
-  position: relative;
-  z-index: 1;
-}
-
-/* ── Sign-in card ── */
-.ls-card {
-  width: 100%;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(28px);
-  border: 1px solid rgba(220, 168, 204, 0.3);
-  border-radius: 28px;
-  padding: 40px 36px 36px;
-  box-shadow:
-    0 2px 0 rgba(155, 114, 207, 0.06),
-    0 12px 48px rgba(155, 114, 207, 0.1);
-}
-
-.ls-card-eyebrow {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: #9b72cf;
-  margin: 0 0 10px;
-}
-
-.ls-card-title {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: 30px;
-  color: #1a1a1a;
-  margin: 0 0 8px;
-  letter-spacing: -0.5px;
-}
-
-.ls-card-sub {
-  font-size: 14px;
-  color: #8e8495;
-  margin: 0 0 32px;
-  line-height: 1.5;
-}
-
-/* ── Google button ── */
-.ls-google-btn {
-  width: 100%;
-  padding: 14px 20px;
-  background: #fff;
-  color: #3c4043;
-  border: 1.5px solid #dadce0;
-  border-radius: 12px;
-  font-size: 15px;
-  font-weight: 500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  cursor: pointer;
-  transition:
-    box-shadow 0.15s ease,
-    background 0.15s ease,
-    border-color 0.15s ease;
-  font-family: inherit;
-}
-
-.ls-google-btn:hover {
-  background: #f8f9fa;
-  border-color: #c6c9cc;
-  box-shadow: 0 2px 8px rgba(60, 64, 67, 0.1);
-}
-
-.ls-google-btn:active {
-  background: #f1f3f4;
-  box-shadow: none;
-}
-
-.ls-google-btn:focus-visible {
-  outline: 3px solid rgba(155, 114, 207, 0.4);
-  outline-offset: 2px;
-}
-
-.ls-google-icon {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-/* ── Gmail-only note ── */
-.ls-gmail-note {
-  margin: 16px 0 0;
-  font-size: 12px;
-  color: #a09aa6;
-  text-align: center;
-  line-height: 1.5;
-}
-
-/* ── Privacy row ── */
-.ls-privacy-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 28px;
-  padding-top: 24px;
-  border-top: 1px solid rgba(220, 168, 204, 0.2);
-  color: #b0a8b5;
-}
-
-.ls-privacy-row svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-}
-
-.ls-privacy {
-  margin: 0;
-  font-size: 12px;
-  color: #7d7385;
-  line-height: 1.5;
-}
-
-.ls-privacy strong {
-  color: #9b72cf;
-  font-weight: 600;
-}
-
-.ls-legal-links {
-  margin-top: 14px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-size: 12px;
-  color: #9a90a4;
-}
-
-.ls-legal-link {
-  color: #8d68bf;
-  text-decoration: none;
-  transition: color 0.15s ease;
-}
-
-.ls-legal-link:hover {
-  color: #7a58a8;
-  text-decoration: underline;
-}
-
-.ls-doc-card {
-  max-height: min(82vh, 860px);
-  overflow: auto;
-}
-
-.ls-doc-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #5f5668;
-}
-
-.ls-doc-content h3 {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: #2b2432;
-}
-
-.ls-doc-content p {
-  margin: 0;
-}
-
-.ls-doc-content a {
-  color: #7a58a8;
-}
-
-.ls-doc-content code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  font-size: 12px;
-  background: rgba(155, 114, 207, 0.08);
-  border-radius: 6px;
-  padding: 2px 6px;
-  color: #5f3f8b;
-}
-
-.ls-doc-actions {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(220, 168, 204, 0.25);
-  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  width: 336px;
+  height: 432px;
+  padding: 44px 24px 34px;
+  background:
+    repeating-linear-gradient(0deg, rgba(155, 114, 207, 0.16) 0 1px, transparent 1px 5px) center / calc(100% - 48px) calc(100% - 48px) no-repeat,
+    linear-gradient(var(--accent-soft) 0 0) center / calc(100% - 48px) calc(100% - 48px) no-repeat,
+    #fff;
+  mask: linear-gradient(#000 0 0) center / calc(100% - 24px) calc(100% - 24px) no-repeat, radial-gradient(circle, transparent 7px, #000 7.6px) -12px -12px / 24px 24px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 27px;
+  line-height: 1;
 }
+.ls-stamp p { display: flex; align-items: baseline; gap: 8px; }
+.ls-stamp b { font-size: 76px; font-weight: 400; line-height: 0.8; letter-spacing: -0.03em; }
+.ls-stamp .db-sherlock { width: 196px; height: 196px; margin: 0; }
+.ls-stamp .db-sherlock .ring { display: none; }
+.ls-stamp .db-sherlock svg:not(.ring) { width: 196px; height: 196px; }
+.ls-stamp > .db-postmark { position: absolute; top: 34px; left: -92px; width: 168px; height: 168px; color: var(--ink); animation-delay: 0.75s; }
+.ls-stamp > .db-waves { position: absolute; top: 84px; left: 74px; width: 250px; height: 68px; color: var(--ink); mask-size: auto, 96px 68px; opacity: 0.5; animation-delay: 1.05s; }
 
-.ls-doc-link {
-  font-size: 12px;
-  color: #8d68bf;
-  text-decoration: none;
+/* ── Try it ────────────────────────────────────── */
+.ls main > .ls-try { padding-block: 84px 92px; background: #eadff5; }
+.ls-try > p { max-width: 40em; margin-top: 16px; }
+.ls-demo { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 28px; margin-top: 36px; }
+.ls-demo-questions { display: flex; flex-direction: column; gap: 10px; }
+.ls-demo-questions button { padding: 14px 20px; border: none; border-radius: 22px 22px 6px 22px; background: rgba(255, 255, 255, 0.6); color: var(--ink); font-size: 16px; font-weight: 600; line-height: 1.35; text-align: left; transition: background 0.2s, color 0.2s, translate 0.35s var(--spring); }
+.ls-demo-questions button:hover { background: #fff; translate: 6px 0; }
+.ls-demo-questions button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.ls-demo-chat { position: relative; min-height: 470px; padding: 28px 30px; overflow: hidden; border-radius: 34px; background: var(--bg); box-shadow: 0 30px 60px -34px rgba(61, 42, 92, 0.5); container-type: inline-size; }
+.ls-demo-chat .ls-bubble { margin-bottom: 20px; font-size: 16px; animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@container (min-width: 760px) { .ls-demo-chat > div:has(+ .ls-demo-email) { margin-right: 366px; } } /* side by side, as in the app */
+.ls-demo-email { position: absolute; inset: 0 0 0 auto; width: min(380px, 100%); padding: 28px 28px 24px; overflow-y: auto; background: var(--surface); box-shadow: -20px 0 50px -20px rgba(61, 42, 92, 0.35); animation: ls-from-right 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ls-demo-email .db-reading-close { position: absolute; top: 14px; right: 14px; }
+.ls-demo-email strong { display: block; padding-right: 30px; font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.1; color: var(--ink); }
+.ls-demo-email small { display: block; margin-top: 8px; font-size: 13.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ls-demo-email p { margin-top: 18px; padding-top: 18px; border-top: 1px dashed var(--border2); font-family: var(--letter); font-size: 17px; line-height: 1.55; color: var(--text); white-space: pre-line; }
+
+/* ── The route ─────────────────────────────────── */
+/* The envelope stays in the middle of the screen, so it seems to travel down the line. It goes under each postmark. */
+.ls-route { position: relative; padding-block: 72px; overflow: clip; }
+.ls-route::before { content: ""; position: absolute; inset: 0 auto 0 calc(50% - 1.5px); width: 3px; background: repeating-linear-gradient(#d9c8ec 0 9px, transparent 9px 18px); }
+.ls-trail, .ls-traveller { position: sticky; top: 50vh; height: 0; }
+.ls-trail::before { content: ""; position: absolute; bottom: 0; left: calc(50% - 1.5px); width: 3px; height: 100vh; background: repeating-linear-gradient(0deg, var(--primary) 0 9px, var(--bg) 9px 18px); }
+.ls-traveller { z-index: 1; display: grid; place-items: center; }
+.ls-traveller .db-envelope { width: 58px; height: 58px; color: var(--ink); stroke-width: 1.2; }
+.ls-traveller .db-envelope rect { fill: #fff; }
+.ls-traveller .db-envelope .paper { display: none; }
+
+.ls-stop { display: grid; grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr); align-items: center; gap: 44px; min-height: min(86vh, 760px); padding-block: 48px; }
+.ls-stop:nth-of-type(even) .ls-stop-text { order: 3; }
+.ls-stop:nth-of-type(even) .ls-stop-picture { order: 1; }
+.ls-stop-mark { position: relative; z-index: 2; order: 2; display: grid; place-items: center; height: 148px; border-radius: 50%; background: var(--bg); color: var(--primary); }
+.ls-stop-mark .db-postmark { width: 132px; height: 132px; }
+.ls-stop-mark .db-waves { display: none; }
+.ls-stop-picture { order: 3; }
+.ls-stop-text p { max-width: 32em; margin-top: 18px; }
+.ls-stop:not(.in) .ls-stop-mark > * { animation-play-state: paused; }
+@media (min-width: 1240px) { .ls-stop-picture { zoom: 1.12; } }
+.ls-stop-picture > * { transition: translate 0.8s cubic-bezier(0.16, 1, 0.3, 1), rotate 0.8s cubic-bezier(0.16, 1, 0.3, 1); }
+.ls-stop:not(.in) .ls-stop-picture > * { translate: 0 44px; rotate: 1.6deg; }
+
+/* ── Three steps ───────────────────────────────── */
+.ls main > .ls-start { padding-block: 72px 112px; }
+.ls-start ol { counter-reset: step; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 44px; margin-top: 44px; }
+.ls-start li { counter-increment: step; }
+.ls-start li::before { content: counter(step); display: block; margin-bottom: 18px; padding-bottom: 14px; background: repeating-linear-gradient(90deg, var(--primary) 0 9px, transparent 9px 18px) 0 100% / 0 3px no-repeat; font-family: var(--serif); font-size: 84px; line-height: 0.8; color: var(--primary); transition: background-size 0.9s cubic-bezier(0.16, 1, 0.3, 1); }
+.ls-start li:nth-child(2)::before { transition-delay: 0.35s; }
+.ls-start li:nth-child(3)::before { transition-delay: 0.7s; }
+.ls-start.in li::before { background-size: 100% 3px; }
+.ls-start h3 { font-size: 20px; font-weight: 700; color: var(--ink); }
+.ls-start p { margin-top: 6px; }
+
+/* ── What happens to your mail ─────────────────── */
+.ls main > .ls-facts { position: relative; padding-block: 92px 100px; background: var(--ink); color: #e6daf7; }
+.ls-facts::before, .ls-facts::after { content: ""; position: absolute; inset: auto 0 100%; height: 7px; margin-bottom: -1px; rotate: 180deg; background: radial-gradient(circle 4.5px at 50% 100%, transparent 94%, var(--ink)) 0 0 / 14px 7px repeat-x; }
+.ls-facts::after { inset: 100% 0 auto; margin: -1px 0 0; rotate: none; }
+.ls .ls-facts h2 { color: #fff; }
+.ls-facts > div > p { max-width: 38em; margin-top: 16px; }
+.ls-facts dl { margin-top: 40px; }
+.ls-facts dl > div { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; padding: 22px 0; border-top: 1px dashed rgba(255, 255, 255, 0.28); }
+.ls-facts dt { font-family: var(--serif); font-size: 34px; line-height: 1.05; color: var(--accent-soft); }
+.ls-facts dd { max-width: 40em; font-size: 18px; color: #fff; }
+.ls-facts ul { list-style: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-top: 36px; }
+.ls-facts li a { display: flex; flex-direction: column; gap: 14px; height: 100%; padding: 20px; border-radius: 24px; background: rgba(255, 255, 255, 0.09); font-size: 14.5px; line-height: 1.45; transition: background 0.2s, color 0.2s, translate 0.35s var(--spring); }
+.ls-facts li strong { display: block; margin-bottom: 4px; font-size: 17px; color: #fff; }
+.ls-facts li .db-envelope { width: 32px; height: 32px; color: var(--accent-soft); stroke-width: 1.3; }
+.ls-facts li a:hover { background: #fff; color: var(--text2); translate: 0 -5px; }
+.ls-facts li a:hover :is(strong, .db-envelope) { color: var(--ink); }
+.ls-facts li a:hover .flap { transform: scaleY(-0.9); }
+.ls-facts li a:hover .paper { opacity: 1; transform: none; }
+.ls-facts :focus-visible { outline-color: var(--accent-soft); }
+
+/* ── Questions ─────────────────────────────────── */
+.ls main > .ls-questions { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 32px; padding-block: 112px 72px; }
+.ls-questions details { border-bottom: 1px solid var(--border2); }
+.ls-questions details:first-child { border-top: 1px solid var(--border2); }
+.ls-questions summary { position: relative; padding: 18px 48px 18px 0; list-style: none; cursor: pointer; font-size: 19px; font-weight: 600; color: var(--ink); }
+.ls-questions summary::-webkit-details-marker { display: none; }
+.ls-questions summary::after { content: "+"; position: absolute; top: 14px; right: 6px; font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: 1; color: var(--primary); transition: rotate 0.35s var(--spring); }
+.ls-questions details[open] summary::after { rotate: 45deg; }
+.ls-questions details p { max-width: 40em; padding: 0 48px 22px 0; animation: db-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* ── The last envelope ─────────────────────────── */
+/* It opens when you get there, and the letter comes out. */
+.ls main > .ls-last { position: relative; width: min(760px, 100% - 40px); margin: 0 auto 112px; padding: 130px 0 4px; }
+.ls-last::before, .ls-last-front { content: ""; position: absolute; inset: auto 0 0; height: 270px; border-radius: 0 0 30px 30px; background: #2f1f49; }
+.ls-last-front { z-index: 3; background: var(--ink); clip-path: polygon(0 0, 50% 46%, 100% 0, 100% 100%, 0 100%); }
+.ls-last-flap { position: absolute; z-index: 1; bottom: 269px; left: 0; width: 100%; height: 170px; background: #4d3773; clip-path: polygon(0 100%, 50% 0, 100% 100%); transform-origin: 50% 100%; transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); }
+.ls-last:not(.in) .ls-last-flap { transform: scaleY(0); }
+.ls-last-letter { position: relative; z-index: 2; width: calc(100% - 120px); margin-inline: auto; padding: 48px 48px 286px; border-radius: 26px 26px 0 0; background: #fff; box-shadow: 0 0 0 1px var(--border); transition: translate 0.9s 0.25s cubic-bezier(0.16, 1, 0.3, 1); }
+.ls-last:not(.in) .ls-last-letter { translate: 0 90px; }
+.ls-last-letter p { max-width: 20em; margin: 14px 0 28px; font-family: var(--letter); font-size: 22px; line-height: 1.4; color: var(--text); }
+.ls-last-letter .db-sherlock { position: absolute; top: 34px; right: 36px; width: 112px; height: 112px; margin: 0; }
+.ls-last-letter .db-sherlock svg:not(.ring) { width: 78px; height: 78px; }
+
+@keyframes ls-land { from { opacity: 0; transform: translateY(-40px) rotate(-10deg) scale(1.12); } }
+@keyframes ls-from-right { from { transform: translateX(100%); } }
+
+@media (max-width: 1000px) {
+  .ls-hero { grid-template-columns: minmax(0, 1fr); gap: 56px; min-height: 0; padding-block: 56px 80px; }
+  .ls-stamp { margin-left: 60px; }
+  .ls-demo { grid-template-columns: minmax(0, 1fr); }
+  .ls-demo-questions { flex-flow: row wrap; }
+  .ls-demo-questions button { padding: 10px 16px; font-size: 15px; }
+  .ls-demo-questions button:hover { translate: 0 -2px; }
+
+  /* Without the line, a postmark and its waves are above each title, as in the Today view. */
+  .ls-route { padding-block: 24px; }
+  .ls-route::before, .ls-trail, .ls-traveller { display: none; }
+  .ls-stop, .ls-stop:nth-of-type(even) { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: 0; padding-block: 44px; }
+  .ls-stop .ls-stop-mark { order: 0; display: flex; gap: 14px; height: auto; border-radius: 0; background: none; }
+  .ls-stop-mark .db-postmark { width: 84px; height: 84px; }
+  .ls-stop-mark .db-waves { display: block; }
+  .ls-stop:nth-of-type(n) .ls-stop-text { order: 1; }
+  .ls-stop:nth-of-type(n) .ls-stop-picture { order: 2; width: 100%; max-width: 540px; margin-top: 12px; }
+
+  .ls-start ol { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .ls-start li::before { font-size: 64px; }
+  .ls-facts ul { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .ls-facts dl > div, .ls main > .ls-questions { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ls main > .ls-questions { gap: 28px; padding-top: 88px; }
 }
-
-.ls-doc-link:hover {
-  text-decoration: underline;
-}
-
-/* ── Footer ── */
-.ls-footer {
-  margin-top: 18px;
-  text-align: center;
-  font-size: 11px;
-  color: #c7bdce;
-}
-
-/* ── Responsive ── */
-@media (max-width: 960px) {
-  .ls-login-root {
-    flex-direction: column;
-  }
-
-  .ls-left {
-    padding: 40px 24px 20px;
-  }
-
-  .ls-logo-row {
-    margin-bottom: 34px;
-  }
-
-  .ls-sub {
-    margin-bottom: 28px;
-  }
-
-  .ls-right {
-    width: 100%;
-    padding: 20px 20px 36px;
-  }
-}
-
-@media (max-width: 480px) {
-  .ls-left {
-    padding: 28px 18px 16px;
-  }
-
-  .ls-right {
-    padding: 12px 14px 28px;
-  }
-
-  .ls-card {
-    padding: 28px 20px 24px;
-    border-radius: 20px;
-  }
-
-  .ls-card-title {
-    font-size: 24px;
-  }
+@media (max-width: 640px) {
+  .ls main > section, .ls-route { padding-inline: 18px; }
+  .ls-hero { padding-block: 40px 64px; }
+  .ls-hero > div:first-child > p { margin-top: 20px; font-size: 18px; }
+  .ls-stamp { zoom: 0.72; }
+  .ls main > .ls-try { padding-block: 56px 60px; }
+  .ls-demo-chat { min-height: 600px; margin-inline: -8px; padding: 18px 14px; border-radius: 28px; }
+  .ls-facts li a { flex-direction: row; }
+  .ls-questions summary { font-size: 18px; }
+  .ls main > .ls-last { margin-bottom: 72px; padding-inline: 0; }
+  .ls-last-letter { width: calc(100% - 28px); padding: 36px 22px 270px; }
+  .ls-last-letter .db-sherlock { top: 22px; right: 16px; width: 80px; height: 80px; }
+  .ls-last-letter .db-sherlock svg:not(.ring) { width: 56px; height: 56px; }
+  .ls-last-letter p { margin-top: 30px; font-size: 20px; }
 }

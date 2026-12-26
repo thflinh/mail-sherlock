@@ -1,0 +1,51 @@
+/* Pictures of the app, on the landing page and in the guides. The rows, letters and dates have the app's own styles. */
+.ls-bubble {
+  width: fit-content;
+  max-width: 82%;
+  margin-left: auto;
+  padding: 9px 17px;
+  border-radius: 20px 20px 6px 20px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.ls-rows { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
+.ls-rows.waiting { color: var(--primary); }
+.ls-rows .db-today-body > .db-today-more { margin-right: 0; } /* no × beside it here */
+.ls-rows .db-today-main, .ls-calendar .db-today-main { cursor: default; }
+
+.ls-calendar { display: flex; flex-direction: column; gap: 14px; }
+.ls-calendar .db-calendar-bubble { width: min(312px, 100%); margin-left: auto; animation: none; }
+.ls-calendar .db-side-cal-day { cursor: default; }
+.ls-calendar .db-side-cal-day em { animation: db-stamp 0.4s both; }
+.ls-calendar .db-side-event { animation: db-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+.ls-reading { position: relative; padding-bottom: 74px; }
+.ls-mail { padding: 22px 24px; border-radius: 22px; background: var(--surface); box-shadow: 0 0 0 1px var(--border), 0 22px 44px -26px rgba(61, 42, 92, 0.32); }
+.ls-mail .db-open { float: right; margin-left: 12px; background: var(--ink); color: #fff; }
+.ls-mail strong { display: block; font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.12; color: var(--ink); }
+.ls-mail small { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.ls-mail p { margin-top: 12px; font-family: var(--letter); font-size: 16px; line-height: 1.5; color: var(--text2); white-space: pre-line; }
+.ls-reading-ask { position: absolute; right: -14px; bottom: 0; width: min(350px, 92%); padding: 16px 18px; border-radius: 22px 22px 6px 22px; background: var(--ink); color: #fff; box-shadow: 0 20px 36px -18px rgba(61, 42, 92, 0.6); }
+.ls-reading-ask p { min-height: 48px; font-family: var(--letter); font-size: 16.5px; line-height: 1.45; }
+.ls-reading-ask .db-asks { gap: 6px; margin-top: 10px; }
+.ls-reading-ask .db-asks button { border-color: rgba(255, 255, 255, 0.4); color: #fff; }
+.ls-reading-ask .db-asks button:enabled:hover, .ls-reading-ask .db-asks button[aria-pressed="true"] { border-color: #fff; background: #fff; color: var(--ink); }
+
+.ls-sync { padding: 22px 24px; border-radius: 26px; background: var(--ink); color: #e6daf7; }
+.ls-sync > div { display: flex; align-items: center; gap: 16px; font-family: var(--serif); font-size: 26px; }
+.ls-sync strong { font-weight: 400; }
+.ls-sync .db-postmark { width: 78px; height: 78px; }
+.ls-sync ul { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 16px; padding-top: 16px; border-top: 1px dashed rgba(255, 255, 255, 0.25); font-size: 15px; color: #fff; }
+.ls-sync li { display: flex; align-items: baseline; }
+.ls-sync .db-tick { flex-shrink: 0; stroke: #cdb0f0; }
+
+.ls-phone { display: flex; flex-direction: column; gap: 14px; width: min(320px, 100%); margin-inline: auto; padding: 34px 18px 40px; border: 9px solid var(--ink); border-radius: 46px; background: var(--bg); box-shadow: 0 34px 60px -30px rgba(61, 42, 92, 0.55); }
+.ls-short-reply { max-width: 90%; padding: 11px 16px; border-radius: 6px 20px 20px 20px; background: var(--surface); box-shadow: 0 0 0 1px var(--border); font-family: var(--letter); font-size: 16px; line-height: 1.4; }
+
+@media (max-width: 480px) {
+  .ls-reading-ask { right: 0; }
+}

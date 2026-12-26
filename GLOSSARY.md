@@ -1,0 +1,33 @@
+# Mail Sherlock
+
+An assistant that answers questions about the user's last 14 days of Gmail, and keeps track of what they have to do.
+
+## Language
+
+**Task**:
+Something the user has to do themselves, found in their mail, with or without a deadline.
+_Avoid_: To-do, action item
+
+**Appointment**:
+Something at a set time that the user booked, agreed to, or is personally invited to. Once its day has passed it is over, never overdue.
+_Avoid_: Event, meeting
+
+**Waiting for a reply**:
+Something the user asked for in an email they sent, and nobody has answered yet.
+_Avoid_: Missing reply, follow-up, pending
+
+**Task finding**:
+Looking for tasks, appointments, and questions waiting for a reply in the user's new mail. It is off until the user turns it on.
+_Avoid_: Task extraction, scanning
+
+**Today view**:
+The screen that lists every open task and appointment, and who the user is waiting for. It is always up to date.
+_Avoid_: Today tab, task list
+
+**Calendar event**:
+An entry in the app's own calendar, typed in by the user or added from a task or an appointment.
+_Avoid_: Appointment
+
+**Daily message**:
+The one message a day that Sherlock writes first in the chat: the tasks and appointments that are overdue, due today, or due in the next 3 days.
+_Avoid_: Reminder, notification, digest, morning brief

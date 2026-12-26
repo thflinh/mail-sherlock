@@ -1,113 +1,135 @@
-import "./Landing.css";
-import iconUrl from "../assets/icon.png";
+import { MailLink } from "../components/Site";
+import Document, { Table, type Section } from "./Document";
+
+const SECTIONS: Section[] = [
+  {
+    id: "who", title: "Who we are",
+    body: <p>Mail Sherlock is run by the Mail Sherlock Team. In this policy, “we” means that team. If you have a question about your data, write to <MailLink />.</p>,
+  },
+  {
+    id: "store", title: "What we store",
+    body: (
+      <>
+        <p>When you connect your Gmail, Google asks if you allow Mail Sherlock to read it. The permission is called <code>https://www.googleapis.com/auth/gmail.readonly</code>. With it, we can read your emails, but we can't send, change, or delete them.</p>
+        <p>While you're signed in, we check your Gmail every 10 minutes. This is what we keep in our database:</p>
+        <Table head={["What", "What is in it", "How long"]} rows={[
+          ["Your emails", "The last 14 days: sender, recipients, subject, date, text, whether you have read them, labels, and the names of attached files. Also a search index made from the text. We don't store the attached files.", "Until 15 days after the email was sent or received. If you delete it in Gmail, until the next check."],
+          ["Tasks", "Only if you turn on task finding: what you have to do, the day, the reason, and the sentence it comes from. Also who owes you a reply.", "Until a week after the deadline. A task without a deadline is deleted with its email. If you delete the email in Gmail, its tasks are deleted at the next check."],
+          ["Your chat", "Your questions and the replies, which can quote your emails.", "Until 14 days after each message was written, or until you clear the chat."],
+          ["Calendar events", "The events you add in Mail Sherlock.", "Until you delete them."],
+          ["Your account", "Your Gmail address, the access token that Google gives us, your settings, and how many questions you asked today.", "Until you delete your data."],
+          ["Sign-ins", "A random code for each browser you're signed in with.", "30 days, or until you sign out."],
+          ["Technical logs", "Notes that our servers make to help us find problems, such as IP addresses, the pages requested, errors, and which Gmail address was checked.", "Only as long as we need them to find problems."],
+        ]} />
+      </>
+    ),
+  },
+  {
+    id: "use", title: "What we use it for",
+    body: (
+      <>
+        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, finding your tasks, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
+        <p>We don't use your data for ads, and we don't sell it.</p>
+      </>
+    ),
+  },
+  {
+    id: "ai", title: "What we send to Claude",
+    body: (
+      <>
+        <p>Claude is an AI made by the company Anthropic. It writes the replies, and for that it has to see some of your data:</p>
+        <Table head={["When", "What Claude gets"]} rows={[
+          ["You ask a question", "The question, up to 6 earlier messages from the same day, and the parts of your emails that matter for it. Some questions, like “What did I miss today?”, take several look-ups. One of those can send parts of many of your stored emails, your name and Gmail address, and your tasks."],
+          ["New mail arrives", "The sender, the subject, and a short preview of some emails, so that it can label them, for example as “work”."],
+          ["Task finding is on", "The sender, recipients, subject, date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails from the same conversations. Emails that Gmail marks as promotions or social are left out."],
+        ]} />
+        <p>Task finding is off until you turn it on in the Today view. When you turn it off again, we stop sending your emails for it. The tasks that were already found stay until they are deleted as described above.</p>
+        <p>Anthropic handles this data under its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>. They don't allow Anthropic to train its models on it. Anthropic normally deletes it <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noreferrer">within 30 days</a>, but can keep it longer if the law or its rules against misuse require that.</p>
+      </>
+    ),
+  },
+  {
+    id: "google", title: "Google's rules for your Gmail data",
+    body: (
+      <>
+        <p>Mail Sherlock's use and transfer of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. In practice, this means:</p>
+        <ul>
+          <li>We use your Gmail data only for features that you can see in the app.</li>
+          <li>We never sell it, and never use it for ads or to decide about loans.</li>
+          <li>We don't train AI models on it.</li>
+          <li>Nobody on our team reads your emails, unless you allow it for a specific problem, it's needed for security, or the law requires it.</li>
+          <li>If we ever want to use it in a new way, we ask you first.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "companies", title: "Companies that help us run it",
+    body: (
+      <>
+        <p>We share data only with the companies that we need to run Mail Sherlock, or when the law requires it.</p>
+        <Table head={["Company", "What it does for us", "What it gets"]} rows={[
+          ["Google", "Sign-in and Gmail, page statistics, and the fonts on this website", "Your sign-in, and which pages you visit"],
+          ["Anthropic", "Its AI Claude writes the replies, finds tasks, and labels emails", "What is listed under “What we send to Claude”"],
+          ["MongoDB", "Runs our database", "Everything listed under “What we store”, except the logs"],
+          ["Amazon Web Services", "Runs our server", "Everything the app works with"],
+          ["Cloudflare", "Delivers the website and protects it from attacks", "The traffic between your browser and our server"],
+        ]} />
+        <p>These companies can process data in other countries than yours, for example in the United States.</p>
+        <p>We count page visits with Google Analytics. It doesn't get your emails, your questions, or your Gmail address. The <a href="#/cookies">cookies page</a> says what it saves in your browser.</p>
+      </>
+    ),
+  },
+  {
+    id: "deleting", title: "Deleting your data",
+    body: (
+      <>
+        <p>Most of it is deleted automatically, as shown under <a href="#/privacy/store">What we store</a>. You can also do it yourself, in the menu behind your name in the app:</p>
+        <ul>
+          <li><strong>Disconnect and delete my data</strong> deletes everything we store about you right away, ends our access to your Gmail, and signs you out everywhere. Your emails in Gmail stay as they are. Technical logs, and what Anthropic already got, are deleted later, as described above.</li>
+          <li><strong>Clear chat</strong> deletes all messages of your chat, on all your devices.</li>
+          <li><strong>Sign out</strong> only ends your session in that browser. Your Gmail stays connected, and we keep what is stored. When you're signed out everywhere, we stop checking for new mail.</li>
+        </ul>
+        <p>You can also remove Mail Sherlock in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>. We then can't read your Gmail anymore, but this doesn't delete what is already stored. If you can't sign in, write to <MailLink />, and we delete it for you.</p>
+      </>
+    ),
+  },
+  {
+    id: "rights", title: "Your rights",
+    body: (
+      <>
+        <p>You can ask us for a copy of your data, and you can ask us to correct or delete it. Depending on where you live, you may have more rights, for example to object to how we use it. Write to <MailLink />.</p>
+        <p>If you're not happy with our answer, you can complain to the data protection authority where you live.</p>
+      </>
+    ),
+  },
+  {
+    id: "others", title: "Other people and children",
+    body: (
+      <>
+        <p>Your mailbox also contains data about the people who write to you. We protect it in the same way and use it only to show you your mail and answer your questions.</p>
+        <p>Mail Sherlock isn't made for children under 13. If you know that a child uses it, please tell us, and we delete the data.</p>
+      </>
+    ),
+  },
+  {
+    id: "security", title: "Security",
+    body: <p>The <a href="#/security">security page</a> explains how we protect your data and how you can report a problem.</p>,
+  },
+  {
+    id: "changes", title: "Changes to this policy",
+    body: <p>When we change this policy, we also change the date at the top. This page always shows the version that applies.</p>,
+  },
+];
 
 export default function Privacy() {
   return (
-    <div className="ls-login-root">
-      <div className="ls-orb ls-orb-1" />
-      <div className="ls-orb ls-orb-2" />
-      <div className="ls-orb ls-orb-3" />
-
-      <section className="ls-left">
-        <div className="ls-logo-row">
-          <img src={iconUrl} alt="Mail Sherlock logo" className="ls-logo-icon-img" />
-          <span className="ls-logo-text">Mail Sherlock</span>
-        </div>
-        <h1 className="ls-headline">
-          Privacy
-          <br />
-          <em>Policy</em>
-        </h1>
-        <p className="ls-sub">
-          This policy explains how Mail Sherlock Team uses and protects information when you connect your
-          Google account to Mail Sherlock.
-        </p>
-      </section>
-
-      <section className="ls-right">
-        <div className="ls-card ls-doc-card">
-          <p className="ls-card-eyebrow">Legal</p>
-          <p className="ls-card-title">Privacy Policy</p>
-          <p className="ls-card-sub">Effective date: December 26, 2026</p>
-
-          <div className="ls-doc-content">
-            <h3>1. Who we are</h3>
-            <p>
-              Mail Sherlock is operated by Mail Sherlock Team. If you have questions about this policy or
-              want to request data deletion, contact us at <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
-            </p>
-
-            <h3>2. Google data we access and store</h3>
-            <p>
-              Mail Sherlock requests Google scope <code>https://www.googleapis.com/auth/gmail.readonly</code>.
-              This allows read-only access to your Gmail messages and metadata so the app can provide inbox
-              search, summarization, and extraction features.
-            </p>
-            <p>
-              While you are signed in, we check your Gmail every 10 minutes and store your emails from the last
-              14 days in our database: sender, recipients, subject, date, text, read status, labels, and attachment names.
-              We do not store the attachments themselves. We also store a search index built from that text,
-              your Gmail address, and the access token Google gives us.
-            </p>
-
-            <h3>3. How data is used</h3>
-            <p>
-              We use Gmail-derived data only to provide user-requested product features and operate the
-              service. Mail Sherlock does not send, delete, or modify your Gmail messages.
-            </p>
-            <p>
-              Anthropic's Claude API processes some of this data for us. When you ask a question, we send it the
-              question, up to 6 earlier messages from the same day, and the relevant parts of your emails. For some questions,
-              like "What did I miss today?", it looks things up in several steps. One such question can send it parts
-              of many of your stored emails, your name and Gmail address, and the tasks saved by task finding. When new
-              mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
-              If you turn on task finding, which is off by default, we also send it the sender, recipients, subject,
-              date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails
-              from the same conversations, except those Gmail marks as promotions or social. It finds what you have to do and who owes you a reply, and we store that
-              with the sentence it comes from. You can turn it off again in the Today tab. We then stop sending your emails for this,
-              and keep the tasks found so far until they are deleted as described below.
-              Anthropic handles this data under
-              its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>.
-            </p>
-
-            <h3>4. Sharing and advertising</h3>
-            <p>
-              We do not sell Google user data and we do not use Google user data for advertising. We only
-              share data with service providers that help operate the app, including the Claude API, or when
-              required by law. We use Google Analytics to count page visits. It does not receive your emails
-              or questions.
-            </p>
-
-            <h3>5. Retention and deletion</h3>
-            <p>
-              We delete each email and its search index 15 days after it was sent or received, or at the next
-              sync if you delete it in Gmail. A task found in an email is deleted a week after its deadline, or with
-              the email if it has no deadline. If you delete the email in Gmail, its tasks are deleted at the next
-              sync. We delete each chat message (which can quote your emails) 14 days after it was written, or right away
-              if you clear the chat. We keep your Gmail address and your calendar events until you delete them.
-            </p>
-            <p>
-              Signing out ends your session in that browser. Gmail stays connected, and we keep what is stored,
-              but we stop checking for new mail once you are signed out everywhere. Sessions end after 30 days.
-              To disconnect Gmail and delete everything we store about you right away, open the account menu in
-              the app and choose <strong>Disconnect and delete my data</strong>. You can also revoke access in
-              your Google account permissions, or ask us to delete your data by
-              emailing <a href="mailto:ptlinhuni@gmail.com">ptlinhuni@gmail.com</a>.
-            </p>
-
-            <h3>6. Security</h3>
-            <p>
-              We apply reasonable safeguards including access controls, encrypted transport, and restricted
-              internal access on a need-to-know basis.
-            </p>
-          </div>
-
-          <div className="ls-doc-actions">
-            <a href="#/" className="ls-doc-link">Back to Home</a>
-            <a href="#/terms" className="ls-doc-link">View Terms</a>
-          </div>
-        </div>
-      </section>
-    </div>
+    <Document path="privacy" title="Privacy policy" date="December 26, 2026" sections={SECTIONS} short={[
+      "Mail Sherlock can read your Gmail, but it can't send, change, or delete anything there.",
+      "We store your last 14 days of mail so that you can search it. Older mail is deleted automatically.",
+      "Claude, an AI by Anthropic, gets the parts of your mail that it needs to answer you.",
+      "We don't sell your data, and we don't use it for ads.",
+      "You can delete everything in the app at any time.",
+    ]} />
   );
 }

@@ -1,21 +1,17 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
-import type { EmailDetail } from "../types";
-import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
+import { deleteEvent, getEvents, type CalendarEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
 import ChatPanel from "../components/ChatPanel";
+import EmailPanel from "../components/EmailPanel";
+import EventForm from "../components/EventForm";
+import Guide, { HIDE_GUIDE_KEY } from "../components/Guide";
 import NavBar from "../components/NavBar";
 import TodayPanel from "../components/TodayPanel";
 import ViewButtons from "../components/ViewButtons";
-import { formatEmailDate, parseLocalDate, toLocalDateStr } from "../dates";
+import { parseLocalDate } from "../dates";
 import { initials, useChat } from "../useChat";
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1048576) return `${Math.round(bytes / 1024)} KB`;
-  return `${(bytes / 1048576).toFixed(1)} MB`;
-}
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 
@@ -30,8 +26,6 @@ function isSameDay(a: Date, b: Date) {
 export default function Dashboard() {
 // openEmailId: email currently open in the in-app reader panel
   const [openEmailId, setOpenEmailId] = useState<string | null>(null);
-  const [readerEmail, setReaderEmail] = useState<EmailDetail | null>(null);
-  const [readerLoading, setReaderLoading] = useState(false);
 
   const [gmailEmail, setGmailEmail] = useState<string | null>(null);
   const [gmailName, setGmailName] = useState(""); // stays empty until an email the user sent is synced
@@ -43,9 +37,6 @@ export default function Dashboard() {
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
   const [syncFailed, setSyncFailed] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const syncNeedsReauth = syncProblem === "reconnect";
-  const syncError = syncNeedsReauth ? null : syncProblem;
-  const syncDone = lastSyncedAt !== null && !syncProblem;
   const [mainView, setMainView] = useState<"chat" | "today">("chat");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
@@ -54,20 +45,7 @@ export default function Dashboard() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [showAddEventModal, setShowAddEventModal] = useState(false);
-  const [eventTitle, setEventTitle] = useState("");
-  const [eventDate, setEventDate] = useState("");
-  const [eventTime, setEventTime] = useState("");
-  const [eventDescription, setEventDescription] = useState("");
-  const [eventSaving, setEventSaving] = useState(false);
-  const [eventSaveError, setEventSaveError] = useState<string | null>(null);
-  const [showOnboard, setShowOnboard] = useState(() => localStorage.getItem("mailSherlockHideOnboard") !== "1");
-  const [onboardStep, setOnboardStep] = useState(0);
-  const [onboardDontShow, setOnboardDontShow] = useState(false);
-
-  function closeOnboard() {
-    if (onboardDontShow) localStorage.setItem("mailSherlockHideOnboard", "1");
-    setShowOnboard(false);
-  }
+  const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
   function openView(view: "chat" | "today") {
     setMainView(view);
@@ -163,35 +141,8 @@ export default function Dashboard() {
     loadCalendarEvents();
   }, []);
 
-  useEffect(() => {
-    if (!showAddEventModal) return;
-    const base = selectedDate ?? new Date();
-    setEventDate(toLocalDateStr(base));
-    setEventTitle("");
-    setEventTime("");
-    setEventDescription("");
-    setEventSaveError(null);
-  }, [showAddEventModal, selectedDate]);
-
   const primaryEmail = gmailEmail;
   const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat") });
-
-  // Fetch full email when a result card is clicked
-  useEffect(() => {
-    if (!openEmailId) {
-      setReaderEmail(null);
-      return;
-    }
-    setReaderLoading(true);
-    apiFetch(`/email/${openEmailId}`)
-      .then((r) => {
-        if (!r.ok) throw new Error(`Server error ${r.status}`);
-        return r.json();
-      })
-      .then((d: EmailDetail) => setReaderEmail(d))
-      .catch(() => setReaderEmail(null))
-      .finally(() => setReaderLoading(false));
-  }, [openEmailId]);
 
   // Close reader with Escape key
   useEffect(() => {
@@ -213,33 +164,6 @@ export default function Dashboard() {
       setSyncing(true);
     } catch (err) {
       setSyncProblem(err instanceof Error ? err.message : "Sync failed.");
-    }
-  }
-
-  async function handleCreateEvent() {
-    if (!eventTitle.trim()) {
-      setEventSaveError("Title is required.");
-      return;
-    }
-    if (!eventDate) {
-      setEventSaveError("Date is required.");
-      return;
-    }
-    setEventSaving(true);
-    setEventSaveError(null);
-    try {
-      await createEvent({
-        title: eventTitle.trim(),
-        date: eventDate,
-        time: eventTime || undefined,
-        description: eventDescription.trim() || undefined,
-      });
-      setShowAddEventModal(false);
-      await loadCalendarEvents();
-    } catch (err) {
-      setEventSaveError(err instanceof Error ? err.message : "Failed to create event.");
-    } finally {
-      setEventSaving(false);
     }
   }
 
@@ -300,7 +224,7 @@ export default function Dashboard() {
     <div className="db">
       <NavBar name={gmailName} email={primaryEmail} initials={userInitials} viewButtons={viewButtons} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
         onSync={handleSync} onHome={() => openView("chat")}
-        onHelp={() => { setOnboardStep(0); setShowOnboard(true); }}
+        onHelp={() => setShowGuide(true)}
         onClearChat={handleClearChat} onSignOut={handleSignOut} onDeleteMyData={handleDeleteMyData} />
 
       <div className="db-layout">
@@ -358,6 +282,7 @@ export default function Dashboard() {
                           onClick={() => { setOpenEmailId(e.source_email_id!); setCalendarOpen(false); }}
                         >
                           <strong>{e.title}</strong>
+                          {e.description && <small className="notes">{e.description}</small>}
                           <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email"].filter(Boolean).join(" · ")}</small>
                         </button>
                         <button type="button" className="db-today-remove" onClick={() => handleDeleteEvent(e.id)} aria-label={`Delete the event: ${e.title}`} title="Delete">×</button>
@@ -383,282 +308,16 @@ export default function Dashboard() {
             canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} />
         </main>
 
-        {/* ── Email Reader Panel ── */}
-        <aside className={`db-reader${openEmailId ? " db-reader--open" : ""}`} style={openEmailId ? { width: "400px" } : undefined}>
-          <div className="db-reader-topbar">
-            <button
-              type="button"
-              className="db-reader-close"
-              onClick={() => setOpenEmailId(null)}
-              aria-label="Close email reader"
-            >
-              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-                <line x1="1" y1="1" x2="13" y2="13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                <line x1="13" y1="1" x2="1" y2="13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </button>
-            <span className="db-reader-title">Reading email</span>
-          </div>
-
-          {readerLoading ? (
-            <div className="db-reader-loading">
-              <div className="db-reader-spinner" />
-            </div>
-          ) : readerEmail ? (
-            <>
-              <div className="db-reader-header">
-                <div className="db-reader-subject">{readerEmail.subject}</div>
-                <div className="db-reader-meta">
-                  <span className="db-reader-from">{readerEmail.sender}</span>
-                  <span className="db-reader-date">{formatEmailDate(readerEmail.date)}</span>
-                </div>
-                {readerEmail.smartLabels.length > 0 && (
-                  <div className="db-reader-labels">
-                    {readerEmail.smartLabels.map((l) => (
-                      <span key={l} className={`db-rc-tag db-label-${l}`}>{l}</span>
-                    ))}
-                    {readerEmail.isUnread && (
-                      <span className="db-rc-tag db-label-unread">unread</span>
-                    )}
-                  </div>
-                )}
-                {readerEmail.attachments.length > 0 && (
-                  <div className="db-reader-attachments">
-                    {readerEmail.attachments.map((a) => (
-                      <div key={a.filename} className="db-reader-attach">
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-                          <rect x="1.5" y="0.5" width="9" height="11" rx="2" stroke="currentColor" strokeWidth="1.2" />
-                          <line x1="3.5" y1="4" x2="8.5" y2="4" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-                          <line x1="3.5" y1="6.5" x2="8.5" y2="6.5" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-                          <line x1="3.5" y1="9" x2="6.5" y2="9" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
-                        </svg>
-                        <span className="db-reader-attach-name">{a.filename}</span>
-                        <span className="db-reader-attach-size">{formatBytes(a.size)}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="db-reader-body">
-                {readerEmail.bodyHtml ? (
-                  <iframe
-                    className="db-reader-iframe"
-                    srcDoc={`<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:12px;font-family:system-ui,sans-serif;font-size:13px;line-height:1.6;color:#111;word-break:break-word;}img{max-width:100%;height:auto;}a{color:#4f46e5;}table{border-collapse:collapse;width:100%;font-size:12px;}td,th{border:0.5px solid #ddd;padding:4px 8px;}blockquote{border-left:3px solid #ccc;margin:8px 0;padding:4px 12px;color:#555;}</style></head><body>${readerEmail.bodyHtml}</body></html>`}
-                    sandbox="allow-same-origin allow-popups"
-                    title="Email content"
-                  />
-                ) : (
-                  <pre className="db-reader-text">{readerEmail.bodyText || readerEmail.snippet}</pre>
-                )}
-              </div>
-            </>
-          ) : openEmailId ? (
-            <div className="db-reader-empty">Could not load this email. Sherlock only covers the last 14 days.</div>
-          ) : null}
-        </aside>
+        <EmailPanel emailId={openEmailId} onClose={() => setOpenEmailId(null)} />
       </div>
 
-      {showOnboard && (
-        <div className="db-onboard-overlay" onClick={closeOnboard}>
-          <div className="db-onboard-popup" onClick={(e) => e.stopPropagation()}>
-            <div className="db-onboard-popup-header">
-              <span className="db-onboard-popup-title">Getting started</span>
-              <button type="button" className="db-onboard-popup-close" onClick={closeOnboard} aria-label="Close">
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <line x1="1" y1="1" x2="11" y2="11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                  <line x1="11" y1="1" x2="1" y2="11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-                </svg>
-              </button>
-            </div>
-
-            <div className="db-onboard-popup-body">
-              {onboardStep === 0 && (
-                <div className="db-onboard-slide">
-                  <div className="db-onboard-slide-icon">
-                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-                      <circle cx="14" cy="14" r="13" stroke="var(--primary)" strokeWidth="1.5" strokeDasharray="3 3"/>
-                      <path d="M19 14A5 5 0 1 1 16 9.27" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round"/>
-                      <path d="M16 8v4h4" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </div>
-                  <h3 className="db-onboard-slide-title">Your inbox syncs by itself</h3>
-                  <p className="db-onboard-slide-desc">
-                    Mail Sherlock imports your last 14 days of email, newest first, and indexes it so you can search by meaning. A big inbox takes a few minutes, but you can start asking right away. After that, it checks for new mail every 10 minutes.
-                  </p>
-                  <div className="db-onboard-slide-status">
-                    {syncing && (
-                      <span className="db-onboard-status-row is-syncing">
-                        <span className="db-onboard-spin" /> Syncing your emails… {emailCount > 0 && `${emailCount.toLocaleString()} so far`}
-                      </span>
-                    )}
-                    {!syncing && (emailCount > 0 || syncDone) && (
-                      <span className="db-onboard-status-row is-done">
-                        <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden>
-                          <path d="M2 6.5l3.5 3.5 5.5-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                        {emailCount.toLocaleString()} emails indexed
-                      </span>
-                    )}
-                    {!syncing && syncError && (
-                      <span className="db-onboard-status-row is-err">
-                        Sync failed — {syncError}
-                        <button className="db-onboard-retry" onClick={handleSync}>Retry</button>
-                      </span>
-                    )}
-                    {!syncing && syncNeedsReauth && (
-                      <span className="db-onboard-status-row is-err">
-                        Google access expired.
-                        <button className="db-onboard-retry" onClick={() => (window.location.href = "/auth/login")}>Reconnect Gmail</button>
-                      </span>
-                    )}
-                    {!syncing && emailCount === 0 && !syncDone && !syncError && !syncNeedsReauth && (
-                      <button className="db-onboard-sync-cta" onClick={() => { handleSync(); }} disabled={!primaryEmail}>
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden>
-                          <path d="M10 6A4 4 0 1 1 7.5 2.27" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
-                          <path d="M7.5 1.5v3h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                        Sync inbox now
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {onboardStep === 1 && (
-                <div className="db-onboard-slide">
-                  <div className="db-onboard-slide-icon">
-                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-                      <circle cx="14" cy="14" r="13" stroke="var(--primary)" strokeWidth="1.5" strokeDasharray="3 3"/>
-                      <circle cx="12" cy="12.5" r="4.5" stroke="var(--primary)" strokeWidth="1.6"/>
-                      <path d="M15.5 16l3.5 3.5" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round"/>
-                    </svg>
-                  </div>
-                  <h3 className="db-onboard-slide-title">Ask Sherlock anything</h3>
-                  <p className="db-onboard-slide-desc">
-                    Type a natural-language question in the chat. Sherlock finds emails by meaning, not just keywords.
-                  </p>
-                  <div className="db-onboard-slide-examples">
-                    <span className="db-onboard-example">"emails about invoices from last week"</span>
-                    <span className="db-onboard-example">"messages from my manager about the project"</span>
-                    <span className="db-onboard-example">"any receipts from Amazon"</span>
-                  </div>
-                </div>
-              )}
-
-              {onboardStep === 2 && (
-                <div className="db-onboard-slide">
-                  <div className="db-onboard-slide-icon">
-                    <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-                      <circle cx="14" cy="14" r="13" stroke="var(--primary)" strokeWidth="1.5" strokeDasharray="3 3"/>
-                      <circle cx="14" cy="11" r="3" stroke="var(--primary)" strokeWidth="1.6"/>
-                      <path d="M8 21c0-3.31 2.69-6 6-6s6 2.69 6 6" stroke="var(--primary)" strokeWidth="1.6" strokeLinecap="round"/>
-                    </svg>
-                  </div>
-                  <h3 className="db-onboard-slide-title">Sign out</h3>
-                  <p className="db-onboard-slide-desc">
-                    Click your stamp in the <strong>top-right corner</strong> to open the account menu, then choose <strong>Sign out</strong>.
-                  </p>
-                  <div className="db-onboard-signout-hint">
-                    <div className="db-onboard-hint-avatar">{userInitials}</div>
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-                      <path d="M5 7h7M9 4.5L11.5 7 9 9.5" stroke="var(--muted2)" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                    <span className="db-onboard-hint-label">Sign out</span>
-                  </div>
-                </div>
-              )}
-
-              <label className="db-onboard-dont-show">
-                <input
-                  type="checkbox"
-                  checked={onboardDontShow}
-                  onChange={(e) => setOnboardDontShow(e.target.checked)}
-                />
-                Don't show this again
-              </label>
-            </div>
-
-            <div className="db-onboard-popup-footer">
-              <div className="db-onboard-dots">
-                {[0, 1, 2].map((i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className={`db-onboard-dot${onboardStep === i ? " active" : ""}`}
-                    onClick={() => setOnboardStep(i)}
-                    aria-label={`Step ${i + 1}`}
-                  />
-                ))}
-              </div>
-              <div className="db-onboard-nav-btns">
-                {onboardStep > 0 && (
-                  <button type="button" className="db-onboard-nav-btn" onClick={() => setOnboardStep((s) => s - 1)} aria-label="Previous">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-                      <path d="M8.5 3L4.5 7l4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </button>
-                )}
-                {onboardStep < 2 ? (
-                  <button type="button" className="db-onboard-nav-btn primary" onClick={() => setOnboardStep((s) => s + 1)} aria-label="Next">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-                      <path d="M5.5 3L9.5 7l-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                  </button>
-                ) : (
-                  <button type="button" className="db-onboard-nav-btn primary done" onClick={closeOnboard}>
-                    Done
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+      {showGuide && (
+        <Guide initials={userInitials} emailCount={emailCount} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
+          onSync={handleSync} onClose={() => setShowGuide(false)} />
       )}
 
       {showAddEventModal && (
-        <div className="db-event-modal-overlay" onClick={() => setShowAddEventModal(false)}>
-          <div className="db-event-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="db-event-modal-head">
-              <h3>Add Event</h3>
-              <button type="button" className="db-event-modal-close" onClick={() => setShowAddEventModal(false)}>
-                ×
-              </button>
-            </div>
-            <label className="db-event-field">
-              <span>Title</span>
-              <input value={eventTitle} onChange={(e) => setEventTitle(e.target.value)} placeholder="Event title" />
-            </label>
-            <div className="db-event-row">
-              <label className="db-event-field">
-                <span>Date</span>
-                <input type="date" value={eventDate} onChange={(e) => setEventDate(e.target.value)} />
-              </label>
-              <label className="db-event-field">
-                <span>Time</span>
-                <input type="time" value={eventTime} onChange={(e) => setEventTime(e.target.value)} />
-              </label>
-            </div>
-            <label className="db-event-field">
-              <span>Description</span>
-              <textarea
-                rows={2}
-                value={eventDescription}
-                onChange={(e) => setEventDescription(e.target.value)}
-                placeholder="Optional details"
-              />
-            </label>
-            {eventSaveError && <div className="db-event-error">{eventSaveError}</div>}
-            <div className="db-event-actions">
-              <button type="button" className="db-event-cancel" onClick={() => setShowAddEventModal(false)}>
-                Cancel
-              </button>
-              <button type="button" className="db-event-submit" onClick={handleCreateEvent} disabled={eventSaving}>
-                {eventSaving ? "Saving..." : "Add event"}
-              </button>
-            </div>
-          </div>
-        </div>
+        <EventForm day={selectedDate ?? new Date()} onAdded={loadCalendarEvents} onClose={() => setShowAddEventModal(false)} />
       )}
 
     </div>

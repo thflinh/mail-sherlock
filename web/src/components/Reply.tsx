@@ -11,7 +11,8 @@ const FIRST_ROWS = 5;
 type OpenEmail = { openEmailId: string | null; setOpenEmailId: (id: string | null) => void };
 
 /** "Maya Lin" from "Maya Lin <maya@univ.example>". */
-function nameOf(from: string): string {
+/** Only the name, for example "Maya Lin". The address if there is no name. */
+export function nameOf(from: string): string {
   return from.replace(/\s*<[^<>]*>\s*$/, "").replace(/^"(.*)"$/, "$1") || from;
 }
 
@@ -23,7 +24,7 @@ function withBold(text: string) {
       : <em key={i}>{part.slice(1, -1)}</em>);
 }
 
-const Envelope = () => (
+export const Envelope = () => (
   <svg className="db-envelope" viewBox="0 0 24 24" aria-hidden="true">
     <path className="paper" d="M7 12V5.5h10V12" />
     <rect x="3" y="8" width="18" height="12.5" rx="3" />
@@ -31,7 +32,7 @@ const Envelope = () => (
   </svg>
 );
 
-const Tick = () => <svg className="db-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.4 3.4L13 4.8" /></svg>;
+export const Tick = () => <svg className="db-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.4 3.4L13 4.8" /></svg>;
 
 /** The emails of a list. The filters only look at what is already here, so they cost nothing. */
 function EmailList({ emails, total, openEmailId, setOpenEmailId }: { emails: EmailResult[]; total?: number } & OpenEmail) {

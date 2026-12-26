@@ -53,24 +53,19 @@ export interface SearchResponse {
   clarification?: string | null;
 }
 
-export interface EmailAttachment {
-  filename: string;
-  mimeType: string;
-  size: number;
+/** A paragraph, heading or list item of an email. `quote`: it belongs to an earlier message. */
+export interface EmailBlock {
+  kind: "heading" | "text" | "item";
+  number?: string;
+  parts: { text: string; href: string | null; bold: boolean }[];
+  quote: boolean;
 }
 
 export interface EmailDetail {
   id: string;
-  threadId: string;
   subject: string;
   sender: string;
   date: string;
-  bodyHtml: string;
-  bodyText: string;
-  snippet: string;
-  isUnread: boolean;
-  hasAttachment: boolean;
-  attachments: EmailAttachment[];
-  smartLabels: string[];
-  account: string;
+  attachments: string[]; // file names
+  blocks: EmailBlock[];
 }

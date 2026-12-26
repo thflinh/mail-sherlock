@@ -1,0 +1,118 @@
+import { CalendarPicture, ReadingPicture, TasksPicture } from "../components/Pictures";
+import { MailLink } from "../components/Site";
+import Document, { Table, type Section } from "./Document";
+
+const SECTIONS: Section[] = [
+  {
+    id: "start", title: "Getting started",
+    body: (
+      <>
+        <p>Sign in with the Google account whose mail you want to ask about, and allow Mail Sherlock to read your Gmail. Your mail from the last 14 days then comes in, the newest first, at about 80 emails a minute. You can ask your first question while the rest is still coming.</p>
+        <p>The number below the question box shows how many emails are here.</p>
+      </>
+    ),
+  },
+  {
+    id: "ask", title: "Asking questions",
+    body: (
+      <>
+        <p>Write as you would to a person. The words don't have to be the same as in the email.</p>
+        <Table head={["You want", "Ask for example"]} rows={[
+          ["One fact", "When does my flight leave?"],
+          ["A list", "Which emails haven't I read yet?"],
+          ["An overview", "What did I miss yesterday?"],
+          ["Your tasks", "What do I have to do this week?"],
+          ["A number", "How many emails did I get from the library?"],
+          ["To know if someone answered", "Has anyone replied about the refund?"],
+          ["More about the last reply", "When is the second one due?"],
+        ]} />
+        <p>For a follow-up question, Sherlock remembers your last 3 questions of the day and their replies. For something from earlier, or from yesterday, name it again.</p>
+        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Questions about a single email still work after that.</p>
+      </>
+    ),
+  },
+  {
+    id: "check", title: "Checking an answer",
+    body: (
+      <>
+        <p>AI can be wrong. Below an answer there is a button that opens the email it comes from. In a list, each entry has its own envelope button. If a reply says that it couldn't be linked to an email, be extra careful with it.</p>
+        <p>On a computer, drag the left edge of an open email to make it wider. While an email is open, your questions are about that email. Close it with the × to ask about all of your mail again.</p>
+        <ReadingPicture />
+      </>
+    ),
+  },
+  {
+    id: "today", title: "Today: your tasks",
+    body: (
+      <>
+        <p>The Today view lists what you have to do, sorted by date. Open it with the checklist icon, and choose <strong>Turn on</strong> the first time. Sherlock then checks your mail from the last 3 days and each new email. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</p>
+        <TasksPicture rows={2} />
+        <ul>
+          <li>Tick a task when it's done. If a new email shows that it's done, Sherlock removes it for you.</li>
+          <li>Remove a wrong one with the ×. <strong>Undo</strong> brings it back until you leave the Today view.</li>
+          <li>Click a task to open its email.</li>
+          <li>Under <strong>Waiting for a reply</strong> you find people who haven't answered you for 3 days or more.</li>
+        </ul>
+        <p>Sherlock checks up to 100 conversations a day, the newest first.</p>
+      </>
+    ),
+  },
+  {
+    id: "calendar", title: "Calendar",
+    body: (
+      <>
+        <p>The calendar icon opens a small calendar on top of the page. <strong>Add to calendar</strong> at a task or an appointment saves it there. <strong>Google Calendar</strong> opens Google's calendar with everything filled in, and you save it there yourself.</p>
+        <CalendarPicture />
+        <p>Click a day to see only its events. Click an event that came from an email to open that email.</p>
+      </>
+    ),
+  },
+  {
+    id: "chat", title: "Your chat",
+    body: <p>You have one chat, and it's the same on all your devices. A line shows where each day starts. Messages are deleted after 14 days. To delete all of them now, choose <strong>Clear chat</strong> in the account menu.</p>,
+  },
+  {
+    id: "new-mail", title: "New mail",
+    body: <p>While you're signed in, Sherlock checks Gmail every 10 minutes. The postmark at the top shows when it last did. Click it to check right away. Emails that you delete in Gmail, or mark as spam, disappear here at the next check.</p>,
+  },
+  {
+    id: "account", title: "Your account",
+    body: (
+      <>
+        <p>Click your stamp in the top right corner to open the account menu:</p>
+        <ul>
+          <li><strong>Sign out</strong> ends your session in this browser. Your data stays for the next time.</li>
+          <li><strong>Disconnect and delete my data</strong> ends Sherlock's access to your Gmail and deletes everything we store about you. This can't be undone. Your emails in Gmail stay as they are.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "problems", title: "If something doesn't work",
+    body: (
+      <Table head={["What you see", "What to do"]} rows={[
+        ["Google says “Access blocked”", <>Mail Sherlock is still being tested, and only invited accounts can sign in. Write to <MailLink /> if you want to try it.</>],
+        ["“Reconnect” at the top", "Google has ended the access, for example because you changed your password. Click it and sign in again."],
+        ["“Try again” at the top", "The last check for new mail failed. Click it. If it fails again, wait a few minutes."],
+        ["Sherlock can't find an email", "Is it older than 14 days, or in spam or trash? Then Sherlock doesn't have it. If not, name the sender or the subject in your question."],
+        ["An answer is wrong", "Open the email to check, and ask again with more details. If it stays wrong, please tell us."],
+        ["Task finding found nothing", "It only looks at your mail from the last 3 days and at new mail, and leaves out promotions and social mail."],
+      ]} />
+    ),
+  },
+  {
+    id: "contact", title: "Contact",
+    body: <p>Write to <MailLink />. Please don't send us private emails or passwords. A description of the problem is enough.</p>,
+  },
+];
+
+export default function Help() {
+  return (
+    <Document path="help" title="How to use Mail Sherlock" sections={SECTIONS} short={[
+      "Ask about your mail in your own words.",
+      "Open the email behind an answer to check it.",
+      "Turn on Today to get a list of what you have to do.",
+      "Sherlock knows your last 14 days of mail, and nothing older.",
+    ]} />
+  );
+}

@@ -72,35 +72,38 @@ def _extract_body(payload: dict) -> str:
     return ""
 
 
-async def fetch_body(
-    db, session_id: str, email_id: str, account_email: str
-) -> str:
-    """Fetch a single email's plain-text body from Gmail on demand for AI features."""
+async def fetch_payload(db, session_id: str, email_id: str, account_email: str) -> dict:
+    """The headers and parts of one email from Gmail, or {} if Gmail can't be reached."""
     rows = await get_account_rows(db, session_id=session_id)
     row = next(
         (r for r in rows if (r.get("email") or "").strip() == account_email),
         rows[0] if rows else None,
     )
     if not row:
-        return ""
+        return {}
     creds = await credentials_from_row(row)
     if not creds:
-        return ""
+        return {}
     if creds.expired and creds.refresh_token:
         try:
             await asyncio.to_thread(creds.refresh, GoogleRequest())
             await persist_refreshed_credentials(db, account_email, creds)
         except Exception:
-            return ""
+            return {}
 
     def _do_fetch():
         svc = build("gmail", "v1", credentials=creds)
         raw = svc.users().messages().get(userId="me", id=email_id, format="full").execute()
-        return _extract_body(raw.get("payload", {}))
+        return raw.get("payload", {})
 
     loop = asyncio.get_running_loop()
     try:
         return await loop.run_in_executor(None, _do_fetch)
     except Exception as exc:
-        logger.warning("fetch_body failed for %s: %s", email_id, exc)
-        return ""
+        logger.warning("Could not fetch email %s: %s", email_id, exc)
+        return {}
+
+
+async def fetch_body(db, session_id: str, email_id: str, account_email: str) -> str:
+    """The plain text of one email from Gmail, for AI features, or ""."""
+    return _extract_body(await fetch_payload(db, session_id, email_id, account_email))

@@ -34,7 +34,7 @@ from embeddings import warmup
 import gmail
 import search
 from chat import ChatRequest, chat_stream
-from reader import get_email_for_reader
+from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_open
@@ -643,14 +643,13 @@ async def auth_callback(
     """Google redirects here with ?code=...&state=... after the user grants access."""
     if not code or not state:
         return _oauth_error_html(
-            "This page only works when Google redirects here after you approve access. "
-            'Open http://localhost:8000/ and click "Authorize Gmail", or go to /auth/login.',
+            "Google didn't give us access to your Gmail. If you pressed Cancel, nothing was saved. "
+            "Without read access, Sherlock can't answer questions about your mail.",
         )
     saved = await get_db()["oauth_flows"].find_one_and_delete({"_id": state})
     if not saved:
         return _oauth_error_html(
-            "The sign-in session expired or the server restarted mid-flow. "
-            "Go to /auth/login and try again.",
+            "This sign-in took longer than 10 minutes, or it was already used. Please start again.",
         )
     flow = Flow.from_client_config(
         saved["client_config"],
@@ -661,25 +660,25 @@ async def auth_callback(
         flow.code_verifier = saved["code_verifier"]
     if request.cookies.get(LOGIN_STATE_COOKIE) != state:
         return _oauth_error_html(
-            "Session mismatch. This sign-in link belongs to a different browser session. "
-            "Go to /auth/login and try again.",
+            "This sign-in was started in a different browser. Please start again in this one.",
             status_code=401,
         )
     try:
         flow.fetch_token(code=code)
     except Exception as e:
-        return _oauth_error_html(f"Could not complete sign-in: {e}")
+        logger.error("Google sign-in failed: %s", e)
+        return _oauth_error_html("Google didn't finish the sign-in. Please try again.")
     try:
         creds = flow.credentials
         service = build("gmail", "v1", credentials=creds)
         profile = service.users().getProfile(userId="me").execute()
         addr = (profile.get("emailAddress") or "").strip()
         if not addr:
-            return _oauth_error_html("Could not read your Gmail address from Google.", status_code=500)
+            return _oauth_error_html("Google didn't tell us your Gmail address. Please try again.", status_code=500)
         session_id = await _connect_gmail_account(get_db(), addr, creds)
     except Exception as e:
         logger.error("Failed to save OAuth token: %s", e)
-        return _oauth_error_html(f"Authenticated but could not save credentials: {e}", status_code=500)
+        return _oauth_error_html("Google said yes, but we couldn't save the connection. Please try again.", status_code=500)
     try:
         body = OAUTH_SUCCESS_FILE.read_text(encoding="utf-8")
     except Exception:
@@ -833,16 +832,11 @@ async def get_email(email_id: str, request: Request):
     session_id = await _resolve_session(request)
     db = get_db()
     accounts = await gmail.list_connected_emails(db, session_id=session_id)
-    # The only caller of get_email_for_reader, so this check scopes the reader too. An expired
-    # email gets the same 404 as a missing one and is never fetched from Gmail.
+    # An expired email gets the same 404 as a missing one and is never fetched from Gmail.
     meta = await search.fetch_email_doc(db, session_id, email_id, accounts)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Email {email_id} not found.")
-    body = await gmail.fetch_body(db, session_id, email_id, meta.get("accountEmail", ""))
-    doc = await get_email_for_reader(email_id, db, session_id=session_id, body_override=body)
-    if not doc:
-        raise HTTPException(status_code=404, detail=f"Email {email_id} not found.")
-    return doc
+    return read_email(meta, await gmail.fetch_payload(db, session_id, email_id, meta.get("accountEmail", "")))
 
 
 @app.get("/accounts")

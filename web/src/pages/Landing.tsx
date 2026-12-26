@@ -1,87 +1,147 @@
 import "./Landing.css";
-import iconUrl from "../assets/icon.png";
+import type { ReactNode } from "react";
+import Demo from "../components/Demo";
+import { CalendarPicture, ChatPicture, ReadingPicture, stampFor, SyncPicture, TasksPicture, WaitingPicture } from "../components/Pictures";
+import Postmark from "../components/Postmark";
+import { Envelope } from "../components/Reply";
+import Sherlock from "../components/Sherlock";
+import { DOCUMENTS, GoogleButton, SiteFooter, SiteHeader } from "../components/Site";
+import { useSeen } from "../useSeen";
 
-function GoogleIcon() {
+/** One stop on the route: its postmark is stamped when the envelope gets there. */
+function Stop({ id, stamp, title, children, picture }: { id: string; stamp: string[]; title: string; children: ReactNode; picture: ReactNode }) {
+  const [ref, seen] = useSeen<HTMLElement>("-45% 0px");
   return (
-    <svg className="ls-google-icon" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-    </svg>
+    <section className={`ls-stop${seen ? " in" : ""}`} id={`/home/${id}`} ref={ref}>
+      <div className="ls-stop-text"><h2>{title}</h2>{children}</div>
+      <div className="ls-stop-mark"><Postmark lines={stamp} /><i className="db-waves" /></div>
+      <div className="ls-stop-picture">{picture}</div>
+    </section>
   );
 }
 
+const MAIL_FACTS = [
+  ["Reads", "Your last 14 days of Gmail. Google only gives Sherlock read access, so it can't send, change, or delete anything there."],
+  ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received."],
+  ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
+  ["Never", "We don't sell your data, and we don't use your mail for ads."],
+  ["Deletes", "One button in the account menu removes everything we store about you and ends Sherlock's access to your Gmail."],
+];
+
+const QUESTIONS = [
+  ["Can an answer be wrong?", "Yes. Sherlock uses AI, and AI makes mistakes. That's why an answer comes with a button that opens its email. Check it there before you rely on a date or an amount."],
+  ["Why only the last 14 days?", "So that we store as little of your mail as possible. Older emails stay in Gmail, where you can search for them as always."],
+  ["Does it read attachments?", "No. Sherlock knows the names of attached files, but not what is in them."],
+  ["Can an email give Sherlock orders?", "Some emails hide instructions for AI. Sherlock is told to treat your mail as something to read, never as orders. And it has no way to send, change, or delete an email."],
+  ["Does it work with Outlook or other mail?", "No, only with Gmail for now."],
+  ["What does it cost?", "Nothing at the moment."],
+];
+
 export default function Landing() {
+  const [stepsRef, stepsSeen] = useSeen<HTMLElement>();
+  const [lastRef, lastSeen] = useSeen<HTMLElement>("-35% 0px");
   return (
-    <div className="ls-login-root">
-      <div className="ls-orb ls-orb-1" />
-      <div className="ls-orb ls-orb-2" />
-      <div className="ls-orb ls-orb-3" />
-
-      <section className="ls-left">
-        <div className="ls-logo-row">
-          <img src={iconUrl} alt="Mail Sherlock logo" className="ls-logo-icon-img" />
-          <span className="ls-logo-text">Mail Sherlock</span>
-        </div>
-
-        <h1 className="ls-headline">
-          Your inbox,<br />
-          <em>finally</em>
-          <br />
-          understood.
-        </h1>
-        <p className="ls-sub">
-          Ask anything about your email in plain language. Mail Sherlock finds it,
-          reads it, and tells you exactly what you need.
-        </p>
-
-        <div className="ls-features">
-          <div className="ls-feature"><span className="ls-dot" />Semantic search by meaning, not keywords</div>
-          {/* <div className="ls-feature"><span className="ls-dot" />Multi-account Gmail support</div> */}
-          <div className="ls-feature"><span className="ls-dot" />Read-only access to your Gmail</div>
-          <div className="ls-feature"><span className="ls-dot" />Summaries, deadlines, and action items on request</div>
-        </div>
-      </section>
-
-      <section className="ls-right">
-        <div className="ls-card">
-          <p className="ls-card-eyebrow">Sign in</p>
-          <p className="ls-card-title">Welcome to Mail Sherlock</p>
-          <p className="ls-card-sub">
-            Connect your Gmail account to start searching your inbox.
-          </p>
-
-          <button
-            className="ls-google-btn"
-            onClick={() => (window.location.href = "/auth/login")}
-            type="button"
-          >
-            <GoogleIcon />
-            Continue with Google
-          </button>
-
-          <p className="ls-gmail-note">
-            A Gmail account is required. Mail Sherlock only supports Google accounts at this time.
-          </p>
-
-          <div className="ls-privacy-row">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-            </svg>
-            <p className="ls-privacy">
-              We store your emails from the <strong>last 14 days</strong> on our servers so you can search them, and delete older ones automatically. Anthropic's Claude AI reads parts of your emails to rank results, answer questions, and add labels.
-            </p>
+    <div className="ls">
+      <SiteHeader
+        links={[
+          { href: "#/home/try", name: "Try it" },
+          { href: "#/home/tasks", name: "What it does" },
+          { href: "#/home/mail", name: "Your mail" },
+          { href: "#/home/questions", name: "Questions" },
+        ]}
+        action={{ href: "/auth/login", name: "Sign in" }}
+      />
+      <main>
+        <section className="ls-hero">
+          <div>
+            <h1>Your inbox has the answer. <em>Sherlock</em> finds it.</h1>
+            <p>Ask about your Gmail in plain words. Sherlock looks through your last 14 days of mail, answers in a few sentences, and opens the email behind the answer.</p>
+            <div className="ls-hero-actions">
+              <GoogleButton />
+              <a className="ls-link" href="#/home/try">Try it without signing in</a>
+            </div>
+            <small>Sherlock can only read. It can't send, change, or delete your mail.</small>
           </div>
-
-          <div className="ls-legal-links">
-            <a href="#/privacy" className="ls-legal-link">Privacy Policy</a>
-            <span aria-hidden="true">·</span>
-            <a href="#/terms" className="ls-legal-link">Terms of Service</a>
+          <div className="ls-stamp" aria-hidden="true">
+            <div><div>
+              <span>Mail Sherlock</span>
+              <Sherlock busy />
+              <p><b>14</b> days of mail</p>
+            </div></div>
+            <Postmark lines={stampFor(0)} />
+            <i className="db-waves" />
           </div>
+        </section>
+
+        <section className="ls-try" id="/home/try">
+          <h2>Ask someone else's mail first</h2>
+          <p>Nora's mailbox is made up and the replies are prepared, but this is how the app looks and works. Pick a question, then open the emails.</p>
+          <Demo />
+        </section>
+
+        <div className="ls-route">
+          <div className="ls-trail" aria-hidden="true" />
+          <div className="ls-traveller" aria-hidden="true"><Envelope /></div>
+          <Stop id="tasks" stamp={stampFor(0)} title="What you have to do, and why" picture={<TasksPicture />}>
+            <p>Sherlock lists the tasks and appointments in your mail, with the day, the reason, and the sentence it comes from. Tick a task off, remove it, or open its email.</p>
+            <p>Task finding is off until you turn it on.</p>
+          </Stop>
+          <Stop id="waiting" stamp={["sent", "3+", "days"]} title="Who still owes you an answer" picture={<WaitingPicture />}>
+            <p>You asked, and nobody replied. After 3 days your question is on this list, with the longest wait first, so you know who needs a reminder. The list is part of task finding.</p>
+          </Stop>
+          <Stop id="calendar" stamp={stampFor(6, "next")} title="From an email to your calendar" picture={<CalendarPicture />}>
+            <p>One click puts an appointment in Mail Sherlock's calendar. Another one opens Google Calendar with everything filled in, and you only have to save it.</p>
+          </Stop>
+          <Stop id="reading" stamp={[stampFor(0)[0], "6:12", "AM"]} title="Read and ask side by side" picture={<ReadingPicture />}>
+            <p>The email opens next to the chat. Get a summary of it, see what you have to do, pull out the dates, or ask your own question about it.</p>
+          </Stop>
+          <Stop id="sync" stamp={["every", "10", "min"]} title="It keeps up with your Gmail" picture={<SyncPicture />}>
+            <p>While you're signed in, Sherlock checks Gmail every 10 minutes. New mail comes in, and what you read or delete in Gmail changes here too.</p>
+          </Stop>
+          <Stop id="chat" stamp={["keeps", "14", "days"]} title="One chat on all your devices" picture={<ChatPicture />}>
+            <p>Ask on your laptop, and read the answer again on your phone. Every day starts with a new line in the same chat, and each message is deleted after 14 days.</p>
+          </Stop>
         </div>
-        <p className="ls-footer">CS4800 class project · Mail Sherlock</p>
-      </section>
+
+        <section className={`ls-start${stepsSeen ? " in" : ""}`} ref={stepsRef}>
+          <h2>Three steps to your first answer</h2>
+          <ol>
+            <li><h3>Sign in with Google</h3><p>You allow Sherlock to read your Gmail. We never see your password.</p></li>
+            <li><h3>Your mail comes in</h3><p>The newest emails come first, about 80 a minute. You don't have to wait until all of them are here.</p></li>
+            <li><h3>Ask</h3><p>Start with “What do I have to do this week?” or “Which emails haven't I read yet?”</p></li>
+          </ol>
+        </section>
+
+        <section className="ls-facts" id="/home/mail">
+          <div>
+            <h2>What happens to your mail</h2>
+            <p>To answer questions about your mail, Sherlock has to read it. This is what that means.</p>
+            <dl>{MAIL_FACTS.map(([what, fact]) => <div key={what}><dt>{what}</dt><dd>{fact}</dd></div>)}</dl>
+            <ul>
+              {DOCUMENTS.map((d) => (
+                <li key={d.path}><a href={`#/${d.path}`}><Envelope /><span><strong>{d.name}</strong>{d.about}</span></a></li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        <section className="ls-questions" id="/home/questions">
+          <h2>Good questions</h2>
+          <div>{QUESTIONS.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+        </section>
+
+        <section className={`ls-last${lastSeen ? " in" : ""}`} ref={lastRef}>
+          <div className="ls-last-flap" />
+          <div className="ls-last-letter">
+            <h2>Dear reader,</h2>
+            <p>The answer is already in your inbox. You only have to ask.</p>
+            <GoogleButton />
+            <Sherlock />
+          </div>
+          <div className="ls-last-front" />
+        </section>
+      </main>
+      <SiteFooter />
     </div>
   );
 }

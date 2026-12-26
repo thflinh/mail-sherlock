@@ -1,0 +1,119 @@
+/* What the landing page and the documents share: the top bar, the Google button, the footer, and the layout of a document. */
+.ls { min-height: 100vh; overflow-x: clip; background: var(--bg); font-size: 17px; line-height: 1.6; color: var(--text2); }
+.ls :is(h1, h2) { font-family: var(--serif); font-weight: 400; color: var(--ink); text-wrap: balance; }
+.ls :is(a, button, summary, input):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.ls [id^="/"] { scroll-margin-top: 92px; }
+
+/* The top bar of the app: the dark top of an envelope with a torn edge. */
+.ls-header { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 28px; height: 60px; padding: 0 24px 0 14px; background: var(--ink); color: #fff; }
+.ls-header::after, .ls-footer::before {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 7px;
+  margin-top: -1px;
+  background: radial-gradient(circle 4.5px at 50% 100%, transparent 94%, var(--ink)) 0 0 / 14px 7px repeat-x;
+  pointer-events: none;
+}
+.ls-header nav { display: flex; gap: 4px; margin-left: auto; }
+.ls-header nav a { padding: 6px 14px; border-radius: 999px; font-size: 15px; font-weight: 500; white-space: nowrap; color: #e6daf7; transition: background 0.2s, color 0.2s; }
+.ls-header nav a:hover { color: #fff; background: rgba(255, 255, 255, 0.12); }
+.ls-header nav a[aria-current] { background: #fff; color: var(--ink); }
+.ls-header-action { flex-shrink: 0; padding: 8px 18px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); font-size: 15px; font-weight: 700; transition: background 0.2s, translate 0.35s var(--spring); }
+.ls-header-action:hover { background: #fff; translate: 0 -1px; }
+.ls-header :focus-visible, .ls-footer :focus-visible { outline-color: var(--accent-soft); }
+
+.ls-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; font-family: var(--serif); font-size: 26px; line-height: 1; letter-spacing: -0.4px; white-space: nowrap; }
+.ls-brand em { color: #cdb0f0; }
+.ls-brand .db-sherlock { width: 44px; height: 44px; margin: 0; border-radius: 50%; background: radial-gradient(circle, var(--bg) 18px, transparent 18.5px); transition: rotate 0.45s var(--spring); }
+.ls-brand .db-sherlock svg:not(.ring) { width: 27px; height: 27px; }
+.ls-brand:hover .db-sherlock { rotate: -12deg; }
+
+.ls-google { display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px 14px 20px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1.5px var(--ink), 0 5px 0 var(--ink); color: var(--ink); font-size: 17px; font-weight: 700; line-height: 1.3; transition: translate 0.15s, box-shadow 0.15s; }
+.ls-google svg { width: 22px; height: 22px; flex-shrink: 0; }
+.ls-google:hover { translate: 0 2px; box-shadow: 0 0 0 1.5px var(--ink), 0 3px 0 var(--ink); }
+.ls-google:active { translate: 0 5px; box-shadow: 0 0 0 1.5px var(--ink), 0 0 0 var(--ink); }
+
+.ls-footer { position: relative; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 24px 48px; padding: 48px max(32px, (100% - 1180px) / 2) 32px; background: var(--ink); color: #e6daf7; font-size: 15px; }
+.ls-footer::before { inset: auto 0 100%; margin: 0 0 -1px; rotate: 180deg; }
+.ls-footer p { margin-top: 10px; }
+.ls-footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.ls-footer nav a { padding: 4px 0; font-weight: 600; color: #fff; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 5px; transition: text-decoration-color 0.2s; }
+.ls-footer nav a:hover { text-decoration-color: var(--accent); }
+.ls-footer small { grid-column: 1 / -1; padding-top: 18px; border-top: 1px dashed rgba(255, 255, 255, 0.25); font-size: 13.5px; }
+
+/* ── Documents ─────────────────────────────────── */
+.ls-doc { display: grid; grid-template-columns: 236px minmax(0, 740px); justify-content: center; gap: 0 72px; padding: 72px 32px 112px; }
+.ls-doc-head { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 24px; margin-bottom: 44px; padding-bottom: 32px; border-bottom: 2px dashed var(--border2); }
+.ls-doc-head h1 { font-size: clamp(44px, 6.4vw, 80px); line-height: 1; letter-spacing: -0.02em; }
+.ls-doc-head p { grid-row: 2; font-size: 16px; color: var(--muted); }
+.ls-doc-head .db-postmark { grid-row: 1 / 3; grid-column: 2; width: 112px; height: 112px; color: var(--primary); }
+.ls-doc > nav { position: sticky; top: 96px; align-self: start; max-height: calc(100vh - 120px); overflow-y: auto; scrollbar-width: thin; font-size: 15px; line-height: 1.35; }
+.ls-doc > nav ol { list-style: none; }
+.ls-doc > nav a { display: block; padding: 6px 12px; border-radius: 12px; color: var(--muted); font-weight: 500; transition: background 0.2s, color 0.2s; }
+.ls-doc > nav a:hover { background: var(--primary-soft); color: var(--ink); }
+
+.ls-doc article { font-family: var(--letter); font-size: 18.5px; line-height: 1.6; color: var(--text); }
+.ls-doc-short { margin-bottom: 52px; padding: 24px 28px 26px; border-radius: 26px; background: #eadff5; }
+.ls-doc article h2 { font-size: 36px; line-height: 1.1; letter-spacing: -0.015em; }
+.ls-doc article .ls-doc-short h2 { font-size: 28px; }
+.ls-doc article section { margin-top: 48px; }
+.ls-doc article section > :is(p, ul, table), .ls-doc-short ul { margin-top: 14px; }
+.ls-doc article section > p { max-width: 38em; }
+.ls-doc article ul { padding-left: 22px; }
+.ls-doc article li + li { margin-top: 6px; }
+.ls-doc article li::marker { color: var(--primary); }
+.ls-doc article :is(p, li) > strong { font-weight: 600; color: var(--ink); }
+.ls-doc article :is(p, li, td) a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--primary); text-underline-offset: 4px; }
+.ls-doc article :is(p, li, td) a:hover { background: var(--primary-soft); }
+.ls-doc article code { padding: 2px 7px; border-radius: 8px; background: var(--primary-soft); color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8em; overflow-wrap: anywhere; }
+.ls-doc article table { width: 100%; border-collapse: collapse; font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 15.5px; line-height: 1.5; }
+.ls-doc article :is(th, td) { padding: 13px 18px 13px 0; border-bottom: 1px solid var(--border2); text-align: left; vertical-align: top; }
+.ls-doc article thead th { padding-top: 0; font-size: 14px; font-weight: 600; color: var(--muted); }
+.ls-doc article tbody th { width: 25%; font-weight: 700; color: var(--ink); }
+.ls-doc article th:has(code) { width: 31%; }
+/* Pictures of the app between the paragraphs. */
+.ls-doc article section > :is(.ls-rows, .ls-reading, .ls-calendar) { max-width: 480px; margin: 24px 0; font-family: "Plus Jakarta Sans", system-ui, sans-serif; line-height: 1.5; }
+
+@media (max-width: 1000px) {
+  .ls-doc { grid-template-columns: minmax(0, 740px); padding: 48px 24px 88px; }
+  .ls-doc-head { margin-bottom: 28px; }
+  .ls-doc > nav { position: static; max-height: none; margin-bottom: 32px; }
+  .ls-doc > nav ol { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ls-doc > nav a { padding: 5px 13px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--border2); }
+}
+@media (max-width: 860px) {
+  .ls-header { gap: 12px; }
+  .ls-header:has(> nav [aria-current]) { flex-wrap: wrap; gap: 0 12px; height: auto; padding-block: 8px; }
+  .ls-header:has(> nav [aria-current]) nav { order: 3; width: 100%; margin: 4px 0 0; overflow-x: auto; scrollbar-width: none; }
+  .ls-header:not(:has(> nav [aria-current])) nav { display: none; }
+  .ls-header-action { margin-left: auto; }
+  .ls [id^="/"] { scroll-margin-top: 120px; }
+}
+@media (max-width: 640px) {
+  .ls-header { padding: 0 14px 0 8px; }
+  .ls-header nav { justify-content: space-between; gap: 0; }
+  .ls-header nav a { padding: 6px 9px; font-size: 14px; }
+  .ls-footer { grid-template-columns: 1fr; padding-inline: 20px; }
+  .ls-doc { padding: 36px 18px 72px; }
+  .ls-doc-head { padding-bottom: 24px; }
+  .ls-doc-head .db-postmark { width: 78px; height: 78px; }
+  .ls-doc-short { padding: 20px 20px 22px; border-radius: 22px; }
+  .ls-doc article { font-size: 17.5px; }
+  .ls-doc article h2 { font-size: 31px; }
+  /* Each row of a table is a block, and says which column a cell is from. */
+  .ls-doc article thead { position: absolute; clip-path: inset(50%); }
+  .ls-doc article :is(table, tbody, tr, th, td) { display: block; width: auto; }
+  .ls-doc article tr { padding: 14px 0; border-bottom: 1px solid var(--border2); }
+  .ls-doc article :is(tbody th, td) { width: auto; padding: 0; border: none; }
+  .ls-doc article td { margin-top: 6px; }
+  .ls-doc article td::before { content: attr(data-name) ": "; font-weight: 600; color: var(--muted); }
+}
+@media print {
+  .ls-header, .ls-footer, .ls-doc > nav { display: none; }
+  .ls-doc { display: block; padding: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ls *, .ls *::before, .ls *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  html:has(.ls) { scroll-behavior: auto; }
+}

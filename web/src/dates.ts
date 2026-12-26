@@ -20,16 +20,11 @@ export function nameOfDay(dateStr: string): string {
   return parseLocalDate(dateStr).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
-/** An email's date, for example "Dec 25, 2026". */
-export function formatEmailDate(raw: string | undefined): string {
-  if (!raw) return "";
-  try {
-    const d = new Date(raw);
-    if (isNaN(d.getTime())) return raw;
-    return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  } catch {
-    return raw;
-  }
+/** When an email was sent, for example "Dec 25, 3:10 PM". */
+export function formatEmailDate(raw: string): string {
+  const at = new Date(raw);
+  if (isNaN(at.getTime())) return raw;
+  return at.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
 /** An email's time if it came today, its weekday in the last 6 days, or its date: "3:10 PM", "Thu", "Dec 14". */

@@ -5,8 +5,9 @@ export default function Sherlock({ busy = false }: { busy?: boolean }) {
       <svg className="ring" viewBox="0 0 84 84"><circle cx="42" cy="42" r="39" /></svg>
       <svg viewBox="0 0 64 64" fill="none" stroke="var(--ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
         <g className="head">
-          <rect x="9" y="25" width="46" height="31" rx="9" fill="#fff" />
-          <path d="M12 29.5 29 41.4q3 2 6 0L52 29.5" />
+          <rect x="9" y="24" width="46" height="33" rx="15" fill="#fff" />
+          {/* The flap stays between the eyes: longer lines look like angry eyebrows. */}
+          <path d="m22 28.5 8.2 5.6q1.8 1.2 3.6 0l8.2-5.6" strokeWidth="2" />
           <g className="eyes" fill="var(--ink)" stroke="none"><ellipse cx="21.5" cy="45" rx="2.7" ry="3.2" /><ellipse cx="42.5" cy="45" rx="2.7" ry="3.2" /></g>
           {/* A deerstalker: front and back bills, a checked crown, and an ear flap tied up with a bow. */}
           <path d="M17 19.5C8.5 19.5 3 24.5 2 32.5q6-4 18-5ZM47 19.5c8.5 0 14 5 15 13q-6-4-18-5Z" fill="var(--primary)" />

@@ -20,7 +20,7 @@ import html2text
 _PLAIN_STUB_RATIO = 0.2
 
 _CHARSET_RE = re.compile(r"""charset\s*=\s*["']?([^"';\s]+)""", re.IGNORECASE)
-_INVISIBLE_RE = re.compile("[​‌‍⁠﻿͏­]")
+INVISIBLE_RE = re.compile("[​‌‍⁠﻿͏­]")
 _QUOTE_LINE_RE = re.compile(r"^\s*>")
 _ON_WROTE_START_RE = re.compile(r"^\s*On\b")
 _OUTLOOK_SEPARATOR_RE = re.compile(r"^\s*-{2,}\s*Original Message\s*-{2,}\s*$", re.IGNORECASE)
@@ -31,7 +31,7 @@ def parse_message(payload: dict) -> dict:
     plains: list[str] = []
     htmls: list[str] = []
     attachments: list[str] = []
-    _walk(payload, plains, htmls, attachments)
+    collect_parts(payload, plains, htmls, attachments)
 
     plain = "\n\n".join(p for p in plains if p.strip())
     html_text = "\n\n".join(t for t in (html_to_text(h) for h in htmls) if t.strip())
@@ -45,12 +45,12 @@ def parse_message(payload: dict) -> dict:
     }
 
 
-def _walk(part: dict, plains: list[str], htmls: list[str], attachments: list[str]) -> None:
+def collect_parts(part: dict, plains: list[str], htmls: list[str], attachments: list[str]) -> None:
     """Collect leaf parts. Containers (multipart/*) only hold other parts."""
     children = part.get("parts") or []
     if children:
         for child in children:
-            _walk(child, plains, htmls, attachments)
+            collect_parts(child, plains, htmls, attachments)
         return
     if part.get("filename"):  # attachment or inline file: keep the name, never the contents
         attachments.append(part["filename"])
@@ -100,7 +100,7 @@ def html_to_text(html: str) -> str:
 
 def normalize(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace(" ", " ")
-    text = _INVISIBLE_RE.sub("", text)
+    text = INVISIBLE_RE.sub("", text)
     lines = [line.rstrip() for line in text.split("\n")]
     text = "\n".join(lines).strip("\n")
     return re.sub(r"\n{3,}", "\n\n", text)
