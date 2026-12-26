@@ -1,7 +1,9 @@
+export type View = "chat" | "today" | "settings"; // the settings open from the account menu
+
 /** Chat, Today, and the calendar, as icons. */
 export default function ViewButtons({ view, onView, calendarOpen, onCalendar }: {
-  view: "chat" | "today";
-  onView: (view: "chat" | "today") => void;
+  view: View;
+  onView: (view: View) => void;
   calendarOpen: boolean;
   onCalendar: () => void;
 }) {

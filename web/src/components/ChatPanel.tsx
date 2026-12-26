@@ -20,8 +20,9 @@ function greetingForHour(): string {
 
 type Props = {
   chat: ReturnType<typeof useChat>;
-  // The box for questions is always there. The messages are hidden while the Today view is open.
+  // The box for questions is always there. The messages are hidden while another view is open.
   showMessages: boolean;
+  onSettings: () => void;
   openEmailId: string | null;
   setOpenEmailId: (id: string | null) => void;
   canSearch: boolean;
@@ -30,16 +31,18 @@ type Props = {
   notDownloaded: number;
 };
 
-export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded }: Props) {
+export default function ChatPanel({ chat, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const today = toLocalDateStr(new Date());
+  const newest: Message | undefined = messages[messages.length - 1];
+  const startsFresh = !newest || dayOf(newest) !== today; // Claude remembers nothing from the days before
 
-  // Opening the chat shows its newest message, not its first. On a new day, the greeting is below that.
+  // Opening the chat shows its newest message, not its first. On a new day, the greeting or the daily message is below that.
   useEffect(() => {
     if (showMessages) chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [showMessages, loaded, today]);
+  }, [showMessages, loaded, today, startsFresh]);
 
   function sendMessage(text: string = query, emailId?: string) {
     const msg = text.trim();
@@ -51,11 +54,15 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
 
   const openEmail = openEmailId ? messages.flatMap((m) => m.results ?? []).find((r) => r.id === openEmailId) ?? null : null;
 
-  const newest: Message | undefined = messages[messages.length - 1];
-  const startsFresh = !newest || dayOf(newest) !== today; // Claude remembers nothing from the days before
+  const examples = (
+    <div className="db-asks">
+      {EXAMPLES.map((q) => <button key={q} type="button" onClick={() => sendMessage(q)}>{q}</button>)}
+    </div>
+  );
 
   // A reply about one email can be continued. With an email open, the buttons for it are at the question box.
   function followUps(m: Message) {
+    if (m.daily) return m === newest && !startsFresh && examples;
     const emails = [...new Set((m.citations ?? []).map((c) => c.id))];
     const email = m.results?.find((r) => r.id === emails[0]);
     if (m !== newest || typing || openEmailId || emails.length !== 1 || !email) return null;
@@ -78,7 +85,7 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
                 {(i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
                 {m.role === "user" ? <p className="db-question">{m.content}</p> : (
                   <div>
-                    <Reply message={m} writing={typing && m === newest} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
                     {followUps(m)}
                   </div>
                 )}
@@ -91,11 +98,7 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
               <Sherlock />
               <h2>{canSearch ? <>{greetingForHour()}, <em>{name}</em></> : "Connect your Gmail to start"}</h2>
               {canSearch && <p>What are you looking for?</p>}
-              {canSearch && (
-                <div className="db-asks">
-                  {EXAMPLES.map((q) => <button key={q} type="button" onClick={() => sendMessage(q)}>{q}</button>)}
-                </div>
-              )}
+              {canSearch && examples}
             </div>
           )}
         </div>

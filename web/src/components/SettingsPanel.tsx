@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { setDailyMessage, setTaskFinding, type DailySetting } from "../api/tasks";
+
+export type Settings = { tasksOn: boolean; daily: DailySetting };
+
+const DAYS = [["all", "Every day"], ["weekdays", "Monday to Friday"]] as const;
+
+/** The settings, a view next to the chat and the Today view. What it shows is always what the server has saved. */
+export default function SettingsPanel({ settings, reload, onOpenToday, onClearChat, onDeleteMyData }: {
+  settings: Settings | null; // null until the first answer from the server
+  reload: () => Promise<unknown>;
+  onOpenToday: () => void;
+  onClearChat: () => void;
+  onDeleteMyData: () => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+
+  async function save(change: () => Promise<void>) {
+    if (saving) return;
+    setSaving(true);
+    const saved = await change().then(() => true, () => false);
+    await reload();
+    setProblem(saved ? "" : "Couldn't save that. Please try again.");
+    setSaving(false);
+  }
+
+  if (!settings) return <div className="db-today"><div className="db-today-empty">Loading…</div></div>;
+  const { tasksOn, daily } = settings;
+  const todayView = <button type="button" className="link" onClick={onOpenToday}>Today view</button>;
+
+  return (
+    <div className="db-today db-settings" aria-busy={saving}>
+      <h2>Settings</h2>
+      {problem && <div className="db-event-error" role="alert">{problem}</div>}
+
+      <section>
+        <div className="db-settings-head">
+          <h3 id="daily-message">Daily message</h3>
+          {tasksOn && (
+            <input type="checkbox" role="switch" aria-labelledby="daily-message" checked={daily.on}
+              onChange={() => save(() => setDailyMessage({ ...daily, on: !daily.on }))} />
+          )}
+        </div>
+        <p>The first time you open the chat on a new day, Sherlock tells you what is due today, what is overdue, and what is due in the next 3 days.</p>
+        {tasksOn ? (
+          <fieldset disabled={!daily.on} aria-label="Days of the daily message">
+            {DAYS.map(([days, label]) => (
+              <label key={days}>
+                <input type="radio" name="days" checked={daily.days === days} onChange={() => save(() => setDailyMessage({ ...daily, days }))} />
+                {label}
+              </label>
+            ))}
+          </fieldset>
+        ) : <p>This needs task finding, which is off. You can turn it on in the {todayView}.</p>}
+      </section>
+
+      <section>
+        <h3>Task finding</h3>
+        {tasksOn ? (
+          <>
+            <p>
+              Sherlock finds the tasks and appointments in your email and lists them in the Today view. For this, the text of new emails is sent to
+              Anthropic's Claude. If you turn it off, what was already found stays, and you get no daily message.
+            </p>
+            <button type="button" onClick={() => save(() => setTaskFinding(false))}>Turn off task finding</button>
+          </>
+        ) : <p>It's off. You can turn it on in the {todayView}, which also says what is sent to Claude for it.</p>}
+      </section>
+
+      <section>
+        <h3>Your data</h3>
+        <p>Clearing the chat deletes all its messages, on all your devices. Your emails and tasks stay.</p>
+        <button type="button" onClick={onClearChat}>Clear chat</button>
+        <p>Disconnecting ends Sherlock's access to your Gmail and deletes everything we store about you. Your emails in Gmail stay as they are.</p>
+        <button type="button" className="danger" onClick={onDeleteMyData}>Disconnect and delete my data</button>
+      </section>
+    </div>
+  );
+}

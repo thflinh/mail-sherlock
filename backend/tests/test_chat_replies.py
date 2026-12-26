@@ -218,6 +218,16 @@ def test_summarize_them_covers_every_email_shown(chat):
     assert reply["context"]["active_email_id"] is None
 
 
+def test_an_email_behind_two_things_is_summarized_once(chat):
+    """The daily message lists an email again for each thing that comes from it."""
+    intent = {"mode": "summarize", "uses_prior_context": True, "context_ref": "all"}
+    fake = FakeClaude()
+    reply = meta(chat("Summarize them", intent, claude=fake, context=shown(["acme-05", "acme-05", "acme-04"])))
+    assert [r["id"] for r in reply["results"]] == ["acme-05", "acme-04"]
+    assert fake.calls[0]["messages"][0]["content"].count("--- Email") == 2
+    assert reply["context"]["result_ids"] == ["acme-05", "acme-05", "acme-04"]
+
+
 def test_ordinals_count_in_the_list_the_user_last_saw(chat):
     """Answers don't show a list, so they must not replace the one "the second one" counts in."""
     asked = meta(chat("When is my dental appointment?", {"mode": "answer"}, context=shown()))

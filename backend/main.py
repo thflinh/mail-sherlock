@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 import html
@@ -34,6 +34,7 @@ from embeddings import warmup
 import gmail
 import search
 from chat import ChatRequest, chat_stream
+from daily import write_message
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
@@ -65,6 +66,7 @@ SYNC_QUERY = f"newer_than:{WINDOW.days}d"
 SYNC_BATCH = 40
 BATCH_SECONDS = 30
 CHAT_SHOWN = 200  # messages. Older ones stay stored until they are 14 days old
+SYNC_MAX_AGE = 20 * 60  # seconds. The daily message waits for a new sync if the last one is older
 GMAIL_RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 
@@ -551,6 +553,7 @@ async def app_status(request: Request, response: Response):
         "syncFailed": account.get("sync_failed", 0),
         "syncProblem": None if syncing else account.get("sync_problem"),
         "tasksOn": account.get("tasks_on", False),
+        "dailyMessage": account.get("daily_message", DAILY_SETTING),
     }
 
 
@@ -916,6 +919,16 @@ class HistoryMessages(BaseModel):
     messages: list[HistoryMessage]
 
 
+async def _add_to_chat(db, session_id: str, messages: list[dict]) -> None:
+    now = datetime.now(timezone.utc)
+    for message in messages:
+        await db["chat_messages"].update_one(
+            {"owner_session": session_id, "id": message["id"]},
+            {"$setOnInsert": {"message": message, "saved_at": now, "expires_at": now + WINDOW}},
+            upsert=True,
+        )
+
+
 @app.get("/chat/history")
 async def get_chat_history(request: Request):
     """The user's one chat, with the newest message last."""
@@ -929,13 +942,7 @@ async def get_chat_history(request: Request):
 async def add_to_chat_history(request: Request, body: HistoryMessages):
     """Add messages to the chat, whatever other browsers have added. One that is already there stays as it is."""
     session_id = await _resolve_session(request)
-    now = datetime.now(timezone.utc)
-    for message in body.messages:
-        await get_db()["chat_messages"].update_one(
-            {"owner_session": session_id, "id": message.id},
-            {"$setOnInsert": {"message": message.model_dump(), "saved_at": now, "expires_at": now + WINDOW}},
-            upsert=True,
-        )
+    await _add_to_chat(get_db(), session_id, [m.model_dump() for m in body.messages])
     return {"ok": True}
 
 
@@ -944,6 +951,55 @@ async def clear_chat_history(request: Request):
     session_id = await _resolve_session(request)
     await get_db()["chat_messages"].delete_many({"owner_session": session_id})
     return {"ok": True}
+
+
+class DailyRequest(BaseModel):
+    utc_offset: int = Field(ge=-14 * 60, le=14 * 60)  # minutes, of the user's clock
+
+
+class DailySetting(BaseModel):
+    on: bool
+    days: Literal["all", "weekdays"]
+
+
+DAILY_SETTING = {"on": True, "days": "all"}  # until the user changes it
+
+
+@app.put("/chat/daily/setting")
+async def set_daily_message(setting: DailySetting, request: Request):
+    """Turn the daily message on or off, and choose its days."""
+    session_id = await _resolve_session(request)
+    await get_db()["gmail_accounts"].update_one({"owner_session": session_id}, {"$set": {"daily_message": setting.model_dump()}})
+    return {"ok": True}
+
+
+@app.post("/chat/daily")
+async def get_daily_message(req: DailyRequest, request: Request):
+    """The daily message, if it is time for one. The page asks, and this decides."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    account = rows[0] if rows else {}
+    now = datetime.now(timezone(timedelta(minutes=req.utc_offset)))
+    today = now.date().isoformat()
+    nothing = {"wait": False, "message": None}
+    setting = account.get("daily_message", DAILY_SETTING)
+    free_day = setting["days"] == "weekdays" and now.weekday() >= 5
+    if not account.get("tasks_on") or not setting["on"] or free_day or account.get("daily_message_day", "") >= today:
+        return nothing
+    # After a failed sync, another one would probably only make the user wait longer, so the message says it can be incomplete.
+    outdated = now.timestamp() - (account.get("last_sync_at") or 0) > SYNC_MAX_AGE and not account.get("sync_problem")
+    if outdated or session_id in _syncs:
+        start_sync(db, account["email"], session_id)
+        return {"wait": True, "message": None}
+    message = await write_message(db, account, now)
+    # Checked and saved in one step, so of two devices that ask at the same moment, only one adds its message.
+    moved = await db["gmail_accounts"].update_one(
+        {"_id": account["_id"], "daily_message_day": {"$not": {"$gte": today}}}, {"$set": {"daily_message_day": today}})
+    if not moved.matched_count:
+        return nothing
+    await _add_to_chat(db, session_id, [message])
+    return {"wait": False, "message": message}
 
 
 @app.get("/health")

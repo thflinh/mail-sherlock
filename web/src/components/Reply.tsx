@@ -5,6 +5,7 @@ import type { EmailResult } from "../types";
 import type { Message } from "../useChat";
 import Postmark from "./Postmark";
 import Sherlock from "./Sherlock";
+import { addressOf } from "./TodayPanel";
 
 const FIRST_ROWS = 5;
 
@@ -35,7 +36,7 @@ export const Envelope = () => (
 export const Tick = () => <svg className="db-tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.4 3.4L13 4.8" /></svg>;
 
 /** The emails of a list. The filters only look at what is already here, so they cost nothing. */
-function EmailList({ emails, total, openEmailId, setOpenEmailId }: { emails: EmailResult[]; total?: number } & OpenEmail) {
+function EmailList({ emails, total, showAddress, openEmailId, setOpenEmailId }: { emails: EmailResult[]; total?: number; showAddress?: boolean } & OpenEmail) {
   const [filter, setFilter] = useState("");
   const [showAll, setShowAll] = useState(false);
   const today = toLocalDateStr(new Date());
@@ -64,7 +65,7 @@ function EmailList({ emails, total, openEmailId, setOpenEmailId }: { emails: Ema
         {rows.map((e, i) => (
           <li key={e.id} style={{ "--i": i % FIRST_ROWS } as CSSProperties}>
             <button type="button" aria-pressed={openEmailId === e.id} title={e.from} onClick={() => setOpenEmailId(openEmailId === e.id ? null : e.id)}>
-              <span className="db-mail-text"><strong>{nameOf(e.from)}</strong><span>{e.subject}</span></span>
+              <span className="db-mail-text">{showAddress ? <strong className="address">{addressOf(e.from)}</strong> : <strong>{nameOf(e.from)}</strong>}<span>{e.subject}</span></span>
               {e.hasAttachment && (
                 <svg className="db-clip" viewBox="0 0 16 16" role="img" aria-label="Has a file"><path d="m13 7.3-5.2 5.2a3 3 0 0 1-4.3-4.3l5.4-5.4a2 2 0 0 1 2.9 2.9L6.5 11a1 1 0 0 1-1.4-1.4l4.7-4.7" /></svg>
               )}
@@ -82,10 +83,10 @@ function EmailList({ emails, total, openEmailId, setOpenEmailId }: { emails: Ema
 }
 
 /** Up to 3 buttons for the emails a reply comes from. More are behind one button. */
-function Sources({ emails, openEmailId, setOpenEmailId }: { emails: EmailResult[] } & OpenEmail) {
+function Sources({ emails, showAddress, openEmailId, setOpenEmailId }: { emails: EmailResult[]; showAddress?: boolean } & OpenEmail) {
   const [listed, setListed] = useState(false);
   if (emails.length > 3) {
-    return listed ? <EmailList emails={emails} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+    return listed ? <EmailList emails={emails} showAddress={showAddress} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
       : <button type="button" className="db-source" onClick={() => setListed(true)}><Envelope />Show the {emails.length} emails</button>;
   }
   return (
@@ -93,7 +94,7 @@ function Sources({ emails, openEmailId, setOpenEmailId }: { emails: EmailResult[
       {emails.map((e) => (
         <button key={e.id} type="button" className="db-source" aria-pressed={openEmailId === e.id} title={e.subject}
           onClick={() => setOpenEmailId(openEmailId === e.id ? null : e.id)}>
-          <Envelope /><span>{emails.length === 1 ? "Open the email" : nameOf(e.from)}</span>
+          <Envelope />{showAddress ? <span className="address">{addressOf(e.from)}</span> : <span>{emails.length === 1 ? "Open the email" : nameOf(e.from)}</span>}
         </button>
       ))}
     </div>
@@ -111,7 +112,7 @@ function stampOf({ at }: Message): string[] {
 }
 
 /** A reply: first the steps Sherlock takes, then a letter with the answer. */
-export default function Reply({ message, writing, openEmailId, setOpenEmailId }: { message: Message; writing: boolean } & OpenEmail) {
+export default function Reply({ message, writing, onSettings, openEmailId, setOpenEmailId }: { message: Message; writing: boolean; onSettings?: () => void } & OpenEmail) {
   const [showSteps, setShowSteps] = useState(false);
   const { steps = [], results = [], citations = [], mode } = message;
   const reply = message.content || !writing ? readReply(message.content, !writing) : null;
@@ -163,8 +164,10 @@ export default function Reply({ message, writing, openEmailId, setOpenEmailId }:
                   </div>
                 ))}
             {!writing && mode === "find" && results.length > 0 && <EmailList emails={results} total={message.total} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
-            {!writing && sources.length > 0 && <Sources emails={sources} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
+            {/* A fake email can carry any name and create a fake task, so the daily message shows the address. */}
+            {!writing && sources.length > 0 && <Sources emails={sources} showAddress={message.daily} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
           </div>
+          {message.daily && <footer>Daily message · <button type="button" className="link" onClick={onSettings} aria-label="Change the daily message">Change</button></footer>}
           {!writing && steps.length > 0 && (
             <footer>
               <button type="button" aria-expanded={showSteps} onClick={() => setShowSteps(!showSteps)}>

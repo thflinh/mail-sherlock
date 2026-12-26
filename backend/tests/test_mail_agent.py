@@ -154,6 +154,16 @@ def test_a_follow_up_starts_with_the_emails_on_the_page(ask):
     assert next(e for e in events if e["type"] == "citation")["id"] == "maya-01"
 
 
+def test_the_second_one_can_come_from_the_same_email_as_the_first(ask):
+    """The daily message lists an email again for each thing that comes from it."""
+    def order(shown: list[str]) -> str:
+        ask(claude := FakeClaude([text("Fine.")]), shown=shown)
+        return next(line for line in claude.calls[0]["system"].split("\n") if line.startswith("The page showed"))
+
+    assert "in this order: [1], [1], [2]. \"The second one\" is [1]." in order(["priya-01", "priya-01", "maya-01"])
+    assert "in this order: [1], [2]. \"The second one\" is [2]." in order(["priya-01", "maya-01"])
+
+
 def test_the_page_cannot_open_mail_that_is_out_of_reach(ask):
     claude = FakeClaude([use("read_emails", numbers=[1])], [text("It says hello [1].")])
     events = ask(claude, shown=["not-mine"])

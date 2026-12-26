@@ -13,7 +13,7 @@ function ago(d: Date): string {
 }
 
 /** The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
-export default function NavBar({ name, email, initials, viewButtons, syncing, syncProblem, lastSyncedAt, onSync, onHome, onHelp, onClearChat, onSignOut, onDeleteMyData }: {
+export default function NavBar({ name, email, initials, viewButtons, syncing, syncProblem, lastSyncedAt, onSync, onHome, onHelp, onSettings, onSignOut }: {
   name: string;
   email: string | null;
   initials: string;
@@ -24,9 +24,8 @@ export default function NavBar({ name, email, initials, viewButtons, syncing, sy
   onSync: () => void;
   onHome: () => void;
   onHelp: () => void;
-  onClearChat: () => void;
+  onSettings: () => void;
   onSignOut: () => void;
-  onDeleteMyData: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const reconnect = syncProblem === "reconnect";
@@ -65,9 +64,8 @@ export default function NavBar({ name, email, initials, viewButtons, syncing, sy
             <strong>{name || "Signed in"}</strong>
             <small>{email ?? "No account connected"}</small>
             <button type="button" onClick={choose(onHelp)}>How to use Mail Sherlock</button>
-            <button type="button" onClick={choose(onClearChat)}>Clear chat</button>
+            <button type="button" onClick={choose(onSettings)}>Settings</button>
             <button type="button" onClick={choose(onSignOut)}>Sign out</button>
-            <button type="button" className="danger" onClick={choose(onDeleteMyData)}>Disconnect and delete my data</button>
           </div>
         )}
       </div>

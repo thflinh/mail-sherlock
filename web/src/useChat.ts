@@ -18,6 +18,7 @@ export type Message = {
   citations?: Citation[];
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
+  daily?: boolean; // the daily message, which Sherlock writes without a question
   at: string;
   live?: boolean; // it came while the page was open, so it can be animated
   savedAt?: number; // when the server confirmed that it has it
@@ -25,6 +26,9 @@ export type Message = {
 
 // What Claude remembers of the chat: 3 questions and their replies. With 10 messages, more answers were wrong.
 const REMEMBERED = 6;
+
+// Claude needs a question before each reply, so it gets this one before the daily message. The chat doesn't show it.
+const DAILY_QUESTION = "What do I have to do?";
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -56,10 +60,17 @@ function stripForApi(text: string): string {
     .trim();
 }
 
+/** The daily message with a number at each thing it names, for Claude: without them, it counted "the second one" wrong. */
+function numbered(text: string): string {
+  let n = 0;
+  return text.replace(/\*\*.+?\*\*/g, (thing) => `(${++n}) ${thing}`);
+}
+
 type Options = {
   setGmailEmail: (email: string) => void;
   openEmailId: string | null;
   showChat: () => void;
+  onSyncStarted: () => void;
 };
 
 /** The day a message was written, in the user's own time zone. */
@@ -74,11 +85,13 @@ function remembered(messages: Message[]): Message[] {
 }
 
 /** The user's one chat: its messages, and sending a new one. ChatPanel shows them. */
-export function useChat({ setGmailEmail, openEmailId, showChat }: Options) {
+export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted }: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [typing, setTyping] = useState(false);
   const [repliesEnded, setRepliesEnded] = useState(0);
+  const [repliesSaved, setRepliesSaved] = useState(0); // or tried to
+  const [needsRefresh, setNeedsRefresh] = useState(false);
   const chatRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const loadRef = useRef<AbortController | null>(null);
@@ -110,16 +123,33 @@ export function useChat({ setGmailEmail, openEmailId, showChat }: Options) {
 
   // Save what is new after each reply, also a stopped or failed one. What couldn't be saved goes with the next reply.
   useEffect(() => {
+    const saved = () => setRepliesSaved((n) => Math.max(n, repliesEnded));
     const unsaved = messages.filter((m) => !m.savedAt);
-    if (!unsaved.length) return;
+    if (!unsaved.length) return saved();
     apiFetch("/chat/history", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: unsaved.map(({ live: _live, ...m }) => m) }),
     }).then((r) => {
       if (r.ok) setMessages((prev) => prev.map((m) => (unsaved.some((u) => u.id === m.id) ? { ...m, savedAt: Date.now() } : m)));
-    }).catch(() => {});
+    }).catch(() => {}).finally(saved);
   }, [repliesEnded]);
+
+  // Get the chat, with today's daily message if it's time for it. During a reply this waits, so the message comes below it.
+  const busy = typing || repliesSaved < repliesEnded;
+  useEffect(() => {
+    if (!needsRefresh || busy) return;
+    setNeedsRefresh(false);
+    apiFetch("/chat/daily", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ utc_offset: -new Date().getTimezoneOffset() }),
+    })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { wait: boolean }) => { if (d.wait) onSyncStarted(); })
+      .catch(() => {})
+      .finally(load);
+  }, [needsRefresh, busy]);
 
   function scrollToBottom() {
     setTimeout(() => {
@@ -149,10 +179,13 @@ export function useChat({ setGmailEmail, openEmailId, showChat }: Options) {
 
     const earlier = remembered(messages);
     const historyForApi = [
-      ...earlier.map((m) => ({
-        role: m.role === "user" ? ("user" as const) : ("assistant" as const),
-        content: m.role === "user" ? m.content : stripForApi(m.content),
-      })),
+      ...earlier.flatMap((m) => [
+        ...(m.daily ? [{ role: "user" as const, content: DAILY_QUESTION }] : []),
+        {
+          role: m.role === "user" ? ("user" as const) : ("assistant" as const),
+          content: m.role === "user" ? m.content : stripForApi(m.daily ? numbered(m.content) : m.content),
+        },
+      ]),
       { role: "user" as const, content: msg },
     ];
 
@@ -296,11 +329,10 @@ export function useChat({ setGmailEmail, openEmailId, showChat }: Options) {
     try {
       const res = await apiFetch("/chat/history", { method: "DELETE" });
       if (!res.ok) throw new Error(`Server error ${res.status}`);
-    } catch (err) {
-      load();
-      throw err;
+    } finally {
+      load(); // also if it worked: an answer from before it can have brought the messages back
     }
   }
 
-  return { messages, loaded, typing, chatRef, load, send, stop, clearChat };
+  return { messages, loaded, typing, chatRef, refresh: () => setNeedsRefresh(true), send, stop, clearChat };
 }

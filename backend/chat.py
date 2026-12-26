@@ -293,7 +293,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             # "The second one" names a result explicitly, so it beats the email open in the reader.
             tid = _resolve_ordinal(shown_ids, context_ref)
         elif mode == "summarize" and context_ref == "all":
-            found = [await search.fetch_email_doc(db, session_id, i, connected_accounts) for i in shown_ids]
+            found = [await search.fetch_email_doc(db, session_id, i, connected_accounts) for i in dict.fromkeys(shown_ids)]
             candidates = [e for e in found if e]
             summarize_shown = bool(candidates)
         else:

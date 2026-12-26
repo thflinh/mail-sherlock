@@ -53,7 +53,17 @@ const SECTIONS: Section[] = [
           <li>Click a task to open its email.</li>
           <li>Under <strong>Waiting for a reply</strong> you find people who haven't answered you for 3 days or more.</li>
         </ul>
-        <p>Sherlock checks up to 100 conversations a day, the newest first.</p>
+        <p>Sherlock checks up to 100 conversations a day, the newest first. You can turn task finding off again in the settings.</p>
+      </>
+    ),
+  },
+  {
+    id: "daily", title: "The daily message",
+    body: (
+      <>
+        <p>When task finding is on, Sherlock writes first. The first time you open the chat on a new day, a short message says what is due today, what is overdue, and what is due in the next 3 days. It names up to 5 things and counts the rest. Below it are buttons that open the emails behind it.</p>
+        <p>You get one message a day, the same on all your devices. If your mail is still being checked, it comes after that.</p>
+        <p>Click <strong>Change</strong> under the message to turn it off, or to get it only from Monday to Friday. You can also do that in the settings.</p>
       </>
     ),
   },
@@ -69,7 +79,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "chat", title: "Your chat",
-    body: <p>You have one chat, and it's the same on all your devices. A line shows where each day starts. Messages are deleted after 14 days. To delete all of them now, choose <strong>Clear chat</strong> in the account menu.</p>,
+    body: <p>You have one chat, and it's the same on all your devices. A line shows where each day starts. Messages are deleted after 14 days. To delete all of them now, choose <strong>Clear chat</strong> in the settings.</p>,
   },
   {
     id: "new-mail", title: "New mail",
@@ -81,9 +91,10 @@ const SECTIONS: Section[] = [
       <>
         <p>Click your stamp in the top right corner to open the account menu:</p>
         <ul>
+          <li><strong>Settings</strong> is where you change the daily message, turn off task finding, clear the chat, and delete your data.</li>
           <li><strong>Sign out</strong> ends your session in this browser. Your data stays for the next time.</li>
-          <li><strong>Disconnect and delete my data</strong> ends Sherlock's access to your Gmail and deletes everything we store about you. This can't be undone. Your emails in Gmail stay as they are.</li>
         </ul>
+        <p><strong>Disconnect and delete my data</strong> in the settings ends Sherlock's access to your Gmail and deletes everything we store about you. This can't be undone. Your emails in Gmail stay as they are.</p>
       </>
     ),
   },

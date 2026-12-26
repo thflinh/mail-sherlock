@@ -138,7 +138,7 @@ If you deploy one backend for multiple people (for example on EC2), each Google 
 - Signing in with Google decides whose data opens, so the same account sees the same data in every browser.
 - Emails, chunks, chats, and events are stored under that user's ID and only searchable by them.
 - The browser gets a random session token that expires after 30 days. Signing out ends that browser's session. Gmail stays connected.
-- **Disconnect and delete my data** in the account menu revokes the Gmail access and deletes everything stored for the user.
+- **Disconnect and delete my data** in the settings revokes the Gmail access and deletes everything stored for the user.
 
 This prevents one user from seeing another user’s connected Gmail address or indexed email results.
 

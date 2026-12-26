@@ -23,6 +23,11 @@ export interface TaskList {
   tasks: Task[]; // only open ones
 }
 
+export interface DailySetting {
+  on: boolean;
+  days: "all" | "weekdays";
+}
+
 export async function getTasks(): Promise<TaskList> {
   const res = await apiFetch("/tasks");
   if (!res.ok) throw new Error(`Failed to load tasks (${res.status})`);
@@ -40,6 +45,10 @@ async function send(method: string, path: string, body: unknown): Promise<void> 
 
 export function setTaskFinding(on: boolean): Promise<void> {
   return send("PUT", "/tasks/setting", { on });
+}
+
+export function setDailyMessage(setting: DailySetting): Promise<void> {
+  return send("PUT", "/chat/daily/setting", setting);
 }
 
 export function setTaskStatus(id: string, status: TaskStatus): Promise<void> {

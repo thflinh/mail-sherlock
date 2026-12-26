@@ -72,7 +72,7 @@ const SECTIONS: Section[] = [
     id: "ending", title: "Ending the agreement",
     body: (
       <>
-        <p>You can stop at any time: choose <strong>Disconnect and delete my data</strong> in the account menu.</p>
+        <p>You can stop at any time: choose <strong>Disconnect and delete my data</strong> in the settings.</p>
         <p>We may block an account that breaks these terms, puts the service or other users at risk, or has to be blocked by law.</p>
       </>
     ),

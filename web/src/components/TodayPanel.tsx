@@ -46,7 +46,7 @@ function orderOf({ kind, due, time, days }: Task): string {
 }
 
 /** The address, because a fake email can carry any name. */
-function addressOf(sender: string): string {
+export function addressOf(sender: string): string {
   return /<([^<>]+)>\s*$/.exec(sender)?.[1] ?? sender;
 }
 
@@ -135,12 +135,12 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
     return () => clearInterval(timer);
   }, [syncing, lastSyncedAt]);
 
-  async function turn(value: boolean) {
+  async function turnOn() {
     try {
-      await setTaskFinding(value);
-      setOn(value);
+      await setTaskFinding(true);
+      setOn(true);
       setProblem("");
-      if (value) onTurnOn();
+      onTurnOn();
     } catch {
       setProblem("Couldn't save that. Please try again.");
     }
@@ -177,10 +177,10 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           <p>
             For this, the text of your emails from the last 3 days, and of new ones as they arrive, is sent to
             Anthropic's Claude, with earlier emails from the same conversations. Promotions and social mail are not.
-            You can turn it off at any time.{" "}
+            You can turn it off in the settings at any time.{" "}
             <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
           </p>
-          <button type="button" className="db-event-submit" onClick={() => turn(true)}>Turn on</button>
+          <button type="button" className="db-event-submit" onClick={turnOn}>Turn on</button>
         </div>
       )}
 
@@ -254,8 +254,6 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           </section>
         );
       })}
-
-      {on && <button type="button" className="db-today-off" onClick={() => turn(false)}>Turn off task finding</button>}
     </div>
   );
 }

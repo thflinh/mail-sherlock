@@ -25,7 +25,7 @@ const MAIL_FACTS = [
   ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received."],
   ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
   ["Never", "We don't sell your data, and we don't use your mail for ads."],
-  ["Deletes", "One button in the account menu removes everything we store about you and ends Sherlock's access to your Gmail."],
+  ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Gmail."],
 ];
 
 const QUESTIONS = [

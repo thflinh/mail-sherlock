@@ -67,7 +67,7 @@ const SECTIONS: Section[] = [
       <ul>
         <li>Turn on <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">2-Step Verification</a> for your Google account. Anyone who can sign in to it can also open your Mail Sherlock.</li>
         <li>Sign out when you use a computer that isn't yours.</li>
-        <li>If you stop using Mail Sherlock, delete your data in the account menu.</li>
+        <li>If you stop using Mail Sherlock, delete your data in the settings.</li>
       </ul>
     ),
   },

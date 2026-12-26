@@ -15,9 +15,9 @@ const SECTIONS: Section[] = [
         <Table head={["What", "What is in it", "How long"]} rows={[
           ["Your emails", "The last 14 days: sender, recipients, subject, date, text, whether you have read them, labels, and the names of attached files. Also a search index made from the text. We don't store the attached files.", "Until 15 days after the email was sent or received. If you delete it in Gmail, until the next check."],
           ["Tasks", "Only if you turn on task finding: what you have to do, the day, the reason, and the sentence it comes from. Also who owes you a reply.", "Until a week after the deadline. A task without a deadline is deleted with its email. If you delete the email in Gmail, its tasks are deleted at the next check."],
-          ["Your chat", "Your questions and the replies, which can quote your emails.", "Until 14 days after each message was written, or until you clear the chat."],
+          ["Your chat", "Your questions, the replies, which can quote your emails, and the daily messages, which name your tasks.", "Until 14 days after each message was written, or until you clear the chat."],
           ["Calendar events", "The events you add in Mail Sherlock.", "Until you delete them."],
-          ["Your account", "Your Gmail address, the access token that Google gives us, your settings, and how many questions you asked today.", "Until you delete your data."],
+          ["Your account", "Your Gmail address, the access token that Google gives us, your settings, the day of your last daily message, and how many questions you asked today.", "Until you delete your data."],
           ["Sign-ins", "A random code for each browser you're signed in with.", "30 days, or until you sign out."],
           ["Technical logs", "Notes that our servers make to help us find problems, such as IP addresses, the pages requested, errors, and which Gmail address was checked.", "Only as long as we need them to find problems."],
         ]} />
@@ -28,7 +28,7 @@ const SECTIONS: Section[] = [
     id: "use", title: "What we use it for",
     body: (
       <>
-        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, finding your tasks, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
+        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, finding your tasks, telling you once a day what is due, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
         <p>We don't use your data for ads, and we don't sell it.</p>
       </>
     ),
@@ -43,7 +43,8 @@ const SECTIONS: Section[] = [
           ["New mail arrives", "The sender, the subject, and a short preview of some emails, so that it can label them, for example as “work”."],
           ["Task finding is on", "The sender, recipients, subject, date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails from the same conversations. Emails that Gmail marks as promotions or social are left out."],
         ]} />
-        <p>Task finding is off until you turn it on in the Today view. When you turn it off again, we stop sending your emails for it. The tasks that were already found stay until they are deleted as described above.</p>
+        <p>Task finding is off until you turn it on in the Today view. When you turn it off again in the settings, we stop sending your emails for it. The tasks that were already found stay until they are deleted as described above.</p>
+        <p>While task finding is on, the chat starts each day with a daily message that says what is due. Our server writes it from the tasks that were already found, without Claude. If you ask something later that day, Claude can get it as one of the earlier messages. You can turn it off in the settings.</p>
         <p>Anthropic handles this data under its <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noreferrer">Commercial Terms</a>. They don't allow Anthropic to train its models on it. Anthropic normally deletes it <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noreferrer">within 30 days</a>, but can keep it longer if the law or its rules against misuse require that.</p>
       </>
     ),
@@ -84,12 +85,12 @@ const SECTIONS: Section[] = [
     id: "deleting", title: "Deleting your data",
     body: (
       <>
-        <p>Most of it is deleted automatically, as shown under <a href="#/privacy/store">What we store</a>. You can also do it yourself, in the menu behind your name in the app:</p>
+        <p>Most of it is deleted automatically, as shown under <a href="#/privacy/store">What we store</a>. You can also do it yourself, in the settings of the app:</p>
         <ul>
           <li><strong>Disconnect and delete my data</strong> deletes everything we store about you right away, ends our access to your Gmail, and signs you out everywhere. Your emails in Gmail stay as they are. Technical logs, and what Anthropic already got, are deleted later, as described above.</li>
           <li><strong>Clear chat</strong> deletes all messages of your chat, on all your devices.</li>
-          <li><strong>Sign out</strong> only ends your session in that browser. Your Gmail stays connected, and we keep what is stored. When you're signed out everywhere, we stop checking for new mail.</li>
         </ul>
+        <p>The settings are in the account menu, behind your stamp in the top right corner. <strong>Sign out</strong>, in the same menu, only ends your session in that browser. Your Gmail stays connected, and we keep what is stored. When you're signed out everywhere, we stop checking for new mail.</p>
         <p>You can also remove Mail Sherlock in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>. We then can't read your Gmail anymore, but this doesn't delete what is already stored. If you can't sign in, write to <MailLink />, and we delete it for you.</p>
       </>
     ),

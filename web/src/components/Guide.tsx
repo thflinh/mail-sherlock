@@ -59,7 +59,7 @@ export default function Guide({ initials, emailCount, syncing, syncProblem, last
     },
     {
       title: "It's your mail",
-      text: "Your stamp in the top right corner opens the account menu. You can sign out there, clear the chat, or delete everything we store about you.",
+      text: "Your stamp in the top right corner opens the account menu. You can sign out there. In the settings, you can clear the chat or delete everything we store about you.",
       picture: <span className="db-stamp"><b>{initials}</b></span>,
     },
   ];

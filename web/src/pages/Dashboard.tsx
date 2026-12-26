@@ -8,8 +8,9 @@ import EmailPanel from "../components/EmailPanel";
 import EventForm from "../components/EventForm";
 import Guide, { HIDE_GUIDE_KEY } from "../components/Guide";
 import NavBar from "../components/NavBar";
+import SettingsPanel, { type Settings } from "../components/SettingsPanel";
 import TodayPanel from "../components/TodayPanel";
-import ViewButtons from "../components/ViewButtons";
+import ViewButtons, { type View } from "../components/ViewButtons";
 import { parseLocalDate } from "../dates";
 import { initials, useChat } from "../useChat";
 
@@ -37,7 +38,8 @@ export default function Dashboard() {
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
   const [syncFailed, setSyncFailed] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
-  const [mainView, setMainView] = useState<"chat" | "today">("chat");
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [mainView, setMainView] = useState<View>("chat");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -47,9 +49,10 @@ export default function Dashboard() {
   const [showAddEventModal, setShowAddEventModal] = useState(false);
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
-  function openView(view: "chat" | "today") {
+  function openView(view: View) {
     setMainView(view);
     setCalendarOpen(false);
+    if (view === "settings") loadStatus(); // they can have changed on another device
   }
 
   function applyStatusPayload(d: {
@@ -61,7 +64,8 @@ export default function Dashboard() {
     lastSyncedAt?: number | null;
     syncFailed?: number;
     syncProblem?: string | null;
-    tasksOn?: boolean;
+    tasksOn: boolean;
+    dailyMessage: Settings["daily"];
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -70,8 +74,8 @@ export default function Dashboard() {
       leaveDashboard();
       return false;
     }
-    // The first answer after opening the app. People who use tasks see them without asking.
-    if (!signedInAsRef.current && d.tasksOn) setMainView("today");
+    // The app opens on the chat, where the daily message is. Without one, the Today view says what is due.
+    if (!signedInAsRef.current && d.tasksOn && !d.dailyMessage.on) setMainView("today");
     signedInAsRef.current = primary;
     localStorage.setItem(SIGNED_IN_AS_KEY, primary);
     setGmailEmail(primary);
@@ -81,6 +85,7 @@ export default function Dashboard() {
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
+    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage });
     return true;
   }
 
@@ -94,7 +99,7 @@ export default function Dashboard() {
   async function loadStatusAndChat() {
     if (!(await loadStatus())) return;
     setStatusLoaded(true);
-    chat.load();
+    chat.refresh();
   }
 
   useEffect(() => {
@@ -105,7 +110,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (!syncing) return;
     const timer = setInterval(loadStatus, 2000);
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      chat.refresh(); // the daily message can be waiting for this sync
+    };
   }, [syncing]);
 
   useEffect(() => {
@@ -142,7 +150,13 @@ export default function Dashboard() {
   }, []);
 
   const primaryEmail = gmailEmail;
-  const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat") });
+  const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true) });
+
+  // If the daily message was turned on in the settings, today's is there when the user goes back to the chat.
+  useEffect(() => {
+    if (mainView !== "settings") return;
+    return () => chat.refresh();
+  }, [mainView]);
 
   // Close reader with Escape key
   useEffect(() => {
@@ -173,8 +187,7 @@ export default function Dashboard() {
 
   async function handleClearChat() {
     if (!window.confirm("Delete all messages in this chat, on all your devices?\n\nYour emails and tasks stay. This can't be undone.")) return;
-    setMainView("chat");
-    await chat.clearChat().catch(() => window.alert("Couldn't clear the chat. Please try again."));
+    await chat.clearChat().then(() => openView("chat"), () => window.alert("Couldn't clear the chat. Please try again."));
   }
 
   async function handleDeleteMyData() {
@@ -225,7 +238,7 @@ export default function Dashboard() {
       <NavBar name={gmailName} email={primaryEmail} initials={userInitials} viewButtons={viewButtons} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
         onSync={handleSync} onHome={() => openView("chat")}
         onHelp={() => setShowGuide(true)}
-        onClearChat={handleClearChat} onSignOut={handleSignOut} onDeleteMyData={handleDeleteMyData} />
+        onSettings={() => openView("settings")} onSignOut={handleSignOut} />
 
       <div className="db-layout">
         <aside className="db-sidebar" onKeyDown={(e) => e.key === "Escape" && setCalendarOpen(false)}>
@@ -304,7 +317,11 @@ export default function Dashboard() {
             <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents} onEventAdded={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
-          <ChatPanel chat={chat} showMessages={mainView === "chat"} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
+          {mainView === "settings" && (
+            <SettingsPanel settings={settings} reload={loadStatus} onOpenToday={() => openView("today")}
+              onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
+          )}
+          <ChatPanel chat={chat} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
             canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} />
         </main>
 

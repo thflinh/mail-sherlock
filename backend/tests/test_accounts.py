@@ -148,6 +148,8 @@ def test_an_owner_id_is_not_a_way_in(db, sign_in):
     ("GET", "/chat/history", None),
     ("POST", "/chat/history", CHAT),
     ("DELETE", "/chat/history", None),
+    ("POST", "/chat/daily", {"utc_offset": 0}),
+    ("PUT", "/chat/daily/setting", {"on": False, "days": "all"}),
     ("POST", "/emails/sync", None),
     ("DELETE", "/auth/account", None),
 ])
@@ -417,6 +419,7 @@ def test_delete_my_data_removes_every_trace_of_one_user(db, sign_in, revoked):
         add_data(browser)
         assert sync(browser, address, gmail_with(address))["emailCount"] == 3
     laptop.post("/accounts/switch", json={"email": ALICE})
+    laptop.put("/chat/daily/setting", json={"on": False, "days": "weekdays"})
     asyncio.run(db["chat_history"].insert_one({"_id": owner_of(db, ALICE), "conversations": []}))  # from before there was one chat
     asyncio.run(main._start_mail_retention(db))  # stores the link between owner and address
     alice_id, bobs = owner_of(db, ALICE), visible(bob)
@@ -433,6 +436,7 @@ def test_delete_my_data_removes_every_trace_of_one_user(db, sign_in, revoked):
     assert asyncio.run(db["email_chunks"].count_documents({"ingest_key": owner_of(db, BOB)})) > 0
     # Signing in again starts from nothing.
     assert visible(sign_in(ALICE, laptop)) == ([ALICE], [], [])
+    assert laptop.get("/status").json()["dailyMessage"] == {"on": True, "days": "all"}
 
 
 def test_delete_my_data_works_when_google_is_unreachable(db, sign_in, revoked):
