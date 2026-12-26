@@ -6,14 +6,17 @@ import pytest
 from citations import fill_gaps, matching_quote, read_marks
 
 
-def read(*chunks: str, senders: list[str] | None = None) -> list:
+EMAILS = [("Priya", "Final round"), ("Bluefin", "Your\n offer"), ("Marcus", "")]  # who wrote them, and their subjects
+
+
+def read(*chunks: str, emails: list[tuple[str, str]] | None = None) -> list:
     async def stream():
         for chunk in chunks:
             yield chunk
 
     async def pieces():
         marked = read_marks(stream())
-        return [piece async for piece in (marked if senders is None else fill_gaps(marked, senders))]
+        return [piece async for piece in (marked if emails is None else fill_gaps(marked, emails))]
 
     return asyncio.run(pieces())
 
@@ -44,19 +47,26 @@ def test_ordinary_brackets_stay():
     ("The offer in [2] covers salary, and the stipend in [1] doesn't.",
      "The offer in the email from Bluefin covers salary, and the stipend in the email from Priya doesn't."),
     ("The terms in [1][2] say so.", "The terms in the email from Priya say so."),
+    # In a list, all emails can have the same sender.
+    ("They sent you three emails: [1], [2], and [3]. [2] is the newest, and [1] already said it.",
+     'They sent you three emails: "Final round", "Your offer", and the email from Marcus. "Your offer" is the newest, and "Final round" already said it.'),
+    ("Two emails fit: [1] and [2]", 'Two emails fit: "Final round" and "Your offer"'),
+    ("Only one of them, [1], is from today.", 'Only one of them, "Final round", is from today.'),
+    ("[2] has the salary.", '"Your offer" has the salary.'),
 ])
-def test_a_number_used_as_a_word_becomes_the_sender(reply, shown):
-    senders = ["Priya", "Bluefin"]
-    for pieces in (read(reply, senders=senders), read(*reply, senders=senders)):
+def test_a_number_used_as_a_word_becomes_the_sender_or_the_subject(reply, shown):
+    for pieces in (read(reply, emails=EMAILS), read(*reply, emails=EMAILS)):
         assert "".join(p for p in pieces if isinstance(p, str)) == shown
         assert [p for p in pieces if not isinstance(p, str)] == [p for p in read(reply) if not isinstance(p, str)]
 
 
 @pytest.mark.parametrize("reply", [
     "AutoPay is on [1]. It's what you're proud of [1].", "The city you live in [1]. Yes [2] and no.", "It came in [1]",
-    "The parking email [1] says so.", "Pixelbay sent 3 emails [1][2].", "Email [9] says so.", "Check in [1], then rest."])
+    "The parking email [1] says so.", "Pixelbay sent 3 emails [1][2].", "Email [9] says so.", "Check in [1], then rest.",
+    "It ships Friday, [2] and arrives Monday.", "It starts at 9 a.m. [1] and ends at noon.", "You'll meet Dr. [1] on Monday.",
+    "Three emails: [1][2]\n- One", "It cost $5. [1] It ships Friday. [2]", "Boots and socks [1]."])
 def test_a_sentence_that_is_whole_without_its_number_stays(reply):
-    assert read(reply, senders=["Priya", "Bluefin"]) == read(reply)
+    assert read(reply, emails=EMAILS) == read(reply)
 
 
 def test_the_quote_is_the_sentence_closest_to_the_claim():

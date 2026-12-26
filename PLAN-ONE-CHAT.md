@@ -1,7 +1,7 @@
 # Plan: one chat
 
 Date: 2026-12-26  
-Status: step 1 is done. Claude will remember 6 messages, not 10. Next: step 2.
+Status: steps 1 and 2 are done. Claude remembers 6 messages, not 10. Next: step 3.
 
 **Goal:** one chat that goes on, like in WhatsApp or Messenger. You can scroll back 14 days, but Claude remembers only the last messages.
 
@@ -77,16 +77,17 @@ One commit each. Deploy steps 3 to 5 together, or the old chats are missing unti
      - `promised-omar` misses the hike photos here too. It was right before the date changes: the email now says "by Tuesday, December 22", which has passed. That may be why Claude leaves the promise out, but it isn't tested.
    - **Fourth paid run (2026-12-26), the 52 questions after 6 messages, $0.086:** 48 of 52, as many as without messages, so **step 1 passes with 6**. All 52 replies were read by hand, and none mixes up two topics. The 30 old questions ran only after 10 messages, where 29 were right.
      - Wrong: `file-this-week` adds a file from last weekend, `overview-yesterday` leaves out the heating and the HDMI cable, `library-closing` leaves out 10 PM, and `moved-deadlines` is wrong in every run.
-     - Four replies pass with a mistake in them: `ski-weekend` says January 15 to 17 (the email says 16 to 18), `january-deadlines` says "Thursday, January 8" (it's a Friday), `promised-omar` says that you never answered about the photos (the search missed your reply), and `marcus` has holes in its text, because Claude used the emails' numbers as words: "three emails: [1], [2], and [3]". So by hand it is 44. In the same way it is 42 after 10 messages, and 47 without any (`unanswered` puts an email from this week "earlier in the month").
+     - Four replies pass with a mistake in them: `ski-weekend` says January 15 to 17 (the email says 16 to 18), `january-deadlines` says "Thursday, January 8" (it's a Friday), `promised-omar` says that you never answered about the photos (the search missed your reply), and `marcus` has holes in its text, because Claude used the emails' numbers as words: "three emails: [1], [2], and [3]" (fixed after the run: the page now shows their subjects there). So by hand it is 44. In the same way it is 42 after 10 messages, and 47 without any (`unanswered` puts an email from this week "earlier in the month").
      - Claude looks up as little as after 10 messages (87 instead of 105), and still gets 48. So fewer look-ups don't explain the 44, and part of the difference between 6 and 10 can be chance. 6 is the safer choice, and the cheaper one.
    - The four paid runs cost $0.34, more than the $0.20 planned for all tests.
 2. **Limit what Claude remembers.** The page sends the last 6 messages from today, by the user's own clock, and only a list from one of those.
    - Done when: in a browser, the page sends 6 messages of a long chat, and none from the day before. Free.
+   - **Done (2026-12-26):** checked in a browser, in New York and in Tokyo time. Of a chat with 4 messages from yesterday and 10 from today, the page sends the last 6 and the new question. A message from 11:55 PM yesterday isn't sent, and neither is a list from before the last 6. The whole chat stays on the page and is still saved.
 3. **Store one chat.** `GET`, `POST`, and `DELETE /chat/history` read, add to, and clear the one chat. The two addresses for a single old chat go away, and so do the History panel and the list of chats.
    - "New chat" becomes "Clear chat" in the account menu. It asks first, because the messages are deleted.
    - The logo only goes back to the chat.
    - The side panel keeps only the calendar.
-   - The privacy page says 14 days instead of "your 20 most recent chats".
+   - The privacy page says 14 days instead of "your 20 most recent chats". It also says that a question is sent with "the messages in that chat", but now it is at most the last 6 from today.
    - Done when: tests show that messages from two browsers are both kept, that nobody can read or clear another user's chat, that messages older than 14 days don't come back, and that "Disconnect and delete my data" removes the chat. Free.
 4. **Show the days.** A small line, "Today", "Yesterday", or "Wed, Dec 23", before the first message of each day. The greeting and the example questions come back on each new day.
    - Done when: a browser check passes on desktop and phone, for an empty chat, a chat over several days, and the first question of a new day. Free.

@@ -419,8 +419,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     said = ""
     cited: list[str] = []  # the emails cited, in the order the reply first uses them
     reply = stream_call(f"{system}\n{today_line(req.today)}", user_p, max_tok)
-    senders = [parseaddr(written_by(e))[0] or written_by(e) for e in fitted]
-    async for piece in fill_gaps(read_marks(reply), senders) if fitted else reply:
+    names = [(parseaddr(written_by(e))[0] or written_by(e), e.get("subject") or "") for e in fitted]
+    async for piece in fill_gaps(read_marks(reply), names) if fitted else reply:
         if isinstance(piece, str):
             said += piece
             yield _sse({"type": "token", "text": piece})

@@ -23,6 +23,9 @@ export type Message = {
   live?: boolean; // it came while the page was open, so it can be animated
 };
 
+// What Claude remembers of the chat: 3 questions and their replies. With 10 messages, more answers were wrong.
+const REMEMBERED = 6;
+
 type SavedMessage = Omit<Message, "id" | "role" | "live"> & { role: string };
 
 function newConvId(): string {
@@ -61,6 +64,12 @@ type Options = {
   openEmailId: string | null;
   showChat: () => void;
 };
+
+/** The last messages, and only from the user's today: in a reply from yesterday, "tomorrow" means another day. */
+function remembered(messages: Message[]): Message[] {
+  const today = toLocalDateStr(new Date());
+  return messages.filter((m) => m.at && toLocalDateStr(new Date(m.at)) === today).slice(-REMEMBERED);
+}
 
 /** The messages of the open chat, sending a new one, and the saved chats. ChatPanel shows them. */
 export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: Options) {
@@ -142,8 +151,9 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
     scrollToBottom();
     setTyping(true);
 
+    const earlier = remembered(messages);
     const historyForApi = [
-      ...messages.map((m) => ({
+      ...earlier.map((m) => ({
         role: m.role === "user" ? ("user" as const) : ("assistant" as const),
         content: m.role === "user" ? m.content : stripForApi(m.content),
       })),
@@ -168,7 +178,7 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
           top_k: 5,
           active_email_id: emailId ?? openEmailId ?? undefined,
           // Lets "the second one" mean an email from the last results.
-          context: [...messages].reverse().find((m) => m.context)?.context,
+          context: [...earlier].reverse().find((m) => m.context)?.context,
           today: toLocalDateStr(new Date()),
           utc_offset: -new Date().getTimezoneOffset(),
         }),
