@@ -11,9 +11,21 @@ EVIDENCE_EMAILS = 5
 EVIDENCE_CHARS = 12_000  # about 3,000 tokens
 BEST_EMAIL_CHARS = 5_200  # the best email can't use more, so there is always room for the others
 _DAY_WORDS = {"yesterday": -1, "today": 0, "tonight": 0, "tomorrow": 1, "tmrw": 1}
-# Not in a web address, like "shop.example/ends-today".
-_DAY_WORD_RE = re.compile(rf"(?<![\w/@=])(?<!\w-)({'|'.join(_DAY_WORDS)})( morning| afternoon| evening| night)?(?![\w/@=]|[.-]\w)",
-                          re.IGNORECASE)
+_WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+_WEEKS = {"last": -7, "this": 0, "next": 7}
+_PART = "morning|afternoon|evening|night"
+_MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+# Words that mean a day counted from the day of the email. "On Friday" isn't here: it can be weeks away, or over.
+_WHEN_RE = re.compile(rf"""
+    (?<![\w/@=])(?<!\w-)  # not in a web address, like "shop.example/ends-today"
+    (?: (?P<word>{'|'.join(_DAY_WORDS)}) (?P<word_part>\ (?:{_PART}))?
+      | (?P<lead>by|before|until|due(?:\ on)?|this|next)\s(?P<weekday>{'|'.join(_WEEKDAYS)}) (?P<part>\ (?:{_PART}))?+
+        (?![,\s(]*(?:the\ )?(?:{_MONTH}|\d+(?:st|nd|rd|th|[/.]\d|\ {_MONTH})))  # "by Friday, February 5" has its date
+        (?!\s(?:of|next|after|before|following|every|each)\b)
+      | (?<!the\ )(?P<week>last|this|next)\sweek (?!\s(?:of|or)\b)
+      | (?P<verb>due|expires?|ends?|starts?|renews?)\sin\s(?P<days>\d{{1,2}})\sdays? )
+    (?![\w/@=]|[.-]\w)""", re.IGNORECASE | re.VERBOSE)
+_OVER_RE = re.compile(r"\b(?:was|were|had)\b[^,.!?\n]*$", re.IGNORECASE)  # "you had until Friday"
 # Where an older email starts: a quote, or one that was forwarded.
 _OLDER_RE = re.compile(r"^\s*>|\bwrote:|-{2,} ?(?:original|forwarded) message|^begin forwarded message:|^From:.*\n(?:.*\n){0,2}Sent:",
                        re.IGNORECASE | re.MULTILINE)
@@ -21,17 +33,36 @@ _REPLY_SUBJECT_RE = re.compile(r"\s*(?:re|fwd?)\s*:", re.IGNORECASE)
 
 
 def with_dates(email: dict, user_time: timezone) -> dict:
-    """The email for a prompt, with dates in place of words like "tomorrow".
+    """The email for a prompt, with dates in place of words like "tomorrow", "next week", and "by Tuesday".
 
-    Claude often counts those from now, not from the day of the email. In an older email, quoted or forwarded,
-    they mean yet another day, so there they stay.
+    Claude often counts those from now, not from the day of the email. They stay where they can mean more than
+    one day, and in an older email, quoted or forwarded, where they mean yet another day.
     """
     sent = email["message_timestamp"].replace(tzinfo=UTC).astimezone(user_time)
+    today = sent.weekday()
+
+    def date(days: int, part: str = "") -> str:
+        day = sent + timedelta(days=days)
+        return f"{day:%A}{part.lower()}, {day:%B} {day.day}"
 
     def as_date(match: re.Match) -> str:
-        word, part = match[1].lower(), match[2] or ""
-        day = sent + timedelta(days=_DAY_WORDS[word])
-        return f"{day:%A}{' night' if word == 'tonight' else part.lower()}, {day:%B} {day.day}"
+        if word := (match["word"] or "").lower():
+            return date(_DAY_WORDS[word], " night" if word == "tonight" else match["word_part"] or "")
+        if match["days"]:
+            return f"{match['verb']} on {date(int(match['days']))}"
+        lead = (match["lead"] or match["week"]).lower()
+        if today == 6 and ((lead == "next" and match["weekday"]) or lead in ("this", "last")):
+            return match[0]  # on a Sunday, some people have already started the new week
+        if match["week"]:
+            monday = sent + timedelta(days=_WEEKS[lead] - today)
+            return f"{'The' if match[0][0].isupper() else 'the'} week of {monday:%B} {monday.day}"
+        days = (_WEEKDAYS.index(match["weekday"].lower()) - today) % 7 or 7
+        new_week = today + days > 6
+        if lead in ("this", "next"):  # on a Monday, "next Tuesday" can be tomorrow or a week later
+            return date(days, match["part"] or "") if new_week == (lead == "next") else match[0]
+        if days == 7 or _OVER_RE.search(match.string, 0, match.start()):
+            return match[0]
+        return f"{match['lead']} {date(days, match['part'] or '')}"
 
     dated = dict(email)
     for field in ("subject", "snippet", "body"):
@@ -40,7 +71,7 @@ def with_dates(email: dict, user_time: timezone) -> dict:
             continue
         older = _OLDER_RE.search(text)
         end = older.start() if older else len(text)
-        dated[field] = _DAY_WORD_RE.sub(as_date, text[:end]) + text[end:]
+        dated[field] = _WHEN_RE.sub(as_date, text[:end]) + text[end:]
     return dated
 
 

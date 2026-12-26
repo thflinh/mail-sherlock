@@ -165,9 +165,9 @@ One commit each.
    - Read by hand: all 52 new replies, and 36 of the old ones (those that failed, `q60` and `q95`, and those with something unusual). The other old replies were only checked by the test.
    - The replies to all 5 old questions that failed are right. In 4, search put another email of the same conversation first. In `q18`, the test counts "last week" as the last 7 days, and the reply used the calendar week.
    - `q60` and `q95` now have the right day. But `q60` still expects boots that were already returned.
-   - One old question passes although its reply is wrong: `q23` ("What about the second one?", asked with another email open) says that it found nothing.
    - 8 old questions went to the agent, and all 8 passed.
-   - Known mistake: "next week", "by Tuesday", and "in 5 days" aren't turned into dates yet, so a reply can repeat "next week" from an older email.
+   - Fixed after the test: a reply could repeat "next week" from an older email. Now "next week", "by Tuesday", and "due in 5 days" become dates too, but only where one date is possible. Checked without Claude: every changed phrase in the made-up mail that has a labeled due date matches it. How the replies change isn't tested yet.
+   - These stay as words. "On Friday" can be weeks away ("I'll pick you up on Friday", for a trip in January). "Next Tuesday" in an email from a Monday can be tomorrow or a week later. "This weekend" and "the end of the month" could be added later.
    - Fixed after the test: the page removes the email numbers from a reply, but sometimes the number is part of the sentence. Then a gap stayed: "The offer summary in covers salary". That happened in 3 of the 161 old replies, all on the quick path. Now the sender takes the place of the number: "in the email from Hannah Cole covers". Played again with the saved answers, only those 3 replies changed.
 
 ## Decisions for you

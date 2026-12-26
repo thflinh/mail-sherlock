@@ -34,9 +34,9 @@ def long_email(name: str) -> str:
 # ── Dates ─────────────────────────────────────────────────────────────────────
 
 
-def dated(body: str = "", subject: str = "", hours: int = 0) -> dict:
+def dated(body: str = "", subject: str = "", hours: int = 0, day: int = 31) -> dict:
     """An email that came at 11 PM on Thursday, December 31, for a user who is `hours` from UTC."""
-    email = {"message_timestamp": datetime(2026, 12, 31, 23), "body": body, "subject": subject, "snippet": body}
+    email = {"message_timestamp": datetime(2026, 12, day, 23), "body": body, "subject": subject, "snippet": body}
     return with_dates(email, timezone(timedelta(hours=hours)))
 
 
@@ -50,6 +50,37 @@ def dated(body: str = "", subject: str = "", hours: int = 0) -> dict:
 def test_words_like_tomorrow_become_dates(text, expected):
     email = dated(text, subject=text)
     assert email["body"] == email["snippet"] == email["subject"] == expected
+
+
+@pytest.mark.parametrize(("day", "text", "expected"), [
+    (31, "The portal is offline next week. Next week's hours change.",
+     "The portal is offline the week of January 4. The week of January 4's hours change."),
+    (31, "We met last week. The letter comes later this week.", "We met the week of December 21. The letter comes later the week of December 28."),
+    (20, "A carpenter comes next week.", "A carpenter comes the week of December 21."),  # sent on a Sunday
+    (31, "Photos by Tuesday, please.", "Photos by Tuesday, January 5, please."),
+    (31, "Before Friday morning, or until SUNDAY at 5 PM", "Before Friday morning, January 1, or until Sunday, January 3 at 5 PM"),
+    (31, "The site was down, so you have until Monday.", "The site was down, so you have until Monday, January 4."),
+    (31, "Rent is due Friday. Grades are due on Monday.", "Rent is due Friday, January 1. Grades are due on Monday, January 4."),
+    (31, "Moved to next Thursday, not this Sunday", "Moved to Thursday, January 7, not Sunday, January 3"),
+    (31, "The book is due in 5 days. Your trial ends in 1 day.", "The book is due on Tuesday, January 5. Your trial ends on Friday, January 1."),
+])
+def test_other_words_that_mean_one_date_become_it(day, text, expected):
+    assert dated(text, day=day)["body"] == expected
+
+
+@pytest.mark.parametrize(("day", "text"), [
+    (31, "I'll pick you up on Friday. It came in on Monday."),  # the first can be weeks away, and the second is over
+    (14, "I've put you down for next Tuesday."),  # on a Monday: tomorrow, or a week later?
+    (20, "See you next Monday. What's on this week? We met last week."),  # on a Sunday: which week?
+    (31, "This Monday we met. Come by Thursday."),  # it is Thursday
+    (31, "You had until Friday to sign. The report was due Monday."),
+    (31, "It's due by Friday, February 5, or by Friday (Feb 5), by Friday the 5th, by Friday 5 February, by Friday morning, Feb 5."),
+    (31, "Reply by Friday of the first week, by Friday next to the desk, or by Friday every month."),
+    (31, "It takes the next week, the last week of June, or next week or two. This weekend is free."),
+    (31, "It arrived in 5 days. Your domain expires in 365 days. This offer ends in 99999999999 days."),
+])
+def test_words_that_can_mean_several_days_stay(day, text):
+    assert dated(text, day=day)["body"] == text
 
 
 @pytest.mark.parametrize("older", [
