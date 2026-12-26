@@ -1,190 +1,152 @@
-# mail-sherlock
+<div align="center">
 
-Semantic search over email: a **FastAPI** backend (embeddings + MongoDB) and a **React web UI** (`web/`) that talks to the API—either via Vite dev proxy or after building into `backend/static/` for production.
+<img src="web/src/assets/sherlock.svg" width="96" alt="">
 
-## Prerequisites
+# Mail Sherlock
 
-- **Python 3.10+** (3.11 recommended)
-- **Node.js 18+** and npm
-- **MongoDB** reachable from your machine ([MongoDB Atlas](https://www.mongodb.com/atlas) or local)
+**Ask your Gmail a question in plain words, and get an answer that opens the email behind it.**
 
-## 1. Backend
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-9b72cf)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11+-3d2a5c)
+![Node 20+](https://img.shields.io/badge/node-20+-3d2a5c)
 
-From the repo root (or any path; adjust `cd`):
+<a href=".github/media/demo.mp4"><img src=".github/media/demo.webp" width="860" alt="Demo: the daily message, a question about bills with its answer, the email behind the answer, the Today view, and the calendar"></a>
+
+<sub>A made-up mailbox with prepared replies. <a href=".github/media/demo.mp4">Full HD video (MP4, 33 seconds)</a></sub>
+
+</div>
+
+## What it does
+
+- **Answers questions about your mail.** Facts, lists, counts, summaries, and follow-ups like "when is the second one due?". A button next to the answer opens the email it comes from.
+- **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
+- **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
+- **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
+- **Can only read.** The Gmail permission is `gmail.readonly`, so it can't send, change, or delete your mail.
+
+It covers the last 14 days of one Gmail account per user. There is no public version at the moment.
+
+## How it works
+
+```mermaid
+flowchart TD
+    Q(["Your question"]) --> Router{"Claude: what kind<br>of question is it?"}
+    Router -->|"one fact"| Search["Search by meaning and by keywords,<br>then Claude orders the best results"]
+    Router -->|"list, count, summary,<br>several emails"| Agent["Claude looks things up<br>with 5 read-only tools"]
+    Search --> Reply(["Reply, with a button for each email it uses"])
+    Agent --> Reply
+
+    Gmail["Gmail, read only"] -->|"every 10 minutes"| Index["Clean the text, split it into chunks,<br>turn them into vectors on the server"]
+    Index --> DB[("MongoDB:<br>the last 14 days")]
+    DB -.-> Search
+    DB -.-> Agent
+```
+
+- **Two paths.** A question about one fact needs one search, which is fast and cheap. Other questions go to an agent that can list, search, and read emails, read a whole conversation, and get your tasks, in up to 8 rounds.
+- **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
+- **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
+- **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
+- **Tasks** are found after each sync. Claude reads new conversations, and each task keeps the sentence that it comes from.
+
+| Part | Built with |
+| --- | --- |
+| Server | Python 3.11, FastAPI, Motor |
+| AI | Claude Haiku 5.5 for replies and tasks, `all-MiniLM-L6-v2` for vectors |
+| Database | MongoDB 7 |
+| Web page | React 18, TypeScript, Vite, plain CSS |
+
+[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), and [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
+
+## How good are the answers?
+
+Tested in December 2026 with real Claude calls on a made-up mailbox:
+
+| Test | Result |
+| --- | --- |
+| Everyday questions: lists, counts, summaries, several emails | 48 of 52 right |
+| Questions about a fact or a topic, and follow-ups | 156 of 161 right |
+| Tasks found | 52 of 52 |
+| Appointments found | 20 of 22 |
+| Dates of tasks and appointments | 69 of 72 right |
+| Tasks and appointments shown by mistake | 2 of 75 |
+
+These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails.
+
+The 213 questions cost $0.24 together, about $0.001 each. Finding tasks costs around $0.10 per user per month for 500 emails.
+
+## Development
+
+The server needs Python 3.11 or newer, and the page needs Node 20 or newer. `npm run build` in `web/` writes the page to `backend/static/`, which is part of the repo. Run it before you commit a change to the page.
+
+### Checks
 
 ```bash
-cd backend
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+cd backend && pytest             # needs no database, network, or API key
+ruff check backend/              # from the main folder, with ruff 0.15.11
+cd web && npx tsc --noEmit
 ```
 
-**Environment:** create `backend/.env` (optional keys):
+GitHub Actions runs these and a build on every push. A push to `main` also deploys to the server in the repo's secrets, so that job fails in a fork without them.
 
-```env
-MONGODB_URI=mongodb+srv://USER:PASS@cluster.example.mongodb.net/?appName=your-app
-DB_MAIL=mail_sherlock
+### Testing the answers
+
+Run these from `backend/`. All but the first call Claude with your key, so they cost money. They send only made-up mail and stop at `--max-cost`.
+
+| Command | Tests | Cost |
+| --- | --- | --- |
+| `python -m evals.run_retrieval_eval` | Search, without Claude | free |
+| `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
+| `python -m evals.run_router_eval` | The choice between the two paths | about $0.06 |
+| `python -m evals.run_task_eval` | Finding tasks | about $0.06 |
+
+The last three also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
+
+### Where things are
+
+```text
+backend/
+  main.py             routes, sign-in, Gmail sync
+  chat.py             one question from start to end, and the choice of path
+  agent_search.py     understands the question and orders the search results
+  mail_agent.py       the agent; its tools are in mail_tools.py
+  search.py           search, with the ranking in retrieval.py
+  chunk_index.py      chunks and vectors
+  tasks.py, daily.py  the Today view and the daily message
+  reader.py           shows an email as clean text
+  evals/, tests/      answer tests and unit tests
+web/src/
+  pages/              start page, dashboard, help, and legal pages
+  components/         chat, Today view, email, calendar form
 ```
 
-**Force local MongoDB** (ignores `MONGODB_URI` — use with `docker compose` when Atlas TLS fails on your machine):
+## Running it on a server
 
-```env
-MONGODB_USE_LOCAL=1
-# optional: MONGODB_LOCAL_URI=mongodb://127.0.0.1:27017
-```
+[DEPLOYMENT.md](DEPLOYMENT.md) goes through a setup with AWS EC2, nginx, Let's Encrypt, Cloudflare, and MongoDB Atlas. The main points:
 
-**Local MongoDB (recommended when Atlas TLS fails on your PC):** from the **repo root** (with [Docker Desktop](https://www.docker.com/products/docker-desktop/) running):
+- Use at least 2 GB of memory. The vector model and PyTorch need about 800 MB.
+- Turn off response buffering in the proxy, as in [nginx.conf](nginx.conf), or replies arrive all at once.
+- Run one server process. It keeps track of running syncs in its own memory.
+- `GET /ready` says that the server is up. `GET /health` also checks the database.
+- Keep the Docker image private. It can contain your keys.
 
-```bash
-docker compose up -d
-```
+While the Google project is in **Testing**, only the accounts under **Test users** can sign in. To open it to everyone, Google has to [verify the app](https://support.google.com/cloud/answer/9110914), because reading Gmail is a restricted permission.
 
-Then in `backend/.env` use `MONGODB_URI=mongodb://127.0.0.1:27017` (the repo’s `.env` is set up this way by default for dev).
+## Privacy and security
 
-If `docker compose` errors about `dockerDesktopLinuxEngine`, start **Docker Desktop** and wait until it is fully up, then run `docker compose up -d` again.
+- **What is stored:** a copy of the last 14 days of mail, without attached files. MongoDB deletes each email 15 days after it was sent or received, and each chat message after 14 days.
+- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail.
+- **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
+- **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can write anything. The page shows emails as plain text, without scripts or remote images.
+- **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.
 
-If `MONGODB_URI` is missing, the app uses **`mongodb://127.0.0.1:27017`** (local MongoDB). Prefer setting your own URI for Atlas/production and **do not commit secrets**.
+Mail isn't end-to-end encrypted, because the server has to read it to search it. No outside company has checked the security.
 
-**Gmail (optional):** put the Google OAuth client JSON in `backend/credentials.json` (see **Real Gmail** below).
+Found a security problem? Please don't open a public issue. Write to ptlinhuni@gmail.com.
 
-**Start the API:**
+## Contributing
 
-```bash
-python main.py
-```
+Report bugs and ideas in the [issues](https://github.com/thflinh/mail-sherlock/issues). For a pull request, run the checks above first, and use only made-up emails in tests.
 
-Or: `uvicorn main:app --reload --host 0.0.0.0 --port 8000`
+## License
 
-API base: **http://localhost:8000**
-
-**Landing page:** open **`http://localhost:8000/`** (or `http://127.0.0.1:8000/`) in a browser. It shows what the app does, has a demo on made-up mail, and links to the guide and the documents (privacy, security, terms, cookies). **Continue with Google** goes to `/auth/login`.
-
-**Populate email data** (pick one):
-
-| Method | How |
-|--------|-----|
-| Mock data | Set `ALLOW_SEED=1` in `backend/.env` (local development only), restart, then `POST .../emails/seed` |
-| Real Gmail | Browser OAuth; the first sync starts by itself (steps below) |
-
-### Real Gmail (fetch your inbox into MongoDB)
-
-1. **Google Cloud Console** → APIs & Services → Credentials → Create **OAuth client ID** → type **Web application**.  
-2. Under **Authorized redirect URIs**, add exactly: `http://localhost:8000/auth/callback`  
-3. Download the client JSON → save as **`backend/credentials.json`**.  
-4. **Enable the Gmail API** for that Google Cloud project (APIs & Library → Gmail API → Enable).  
-5. Start the backend on port **8000** (`python main.py` or `uvicorn ...`).  
-6. In a browser, open **`http://localhost:8000/auth/login`** (use `localhost`, not `127.0.0.1`, so it matches Google’s redirect URI). Sign in and allow access. You should see “Gmail connected!” and then the dashboard.  
-7. **Do not** restart the server between clicking “login” and finishing Google’s page if you use `--reload` in dev—the in-memory OAuth `state` can be lost on reload.  
-8. The first sync starts when you sign in. It stores all your mail from the last 14 days, newest first, at about **80 emails a minute** (Gmail limits downloads), so a big inbox takes a few minutes. While you are signed in, the server then checks Gmail every 10 minutes: it adds new mail, updates read status, and deletes mail you deleted, trashed, or marked as spam. **Sync** on the dashboard does the same right away. MongoDB deletes stored mail 15 days after it arrived. Search then uses **your** mail; **Open in Gmail** links in the UI work when `threadId` is stored.
-
-If sync returns **401**, do step 6 again. If **login** returns **500** about missing credentials, add `credentials.json`. If Google shows **redirect_uri_mismatch**, fix the URI in Cloud Console to match step 2 exactly.
-
-#### “Access blocked” / **Error 403: access_denied** (Testing mode)
-
-While the OAuth app is in **Testing** (default for new projects), **only** Google accounts listed as **Test users** can use **Continue with Google**. Everyone else gets *Mail Sherlock has not completed the Google verification process* / *only accessed by developer-approved testers*.
-
-**Let a specific person use the app (quick fix):**
-
-1. Open [Google Cloud Console](https://console.cloud.google.com/) → **APIs & Services** → **OAuth consent screen**.
-2. Scroll to **Test users** → **+ Add users**.
-3. Add their full Gmail address (e.g. `friend@gmail.com`) → **Save**.
-
-They can try **Continue with Google** again (they may need to pick the right Google account).
-
-**Let any Google account use it (production):**
-
-1. Same **OAuth consent screen** → **Publishing status** → **Publish app** (confirm the dialog).
-2. Gmail uses **sensitive/restricted** scopes. For the general public, Google usually requires **[OAuth verification](https://support.google.com/cloud/answer/9110914)** (privacy policy, app homepage, sometimes a demo video). Until verification is approved, users may see extra warnings or limits depending on scope and audience.
-
-For a **small team**, adding Test users is enough; for **public** distribution, plan for verification and a privacy policy URL on the consent screen.
-
-First run downloads the sentence-transformer model (~90MB+); startup can take a minute.
-
-**Search speed:** Each email is split into chunks, and each chunk’s embedding is computed **once** when you **`POST /emails/seed`** or **`POST /emails/sync`** and stored in MongoDB. **`POST /ask`** then only encodes your query, so search is much faster than re-encoding every message each time. After an upgrade that changes chunks or the model, the next sync redoes stored mail by itself; re-run seed for mock data.
-
-## 2. Web UI
-
-**Development** (hot reload; API proxied to the backend on port 8000):
-
-```bash
-cd web
-npm install
-npm run dev
-```
-
-Open the URL Vite prints (usually **`http://localhost:5173`**). Keep **`python main.py`** (or uvicorn) running on **8000** so the proxy can reach the API.
-
-**Production-style** (bundle served by FastAPI from `backend/static/`):
-
-```bash
-cd web
-npm install
-npm run build
-```
-
-Then start the backend and use **`http://localhost:8000/`** as usual—the landing and app assets come from `backend/static/`.
-
-## 3. Use it
-
-1. Backend running on port **8000** (and web UI via **`npm run dev`** or a fresh **`npm run build`** as above).
-2. Open the app in your browser and run a natural-language search.
-
-After **Gmail sync**, search responses include **`gmailAuthEmail`** (the address that completed OAuth in your browser session). **Open in Gmail** uses Google’s `authuser=` with that address so the correct account opens—not the default `/u/0` slot. Mock **seed** clears the stored address for that same session; sync again to restore links.
-
-### Multi-user privacy on a shared backend
-
-If you deploy one backend for multiple people (for example on EC2), each Google account is a separate user:
-
-- Signing in with Google decides whose data opens, so the same account sees the same data in every browser.
-- Emails, chunks, chats, and events are stored under that user's ID and only searchable by them.
-- The browser gets a random session token that expires after 30 days. Signing out ends that browser's session. Gmail stays connected.
-- **Disconnect and delete my data** in the settings revokes the Gmail access and deletes everything stored for the user.
-
-This prevents one user from seeing another user’s connected Gmail address or indexed email results.
-
-## Project layout
-
-```
-backend/          FastAPI, embeddings, Gmail sync, MongoDB; serves built web from static/
-web/              React + Vite → production build writes to backend/static/
-instruction.md    Planned features (hybrid search, chat, etc.)
-```
-
-## Troubleshooting
-
-### “Could not reach the backend” / HTTP 503 in the browser
-
-If the UI shows a connection or HTTP error, check the **real error text** from the API response and the browser devtools **Network** tab.
-
-- **MongoDB / TLS (`TLSV1_ALERT_INTERNAL_ERROR`, `SSL handshake failed`, 503):** The API is up but the driver cannot complete TLS to Atlas. Try in order:
-  1. **Local MongoDB:** `docker compose up -d` from the repo root, then in `backend/.env` set **`MONGODB_USE_LOCAL=1`** (or `MONGODB_URI=mongodb://127.0.0.1:27017`) and restart the API — bypasses Atlas TLS entirely.
-  2. **TLS knobs (Atlas only):** in `backend/.env` try `MONGODB_TLS_DISABLE_OCSP=1`, then add `MONGODB_TLS_DISABLE_CRL=1`, then `MONGODB_FORCE_IPV4=1` (restart after each). Optional custom CA: `MONGODB_TLS_CA_FILE=C:\\path\\to\\corp-ca.pem`.
-  3. **`pip install -r requirements.txt`** again (the app uses **Certifi** as `tlsCAFile`, which fixes many Windows/Python CA issues).
-  4. **Restart** `python main.py` after upgrading deps.
-  5. **VPN / corporate network / antivirus “HTTPS scanning”** — try another network or disable SSL inspection for Python briefly to confirm.
-  6. **Newer Python** (3.11+) if you are on an old 3.10 build with an outdated OpenSSL.
-  7. **Last resort (local dev only):** `MONGODB_TLS_INSECURE=true` — relaxes TLS verification (**unsafe**; do not use for real data or production).
-
-  Check: `GET http://127.0.0.1:8000/health` should return `{"ok":true,"database":"up"}` when the DB is reachable.
-
-- **No data:** Run `POST /emails/seed` (needs `ALLOW_SEED=1`) or Gmail `POST /emails/sync` so `/ask` has documents to search.
-
-### `KeyboardInterrupt` or long hangs while the server “reloads”
-
-With **`uvicorn --reload`** (or `python main.py` when it enables reload), each restart **re-imports** the app. The ML stack is heavy; if you press **Ctrl+C** or save files repeatedly during that window, you can see **`KeyboardInterrupt`** deep inside `transformers` / `huggingface_hub` — that is the reload being interrupted, not a broken install.
-
-**Mitigations:**
-
-- Wait until you see **`Application startup complete`** before hitting OAuth again.
-- For a faster, calmer dev loop, run **without** auto-reload:  
-  `uvicorn main:app --host 0.0.0.0 --port 8000`  
-  (no `--reload`). Restart manually after code changes.
-- The embedding model is loaded **on first search or seed/sync** that needs it, so the API process starts quickly; the **first** `/ask` or embed after startup may still take a moment while PyTorch loads.
-
-### Hugging Face / PyTorch “UNEXPECTED … embeddings.position_ids”
-
-Harmless when loading `all-MiniLM-L6-v2` on some stacks; it does **not** mean the HTTP server failed.
-
-### Web UI changes not applying
-
-After `npm run build`, restart the backend if needed so it picks up new files under `backend/static/`. In dev, Vite reloads automatically.
+[Apache License 2.0](LICENSE)
