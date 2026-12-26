@@ -75,7 +75,7 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
             const day = dayOf(m);
             return (
               <Fragment key={m.id}>
-                {day && (i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
+                {(i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
                 {m.role === "user" ? <p className="db-question">{m.content}</p> : (
                   <div>
                     <Reply message={m} writing={typing && m === newest} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />

@@ -18,8 +18,7 @@ export type Message = {
   citations?: Citation[];
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
-  at?: string;
-  time?: string; // instead of `at`, in chats saved before December 26, 2026
+  at: string;
   live?: boolean; // it came while the page was open, so it can be animated
   savedAt?: number; // when the server confirmed that it has it
 };
@@ -64,8 +63,8 @@ type Options = {
 };
 
 /** The day a message was written, in the user's own time zone. */
-export function dayOf(m: Message): string | undefined {
-  return m.at && toLocalDateStr(new Date(m.at));
+export function dayOf(m: Message): string {
+  return toLocalDateStr(new Date(m.at));
 }
 
 /** The last messages, and only from the user's today: in a reply from yesterday, "tomorrow" means another day. */

@@ -99,8 +99,7 @@ function Sources({ emails, openEmailId, setOpenEmailId }: { emails: EmailResult[
   );
 }
 
-function stampOf({ at, time }: Message): string[] {
-  if (!at) return ["", (time ?? "").split(/\s/)[0], ""]; // saved before replies had a date
+function stampOf({ at }: Message): string[] {
   const day = new Date(at);
   const [clock, half] = day.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).split(/\s/);
   return [

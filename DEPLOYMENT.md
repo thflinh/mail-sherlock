@@ -279,6 +279,15 @@ docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts
 
 Everyone has to sign in with Google again after this update. The order doesn't matter: people who sign in before you run it get their old data added.
 
+### Step 19 — Keep everyone's newest chat (once, only if the database was used before December 26, 2026)
+
+Users used to have up to 20 chats, and now they have one. Until this has run, old chats are stored but not shown. It moves the last 14 days of each user's newest chat, and **permanently deletes** all other chats. If Step 18 applies too, do that first. Start with the dry run, which only counts:
+
+```bash
+docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat --dry-run
+docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat
+```
+
 ---
 
 ## Updating the App

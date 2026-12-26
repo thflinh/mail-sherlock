@@ -1,7 +1,7 @@
 # Plan: one chat
 
 Date: 2026-12-26  
-Status: steps 1 to 4 are done. Claude remembers 6 messages, not 10. Next: step 5. Don't deploy steps 3 and 4 before step 5 is ready.
+Status: all steps are built. Claude remembers 6 messages, not 10. Left: run the script of step 5 once on each database, first the dry run, then the real run.
 
 **Goal:** one chat that goes on, like in WhatsApp or Messenger. You can scroll back 14 days, but Claude remembers only the last messages.
 
@@ -100,6 +100,10 @@ One commit each. Deploy steps 3 to 5 together, or the old chats are missing unti
 5. **Move the old chats.** A script that runs once, `scripts/keep_newest_chat.py`. For each user it moves the messages of the newest chat that are not older than 14 days, and deletes everything else in `chat_history`. A message without a time gets the time its chat was last saved.
    - It has a dry run that only counts, like `migrate_accounts.py`. If that script hasn't run yet, it goes first, because it still moves old chats.
    - Done when: tests pass, and you have seen the numbers of the dry run. **The real run deletes chats for good, so it is asked for first.**
+   - **Built (2026-12-26), not run on real data yet.** Chats written with the last version before step 3 were moved with the real command in an empty MongoDB, and then opened in the new page. The dry run gives the same numbers as the real run, and a second run changes nothing.
+     - The newest chat is the newest one with a question in it. Old versions also saved chats with only a greeting, and those would have won.
+     - In a chat from before and after December 26, the messages without a time get the time of the next message that has one. With the time of the last save, they would come after it.
+     - The commands are in `DEPLOYMENT.md`, step 19. Until the script has run, old chats are stored but not shown.
 
 ## Decisions
 
