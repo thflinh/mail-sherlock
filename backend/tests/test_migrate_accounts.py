@@ -83,9 +83,10 @@ def migrate(db, dry_run=False) -> dict:
 def sees(db, browser, address) -> dict:
     """What a signed-in browser gets, with the mail behind it."""
     owner = asyncio.run(db["gmail_accounts"].find_one({"email": address}))["owner_session"]
+    history = asyncio.run(db["chat_history"].find_one({"_id": owner})) or {"conversations": []}
     return {
         "events": [e["title"] for e in browser.get("/events").json()["events"]],
-        "chats": [c["id"] for c in browser.get("/chat/history").json()["conversations"]],
+        "chats": [c["id"] for c in reversed(history["conversations"])],  # the app shows only the new chat
         "mail": sorted(asyncio.run(db["emails"].distinct("id", {"owner_session": owner}))),
         "chunks": sorted(c["email_id"] for c in asyncio.run(
             db["email_chunks"].find({"ingest_key": owner}).to_list(length=None))),
@@ -108,13 +109,14 @@ def test_each_user_finds_their_own_data_after_signing_in(db, sign_in):
 def test_people_who_signed_in_before_the_migration_keep_both(db, sign_in):
     browser = sign_in(ALICE)
     browser.post("/events", json={"title": "new-event", "date": "2026-12-25"})
-    browser.post("/chat/history", json={"conv_id": "new-chat", "messages": [{"role": "user", "content": "x"}]})
+    browser.post("/chat/history", json={"messages": [{"id": "m1", "role": "user", "content": "new"}]})
     owner = asyncio.run(db["gmail_accounts"].find_one({"email": ALICE}))["owner_session"]
     asyncio.run(db["emails"].insert_many(mail(owner, ALICE, "a3", "a4")))
     migrate(db)
     seen = sees(db, browser, ALICE)
     assert seen["events"] == ["alice-event", "new-event"]
-    assert set(seen["chats"]) == {"new-chat", "alice-1", "alice-2", "alice-3"}
+    assert set(seen["chats"]) == {"alice-1", "alice-2", "alice-3"}
+    assert [m["content"] for m in browser.get("/chat/history").json()["messages"]] == ["new"]
     assert seen["mail"] == ["a1", "a2", "a3", "a4"]
     assert asyncio.run(db["emails"].count_documents({"owner_session": owner})) == 4
     # The connection from signing in is newer than the one in the old document.
@@ -166,5 +168,4 @@ def test_only_the_20_newest_chats_are_kept(db, sign_in):
     asyncio.run(db["chat_history"].insert_one(chats("alice-tablet", *many)))
     asyncio.run(db["session_accounts"].insert_one({"_id": "alice-tablet", "emails": [ALICE]}))
     migrate(db)
-    listed = sign_in(ALICE).get("/chat/history").json()["conversations"]
-    assert [c["id"] for c in listed] == [i for i, _ in reversed(many)]
+    assert sees(db, sign_in(ALICE), ALICE)["chats"] == [i for i, _ in reversed(many)]

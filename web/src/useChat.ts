@@ -7,7 +7,7 @@ import { toLocalDateStr } from "./dates";
 type Step = { text: string; done: string };
 
 export type Message = {
-  id: number;
+  id: string;
   role: "user" | "ai";
   content: string;
   results?: EmailResult[];
@@ -21,14 +21,13 @@ export type Message = {
   at?: string;
   time?: string; // instead of `at`, in chats saved before December 26, 2026
   live?: boolean; // it came while the page was open, so it can be animated
+  savedAt?: number; // when the server confirmed that it has it
 };
 
 // What Claude remembers of the chat: 3 questions and their replies. With 10 messages, more answers were wrong.
 const REMEMBERED = 6;
 
-type SavedMessage = Omit<Message, "id" | "role" | "live"> & { role: string };
-
-function newConvId(): string {
+function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -59,7 +58,6 @@ function stripForApi(text: string): string {
 }
 
 type Options = {
-  statusLoaded: boolean;
   setGmailEmail: (email: string) => void;
   openEmailId: string | null;
   showChat: () => void;
@@ -71,59 +69,53 @@ function remembered(messages: Message[]): Message[] {
   return messages.filter((m) => m.at && toLocalDateStr(new Date(m.at)) === today).slice(-REMEMBERED);
 }
 
-/** The messages of the open chat, sending a new one, and the saved chats. ChatPanel shows them. */
-export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: Options) {
+/** The user's one chat: its messages, and sending a new one. ChatPanel shows them. */
+export function useChat({ setGmailEmail, openEmailId, showChat }: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [activeConvId, setActiveConvId] = useState(newConvId);
-  const [repliesDone, setRepliesDone] = useState(0);
-  const [conversationList, setConversationList] = useState<{ id: string; title: string; updated_at: string }[]>([]);
+  const [repliesEnded, setRepliesEnded] = useState(0);
   const chatRef = useRef<HTMLDivElement>(null);
-  const msgIdRef = useRef(0);
-  const historyLoadedRef = useRef(false);
   const requestRef = useRef<AbortController | null>(null);
+  const loadRef = useRef<AbortController | null>(null);
 
-  function fromSaved(saved: SavedMessage[]): Message[] {
-    // Older chats start with a greeting.
-    return saved.slice(saved.findIndex((m) => m.role === "user")).map((m) => ({ ...m, id: ++msgIdRef.current, role: m.role === "user" ? "user" : "ai" }));
+  /** Get the saved chat. The user can have written in another browser, or cleared the chat there. */
+  function load() {
+    const started = Date.now();
+    loadRef.current?.abort();
+    const request = new AbortController();
+    loadRef.current = request;
+    return apiFetch("/chat/history", { signal: request.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { messages: Message[] }) =>
+        setMessages((prev) => {
+          const saved = new Set(d.messages.map((m) => m.id));
+          return [
+            // One that is on the page stays the same object, so it isn't drawn again.
+            ...d.messages.map((m) => prev.find((p) => p.id === m.id) ?? { ...m, savedAt: started }),
+            // The server didn't know these when it answered.
+            ...prev.filter((m) => !saved.has(m.id) && !(m.savedAt && m.savedAt < started)),
+          ];
+        }),
+      )
+      .catch(() => {})
+      .finally(() => {
+        if (loadRef.current === request) setLoaded(true);
+      });
   }
 
+  // Save what is new after each reply, also a stopped or failed one. What couldn't be saved goes with the next reply.
   useEffect(() => {
-    if (!statusLoaded || historyLoadedRef.current) return;
-    historyLoadedRef.current = true;
-    apiFetch("/chat/history")
-      .then((r) => r.json())
-      .then((d: { conv_id?: string | null; messages?: SavedMessage[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
-        const saved = d.messages ?? [];
-        if (d.conv_id) setActiveConvId(d.conv_id);
-        setConversationList(d.conversations ?? []);
-        setMessages(fromSaved(saved));
-      })
-      .catch(() => {})
-      .finally(() => setLoaded(true));
-  }, [statusLoaded]);
-
-  // Save the conversation after each finished reply. A chat nobody has written in is never saved:
-  // only the newest 20 are kept, so empty ones would push out real ones.
-  useEffect(() => {
-    const firstUser = messages.find((m) => m.role === "user");
-    if (!repliesDone || !firstUser) return;
+    const unsaved = messages.filter((m) => !m.savedAt);
+    if (!unsaved.length) return;
     apiFetch("/chat/history", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        conv_id: activeConvId,
-        messages: messages.map(({ id: _id, live: _live, ...saved }) => saved),
-      }),
+      body: JSON.stringify({ messages: unsaved.map(({ live: _live, ...m }) => m) }),
     }).then((r) => {
-      if (!r.ok) return;
-      const saved = { id: activeConvId, title: firstUser.content.slice(0, 60), updated_at: new Date().toISOString() };
-      setConversationList((prev) =>
-        prev.some((c) => c.id === saved.id) ? prev.map((c) => (c.id === saved.id ? saved : c)) : [saved, ...prev],
-      );
+      if (r.ok) setMessages((prev) => prev.map((m) => (unsaved.some((u) => u.id === m.id) ? { ...m, savedAt: Date.now() } : m)));
     }).catch(() => {});
-  }, [repliesDone]);
+  }, [repliesEnded]);
 
   function scrollToBottom() {
     setTimeout(() => {
@@ -146,7 +138,7 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
 
     setMessages((prev) => [
       ...prev,
-      { id: ++msgIdRef.current, role: "user", content: msg, at: new Date().toISOString() },
+      { id: newId(), role: "user", content: msg, at: new Date().toISOString() },
     ]);
     scrollToBottom();
     setTyping(true);
@@ -160,7 +152,7 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
       { role: "user" as const, content: msg },
     ];
 
-    const aiMsgId = ++msgIdRef.current;
+    const aiMsgId = newId();
     setMessages((prev) => [
       ...prev,
       { id: aiMsgId, role: "ai", content: "", at: new Date().toISOString(), live: true },
@@ -268,7 +260,6 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
             setMessages((prev) =>
               prev.map((m) => (m.id === aiMsgId ? { ...m, context: payload.context ?? m.context } : m)),
             );
-            setRepliesDone((n) => n + 1);
           }
         }
       }
@@ -283,6 +274,7 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
       );
     } finally {
       setTyping(false);
+      setRepliesEnded((n) => n + 1);
       scrollToReply();
     }
   }
@@ -292,33 +284,19 @@ export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: 
     requestRef.current?.abort();
   }
 
-  function clearChat() {
+  /** Delete the chat, here and in every other browser. Throws if that didn't work. */
+  async function clearChat() {
     stop();
-    setActiveConvId(newConvId());
+    loadRef.current?.abort(); // its answer could bring the messages back
     setMessages([]);
-  }
-
-  async function openConversation(convId: string) {
-    if (convId === activeConvId) {
-      showChat();
-      chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
-      return;
-    }
-    stop();
-    const d: { messages?: SavedMessage[] } = await apiFetch(`/chat/history/${convId}`).then((r) => r.json());
-    setActiveConvId(convId);
-    showChat();
-    setMessages(fromSaved(d.messages ?? []));
-    scrollToBottom();
-  }
-
-  async function deleteConversation(convId: string) {
     try {
-      await apiFetch(`/chat/history/${convId}`, { method: "DELETE" });
-    } catch { /* keep UI stable */ }
-    setConversationList((prev) => prev.filter((c) => c.id !== convId));
-    if (activeConvId === convId) clearChat();
+      const res = await apiFetch("/chat/history", { method: "DELETE" });
+      if (!res.ok) throw new Error(`Server error ${res.status}`);
+    } catch (err) {
+      load();
+      throw err;
+    }
   }
 
-  return { messages, loaded, typing, chatRef, activeConvId, conversationList, send, stop, clearChat, openConversation, deleteConversation };
+  return { messages, loaded, typing, chatRef, load, send, stop, clearChat };
 }

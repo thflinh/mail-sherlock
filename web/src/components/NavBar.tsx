@@ -13,7 +13,7 @@ function ago(d: Date): string {
 }
 
 /** The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
-export default function NavBar({ name, email, initials, view, onView, syncing, syncProblem, lastSyncedAt, onSync, onHome, onNewChat, onPanel, onHelp, onSignOut, onDeleteMyData }: {
+export default function NavBar({ name, email, initials, view, onView, syncing, syncProblem, lastSyncedAt, onSync, onHome, onPanel, onHelp, onClearChat, onSignOut, onDeleteMyData }: {
   name: string;
   email: string | null;
   initials: string;
@@ -24,9 +24,9 @@ export default function NavBar({ name, email, initials, view, onView, syncing, s
   lastSyncedAt: Date | null;
   onSync: () => void;
   onHome: () => void;
-  onNewChat: () => void;
   onPanel: () => void;
   onHelp: () => void;
+  onClearChat: () => void;
   onSignOut: () => void;
   onDeleteMyData: () => void;
 }) {
@@ -64,12 +64,6 @@ export default function NavBar({ name, email, initials, view, onView, syncing, s
           {!syncProblem && <i className={`db-waves${syncing ? " moving" : ""}`} />}
         </button>
       )}
-      <button type="button" className="db-new-chat" onClick={onNewChat} aria-label="New chat">
-        <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M3 15l.9-3.6L12.3 3a1.6 1.6 0 0 1 2.3 0l.4.4a1.6 1.6 0 0 1 0 2.3L6.6 14.1zM10.8 4.6l2.6 2.6" />
-        </svg>
-        <span>New chat</span>
-      </button>
 
       <div className="db-account" onKeyDown={(e) => e.key === "Escape" && setMenuOpen(false)}>
         <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-label="Account menu" aria-expanded={menuOpen}>
@@ -81,6 +75,7 @@ export default function NavBar({ name, email, initials, view, onView, syncing, s
             <strong>{name || "Signed in"}</strong>
             <small>{email ?? "No account connected"}</small>
             <button type="button" onClick={choose(onHelp)}>How to use Mail Sherlock</button>
+            <button type="button" onClick={choose(onClearChat)}>Clear chat</button>
             <button type="button" onClick={choose(onSignOut)}>Sign out</button>
             <button type="button" className="danger" onClick={choose(onDeleteMyData)}>Disconnect and delete my data</button>
           </div>

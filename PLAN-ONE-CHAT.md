@@ -1,7 +1,7 @@
 # Plan: one chat
 
 Date: 2026-12-26  
-Status: steps 1 and 2 are done. Claude remembers 6 messages, not 10. Next: step 3.
+Status: steps 1 to 3 are done. Claude remembers 6 messages, not 10. Next: step 4. Don't deploy step 3 before step 5 is ready.
 
 **Goal:** one chat that goes on, like in WhatsApp or Messenger. You can scroll back 14 days, but Claude remembers only the last messages.
 
@@ -89,6 +89,10 @@ One commit each. Deploy steps 3 to 5 together, or the old chats are missing unti
    - The side panel keeps only the calendar.
    - The privacy page says 14 days instead of "your 20 most recent chats". It also says that a question is sent with "the messages in that chat", but now it is at most the last 6 from today.
    - Done when: tests show that messages from two browsers are both kept, that nobody can read or clear another user's chat, that messages older than 14 days don't come back, and that "Disconnect and delete my data" removes the chat. Free.
+   - **Done (2026-12-26):** all of these are tests now, and a real MongoDB kept all of 20 saves at the same moment and deleted expired messages by itself.
+     - Checked in a browser with two devices: a finished, a stopped, and a failed reply are each saved once. If a save fails, those messages go with the next reply. Coming back to the tab brings the messages of the other device, and an empty chat after a clear. A reply that is being written while you clear the chat isn't saved.
+     - On a phone, the column with the icons is gone, because only the calendar was left in it.
+     - Until step 5 has run, the old chats are still stored but no longer shown. "Disconnect and delete my data" deletes them too.
 4. **Show the days.** A small line, "Today", "Yesterday", or "Wed, Dec 23", before the first message of each day. The greeting and the example questions come back on each new day.
    - Done when: a browser check passes on desktop and phone, for an empty chat, a chat over several days, and the first question of a new day. Free.
 5. **Move the old chats.** A script that runs once, `scripts/keep_newest_chat.py`. For each user it moves the messages of the newest chat that are not older than 14 days, and deletes everything else in `chat_history`. A message without a time gets the time its chat was last saved.

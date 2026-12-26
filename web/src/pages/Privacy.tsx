@@ -57,7 +57,7 @@ export default function Privacy() {
             </p>
             <p>
               Anthropic's Claude API processes some of this data for us. When you ask a question, we send it the
-              question, the messages in that chat, and the relevant parts of your emails. For some questions,
+              question, up to 6 earlier messages from the same day, and the relevant parts of your emails. For some questions,
               like "What did I miss today?", it looks things up in several steps. One such question can send it parts
               of many of your stored emails, your name and Gmail address, and the tasks saved by task finding. When new
               mail arrives, we send it the sender, subject, and a short preview of some emails so it can label them.
@@ -83,8 +83,8 @@ export default function Privacy() {
               We delete each email and its search index 15 days after it was sent or received, or at the next
               sync if you delete it in Gmail. A task found in an email is deleted a week after its deadline, or with
               the email if it has no deadline. If you delete the email in Gmail, its tasks are deleted at the next
-              sync. We keep your Gmail address, your 20 most recent chats (which can
-              quote your emails), and your calendar events until you delete them.
+              sync. We delete each chat message (which can quote your emails) 14 days after it was written, or right away
+              if you clear the chat. We keep your Gmail address and your calendar events until you delete them.
             </p>
             <p>
               Signing out ends your session in that browser. Gmail stays connected, and we keep what is stored,

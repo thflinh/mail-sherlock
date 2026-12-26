@@ -34,10 +34,10 @@ export default function ChatPanel({ chat, showMessages, openEmailId, setOpenEmai
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Going back to the chat shows its newest message, not its first.
+  // Opening the chat shows its newest message, not its first.
   useEffect(() => {
     if (showMessages) chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight });
-  }, [showMessages]);
+  }, [showMessages, loaded]);
 
   function sendMessage(text: string = query, emailId?: string) {
     const msg = text.trim();

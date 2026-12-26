@@ -17,13 +17,14 @@ from pymongo.errors import DuplicateKeyError
 main = harness.import_main()
 ALICE, BOB = "alice@example.com", "bob@example.com"
 COOKIE = main.OWNER_SESSION_COOKIE
-CHAT = {"conv_id": "c1", "messages": [{"role": "user", "content": "private question"}]}
+CHAT = {"messages": [{"id": "m1", "role": "user", "content": "private question"}]}
 
 
 @pytest.fixture
 def db(monkeypatch):
     db = AsyncMongoMockClient()["test"]
     asyncio.run(main._ensure_sign_in_indexes(db))
+    asyncio.run(main._ensure_chat_indexes(db))
     monkeypatch.setattr(main, "get_db", lambda: db)
     monkeypatch.setattr("search.ALLOW_SEED", False)
     return db
@@ -38,8 +39,18 @@ def visible(browser) -> tuple[list, list, list]:
     return (
         browser.get("/status").json()["accounts"],
         [e["title"] for e in browser.get("/events").json().get("events", [])],
-        [c["id"] for c in browser.get("/chat/history").json().get("conversations", [])],
+        chat(browser),
     )
+
+
+def chat(browser) -> list[str]:
+    return [m["content"] for m in browser.get("/chat/history").json().get("messages", [])]
+
+
+def say(browser, *texts: str):
+    """Save a question and its reply, as the page does when a reply ends."""
+    messages = [{"id": f"id of {text}", "role": role, "content": text} for role, text in zip(("user", "ai"), texts)]
+    assert browser.post("/chat/history", json={"messages": messages}).status_code == 200
 
 
 def owner_of(db, address: str) -> str:
@@ -62,7 +73,7 @@ def gmail_with(address: str, **changes) -> harness.FakeGmail:
 def test_one_google_account_sees_the_same_data_in_two_browsers(db, sign_in):
     laptop, phone = sign_in(ALICE), sign_in(ALICE)
     add_data(laptop)
-    assert visible(phone) == visible(laptop) == ([ALICE], ["Doctor visit"], ["c1"])
+    assert visible(phone) == visible(laptop) == ([ALICE], ["Doctor visit"], ["private question"])
     assert laptop.cookies[COOKIE] != phone.cookies[COOKIE]
 
 
@@ -87,7 +98,7 @@ def test_signing_out_ends_this_session_only_and_keeps_the_data(db, sign_in):
     # The page saves a chat when its reply ends, which can be just after signing out.
     assert laptop.post("/chat/history", json=CHAT).status_code == 401
     assert TestClient(main.app, cookies={COOKIE: copied_cookie}).get("/events").status_code == 401
-    assert visible(phone) == ([ALICE], ["Doctor visit"], ["c1"])
+    assert visible(phone) == ([ALICE], ["Doctor visit"], ["private question"])
     assert visible(sign_in(ALICE, laptop)) == visible(phone)
 
 
@@ -135,9 +146,7 @@ def test_an_owner_id_is_not_a_way_in(db, sign_in):
     ("POST", "/chat", {"messages": [{"role": "user", "content": "x"}]}),
     ("GET", "/email/1", None),
     ("GET", "/chat/history", None),
-    ("GET", "/chat/history/1", None),
     ("POST", "/chat/history", CHAT),
-    ("DELETE", "/chat/history/1", None),
     ("DELETE", "/chat/history", None),
     ("POST", "/emails/sync", None),
     ("DELETE", "/auth/account", None),
@@ -174,6 +183,69 @@ def test_cookies_are_secure_when_the_public_address_is_https(db, sign_in, monkey
 def test_password_login_is_gone(db, path):
     body = {"name": "x", "email": ALICE, "password": "12345678", "token": "x"}
     assert TestClient(main.app).post(path, json=body).status_code in (404, 405)
+
+
+# ── The chat ──────────────────────────────────────────────────────────────────
+
+
+def test_messages_from_two_browsers_are_both_kept(db, sign_in):
+    """Each browser used to save its own copy of the whole chat, so one could erase what the other had added."""
+    laptop, phone = sign_in(ALICE), sign_in(ALICE)
+    say(laptop, "laptop 1", "reply 1")
+    say(phone, "phone 1", "reply 2")  # it was opened before the laptop's question, and doesn't know it
+    say(laptop, "laptop 2", "reply 3")
+    assert chat(laptop) == chat(phone) == ["laptop 1", "reply 1", "phone 1", "reply 2", "laptop 2", "reply 3"]
+
+
+def test_a_message_comes_back_as_it_was_and_is_saved_once(db, sign_in):
+    browser = sign_in(ALICE)
+    reply = {"id": "r", "role": "ai", "content": "It is [^1]", "at": "2026-12-26T16:50:00.123Z", "total": 60, "mode": "find",
+             "results": [{"id": "e1", "subject": "Hi"}], "context": {"result_ids": ["e1"]}, "steps": [{"text": "a", "done": "b"}]}
+    # The page sends a message again if it got no answer the first time.
+    for messages in ([reply], [reply, {"id": "q", "role": "user", "content": "next"}]):
+        assert browser.post("/chat/history", json={"messages": messages}).status_code == 200
+    saved = browser.get("/chat/history").json()["messages"]
+    assert saved == [reply, {"id": "q", "role": "user", "content": "next"}]
+
+
+def test_nobody_can_read_change_or_clear_the_chat_of_someone_else(db, sign_in):
+    alice, bob = sign_in(ALICE), sign_in(BOB)
+    say(alice, "alice's question")
+    assert chat(bob) == []
+    message = {"id": "id of alice's question", "role": "user", "content": "bob's text", "owner_session": owner_of(db, ALICE)}
+    assert bob.post("/chat/history", json={"messages": [message]}).status_code == 200
+    assert (chat(alice), chat(bob)) == (["alice's question"], ["bob's text"])
+    assert bob.delete("/chat/history").status_code == 200
+    assert (chat(alice), chat(bob)) == (["alice's question"], [])
+
+
+def test_clearing_the_chat_clears_it_in_every_browser(db, sign_in):
+    laptop, phone = sign_in(ALICE), sign_in(ALICE)
+    say(laptop, "question", "reply")
+    phone.delete("/chat/history")
+    assert chat(laptop) == [] and asyncio.run(db["chat_messages"].count_documents({})) == 0
+
+
+def test_messages_are_gone_after_14_days(db, sign_in):
+    browser = sign_in(ALICE)
+    say(browser, "old")
+    say(browser, "new")
+    messages, now = db["chat_messages"], datetime.now(UTC)
+    saved = asyncio.run(messages.find_one({"id": "id of new"}))
+    assert abs(saved["expires_at"].replace(tzinfo=UTC) - now - timedelta(days=14)) < timedelta(minutes=1)
+    # MongoDB deletes them by itself, but that can take a minute, so reading skips them too.
+    assert asyncio.run(messages.index_information())["expires_at_1"]["expireAfterSeconds"] == 0
+    asyncio.run(messages.insert_one({**{k: v for k, v in saved.items() if k != "_id"}, "id": "x", "message": {"content": "expired"},
+                                     "expires_at": now - timedelta(seconds=1)}))
+    assert chat(browser) == ["old", "new"]
+
+
+def test_only_the_newest_messages_are_shown(db, sign_in, monkeypatch):
+    monkeypatch.setattr(main, "CHAT_SHOWN", 3)
+    browser = sign_in(ALICE)
+    say(browser, "q1", "r1")
+    say(browser, "q2", "r2")
+    assert chat(browser) == ["r1", "q2", "r2"]
 
 
 # ── Many users at once ────────────────────────────────────────────────────────
@@ -345,6 +417,7 @@ def test_delete_my_data_removes_every_trace_of_one_user(db, sign_in, revoked):
         add_data(browser)
         assert sync(browser, address, gmail_with(address))["emailCount"] == 3
     laptop.post("/accounts/switch", json={"email": ALICE})
+    asyncio.run(db["chat_history"].insert_one({"_id": owner_of(db, ALICE), "conversations": []}))  # from before there was one chat
     asyncio.run(main._start_mail_retention(db))  # stores the link between owner and address
     alice_id, bobs = owner_of(db, ALICE), visible(bob)
     assert everything(db).count(alice_id) > 10

@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from contextlib import asynccontextmanager
 from typing import Literal, Optional
 import html
@@ -64,6 +64,7 @@ SYNC_QUERY = f"newer_than:{WINDOW.days}d"
 # next one starts, so the newest mail is searchable within seconds.
 SYNC_BATCH = 40
 BATCH_SECONDS = 30
+CHAT_SHOWN = 200  # messages. Older ones stay stored until they are 14 days old
 GMAIL_RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 
@@ -426,6 +427,14 @@ async def _ensure_sign_in_indexes(db) -> None:
         logger.warning("sign-in index setup failed: %s", exc)
 
 
+async def _ensure_chat_indexes(db) -> None:
+    try:
+        await db["chat_messages"].create_index("expires_at", expireAfterSeconds=0)
+        await db["chat_messages"].create_index([("owner_session", 1), ("saved_at", -1)])
+    except PyMongoError as exc:
+        logger.warning("chat index setup failed: %s", exc)
+
+
 async def _start_mail_retention(db) -> None:
     """Have MongoDB delete stored mail and its chunks MAIL_TTL after the mail arrived.
 
@@ -480,6 +489,7 @@ async def lifespan(app: FastAPI):
     db = get_db()
     await ensure_chunk_indexes(db)
     await _ensure_sign_in_indexes(db)
+    await _ensure_chat_indexes(db)
     await _start_mail_retention(db)
     await _ensure_email_index(db)
     await ensure_task_indexes(db)
@@ -580,7 +590,8 @@ async def delete_account(request: Request, response: Response):
         await asyncio.get_running_loop().run_in_executor(None, _revoke_google_access, row)
     await _delete_mail(db, session_id)
     await db["events"].delete_many({"owner_session": session_id})
-    await db["chat_history"].delete_one({"_id": session_id})
+    await db["chat_messages"].delete_many({"owner_session": session_id})
+    await db["chat_history"].delete_one({"_id": session_id})  # chats from before there was only one
     await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
     await db["session_accounts"].delete_one({"_id": session_id})
     # Sessions go last, so the user can try again if anything above fails.
@@ -898,100 +909,46 @@ async def switch_account(request: Request, response: Response, body: dict):
     return {"active": email, "emailCount": email_count, "status": "active"}
 
 
+class HistoryMessage(BaseModel):
+    """A message of the chat. Its other fields, like the emails it shows, belong to the page and come back as they are."""
+
+    model_config = ConfigDict(extra="allow")
+    id: str
+    role: Literal["user", "ai"]
+    content: str
+
+
+class HistoryMessages(BaseModel):
+    messages: list[HistoryMessage]
+
+
 @app.get("/chat/history")
 async def get_chat_history(request: Request):
+    """The user's one chat, with the newest message last."""
     session_id = await _resolve_session(request)
-    db = get_db()
-    doc = await db["chat_history"].find_one({"_id": session_id})
-    if not doc:
-        return {"conv_id": None, "messages": [], "conversations": []}
-    convs = doc.get("conversations") or []
-    active_id = doc.get("active_conv_id")
-    active_conv = next((c for c in convs if c["id"] == active_id), convs[-1] if convs else None)
-    conv_list = [{"id": c["id"], "title": c.get("title", ""), "updated_at": c.get("updated_at", "")} for c in reversed(convs)]
-    return {
-        "conv_id": active_conv["id"] if active_conv else None,
-        "messages": active_conv["messages"] if active_conv else [],
-        "conversations": conv_list,
-    }
-
-
-@app.get("/chat/history/{conv_id}")
-async def get_chat_history_by_id(conv_id: str, request: Request):
-    session_id = await _resolve_session(request)
-    db = get_db()
-    doc = await db["chat_history"].find_one({"_id": session_id})
-    convs = (doc or {}).get("conversations") or []
-    conv = next((c for c in convs if c["id"] == conv_id), None)
-    if not conv:
-        raise HTTPException(status_code=404, detail="Conversation not found")
-    return {"messages": conv["messages"]}
+    mine = {"owner_session": session_id, "expires_at": {"$gt": datetime.now(timezone.utc)}}
+    newest = get_db()["chat_messages"].find(mine).sort([("saved_at", -1), ("_id", -1)]).limit(CHAT_SHOWN)
+    return {"messages": [m["message"] for m in reversed(await newest.to_list(length=None))]}
 
 
 @app.post("/chat/history")
-async def save_chat_history(request: Request, body: dict):
+async def add_to_chat_history(request: Request, body: HistoryMessages):
+    """Add messages to the chat, whatever other browsers have added. One that is already there stays as it is."""
     session_id = await _resolve_session(request)
-    conv_id = body.get("conv_id")
-    messages = body.get("messages") or []
-    db = get_db()
-    now = datetime.utcnow().isoformat()
-    first_user = next((m["content"] for m in messages if m.get("role") == "user"), "")
-    title = first_user[:60] if first_user else ""
-    if not conv_id:
-        conv_id = str(uuid.uuid4())
-        new_conv = {"id": conv_id, "title": title, "messages": messages, "updated_at": now}
-        await db["chat_history"].update_one(
-            {"_id": session_id},
-            {
-                "$push": {"conversations": {"$each": [new_conv], "$slice": -20}},
-                "$set": {"active_conv_id": conv_id},
-            },
+    now = datetime.now(timezone.utc)
+    for message in body.messages:
+        await get_db()["chat_messages"].update_one(
+            {"owner_session": session_id, "id": message.id},
+            {"$setOnInsert": {"message": message.model_dump(), "saved_at": now, "expires_at": now + WINDOW}},
             upsert=True,
         )
-    else:
-        doc = await db["chat_history"].find_one({"_id": session_id})
-        convs = (doc or {}).get("conversations") or []
-        existing = next((i for i, c in enumerate(convs) if c["id"] == conv_id), None)
-        if existing is not None:
-            kept_title = title or convs[existing].get("title", "")
-            await db["chat_history"].update_one(
-                {"_id": session_id, "conversations.id": conv_id},
-                {"$set": {
-                    "conversations.$.messages": messages,
-                    "conversations.$.updated_at": now,
-                    "conversations.$.title": kept_title,
-                    "active_conv_id": conv_id,
-                }},
-            )
-        else:
-            new_conv = {"id": conv_id, "title": title, "messages": messages, "updated_at": now}
-            await db["chat_history"].update_one(
-                {"_id": session_id},
-                {
-                    "$push": {"conversations": {"$each": [new_conv], "$slice": -20}},
-                    "$set": {"active_conv_id": conv_id},
-                },
-                upsert=True,
-            )
-    return {"ok": True, "conv_id": conv_id}
-
-
-@app.delete("/chat/history/{conv_id}")
-async def delete_conversation(conv_id: str, request: Request):
-    session_id = await _resolve_session(request)
-    db = get_db()
-    await db["chat_history"].update_one(
-        {"_id": session_id},
-        {"$pull": {"conversations": {"id": conv_id}}},
-    )
     return {"ok": True}
 
 
 @app.delete("/chat/history")
 async def clear_chat_history(request: Request):
     session_id = await _resolve_session(request)
-    db = get_db()
-    await db["chat_history"].delete_one({"_id": session_id})
+    await get_db()["chat_messages"].delete_many({"owner_session": session_id})
     return {"ok": True}
 
 
