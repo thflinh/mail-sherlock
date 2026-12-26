@@ -83,6 +83,31 @@ def test_words_that_can_mean_several_days_stay(day, text):
     assert dated(text, day=day)["body"] == text
 
 
+@pytest.mark.parametrize(("text", "expected"), [
+    ("The form is due on January 5.", "The form is due on Tuesday, January 5."),
+    ("Lakeshore (Jan 5), Westbrook (JAN. 15th)", "Lakeshore (Tuesday, Jan 5), Westbrook (Friday, JAN. 15th)"),
+    ("A ski trip from January 16 to 18", "A ski trip from Saturday, January 16 to 18"),
+    ("Sent December 22, due March 20 at 5 PM", "Sent Tuesday, December 22, due Saturday, March 20 at 5 PM"),
+    ("It ends on June 30, 2028. We met on May 2 2025.", "It ends on Friday, June 30, 2028. We met on Friday, May 2 2025."),
+    ("Money, January 5", "Money, Tuesday, January 5"),
+    ("By Friday or January 5", "By Friday, January 1 or Tuesday, January 5"),
+])
+def test_a_date_gets_its_weekday(text, expected):
+    assert dated(text)["body"] == expected
+
+
+@pytest.mark.parametrize("text", [
+    "See you Saturday, January 9, Tue, Jan 5, Friday evening, January 1, or Friday (January 8).",
+    "January 9 (Saturday), January 9, a Saturday, or January 5, 2028 (Wednesday). Founded on January 5, 1865.",
+    "The lease starts on August 1. It began on October 3.",  # which year?
+    "Pay by 1/8, on the 5th, on February 30, or in January 2027.",
+    "You may 2 times, or march 5 miles. Room Jan 5:30, 5 January 10 AM",
+    "shop.example/January 5, Market 12, Mark 5, Junction 9, Decide 3",
+])
+def test_a_date_stays_with_its_weekday_or_without_a_sure_year(text):
+    assert dated(text)["body"] == text
+
+
 @pytest.mark.parametrize("older", [
     "On Tue, Dec 22, 2026 at 9:00 AM Maya Lin <maya@univ.example> wrote:\n> Is tomorrow OK?",
     "> Is tomorrow OK?",

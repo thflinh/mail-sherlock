@@ -1,7 +1,7 @@
 """The email text a reply is written from: a few emails, best first, within a fixed size."""
 
 import re
-from datetime import UTC, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from chunk_index import merged_chunk_body_for_query
 from email_parser import mark_sections
@@ -14,7 +14,10 @@ _DAY_WORDS = {"yesterday": -1, "today": 0, "tonight": 0, "tomorrow": 1, "tmrw": 
 _WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 _WEEKS = {"last": -7, "this": 0, "next": 7}
 _PART = "morning|afternoon|evening|night"
-_MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_MONTH = (r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?"
+          r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b")
+_WEEKDAY = r"(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?\b"
 # Words that mean a day counted from the day of the email. "On Friday" isn't here: it can be weeks away, or over.
 _WHEN_RE = re.compile(rf"""
     (?<![\w/@=])(?<!\w-)  # not in a web address, like "shop.example/ends-today"
@@ -23,7 +26,10 @@ _WHEN_RE = re.compile(rf"""
         (?![,\s(]*(?:the\ )?(?:{_MONTH}|\d+(?:st|nd|rd|th|[/.]\d|\ {_MONTH})))  # "by Friday, February 5" has its date
         (?!\s(?:of|next|after|before|following|every|each)\b)
       | (?<!the\ )(?P<week>last|this|next)\sweek (?!\s(?:of|or)\b)
-      | (?P<verb>due|expires?|ends?|starts?|renews?)\sin\s(?P<days>\d{{1,2}})\sdays? )
+      | (?P<verb>due|expires?|ends?|starts?|renews?)\sin\s(?P<days>\d{{1,2}})\sdays?
+      | (?P<has_weekday>{_WEEKDAY}\.?(?:\ (?:{_PART}))?[,\s(]+)?(?<!\d\s)(?<!\d(?:st|nd|rd|th)\s)
+        (?P<month>{_MONTH})\.?\s(?P<day>\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s(?P<year>(?:19|20)\d\d))?+
+        (?!:\d|,?\s\d{{4}}\b|,?\s\(?(?:an?\s)?{_WEEKDAY}) )
     (?![\w/@=]|[.-]\w)""", re.IGNORECASE | re.VERBOSE)
 _OVER_RE = re.compile(r"\b(?:was|were|had)\b[^,.!?\n]*$", re.IGNORECASE)  # "you had until Friday"
 # Where an older email starts: a quote, or one that was forwarded.
@@ -33,7 +39,8 @@ _REPLY_SUBJECT_RE = re.compile(r"\s*(?:re|fwd?)\s*:", re.IGNORECASE)
 
 
 def with_dates(email: dict, user_time: timezone) -> dict:
-    """The email for a prompt, with dates in place of words like "tomorrow", "next week", and "by Tuesday".
+    """The email for a prompt, with dates in place of words like "tomorrow", "next week", and "by Tuesday",
+    and with the weekday of dates like "January 5".
 
     Claude often counts those from now, not from the day of the email. They stay where they can mean more than
     one day, and in an older email, quoted or forwarded, where they mean yet another day.
@@ -45,9 +52,22 @@ def with_dates(email: dict, user_time: timezone) -> dict:
         day = sent + timedelta(days=days)
         return f"{day:%A}{part.lower()}, {day:%B} {day.day}"
 
+    def with_weekday(match: re.Match) -> str:
+        """Without a year, only a day from the last month to the next four can't be of another year."""
+        for year in [int(match["year"])] if match["year"] else (sent.year - 1, sent.year, sent.year + 1):
+            try:
+                day = datetime(year, _MONTHS.index(match["month"][:3].lower()) + 1, int(match["day"]))
+            except ValueError:  # February 30
+                continue
+            if match["year"] or -31 <= (day.date() - sent.date()).days <= 120:
+                return f"{day:%A}, {match[0]}"
+        return match[0]
+
     def as_date(match: re.Match) -> str:
         if word := (match["word"] or "").lower():
             return date(_DAY_WORDS[word], " night" if word == "tonight" else match["word_part"] or "")
+        if match["month"]:
+            return match[0] if match["has_weekday"] or match["month"] in ("may", "march") else with_weekday(match)
         if match["days"]:
             return f"{match['verb']} on {date(int(match['days']))}"
         lead = (match["lead"] or match["week"]).lower()
