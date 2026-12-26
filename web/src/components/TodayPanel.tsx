@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { createEvent, type CalendarEvent } from "../api/events";
 import { getTasks, setTaskFinding, setTaskStatus, type Task, type TaskStatus } from "../api/tasks";
 import { parseLocalDate, toLocalDateStr } from "../dates";
+import Postmark from "./Postmark";
 
 type Row = Task & { status: TaskStatus };
 
@@ -22,6 +23,7 @@ function groupOf({ kind, due }: Task): string {
   return due <= toLocalDateStr(inAWeek()) ? "Next 7 days" : "Later";
 }
 
+/** Which days the group covers: "until 1 Jan". */
 function stampOf(group: string): string[] {
   if (group === WAITING) return ["sent", "3+", "days"];
   if (group === "No date") return ["any", "?", "day"];
@@ -29,24 +31,6 @@ function stampOf(group: string): string[] {
   const weekday = day.toLocaleDateString("en-US", { weekday: "short" });
   const top = { Overdue: "before", Today: weekday, "Next 7 days": "until", Later: "after" }[group]!;
   return [top, String(day.getDate()), day.toLocaleDateString("en-US", { month: "short" })];
-}
-
-/** A post office stamp that says which days the group covers: "until 1 Jan". */
-function Postmark({ group }: { group: string }) {
-  const [top, middle, bottom] = stampOf(group);
-  return (
-    <svg className="db-postmark" viewBox="0 0 84 84" aria-hidden="true">
-      {/* Uneven rings, like ink on paper. */}
-      <filter id="db-ink"><feTurbulence baseFrequency="0.09" numOctaves="2" /><feDisplacementMap in="SourceGraphic" scale="2.2" /></filter>
-      <g filter="url(#db-ink)">
-        <circle cx="42" cy="42" r="39" strokeWidth="2.5" />
-        <circle cx="42" cy="42" r="34.5" strokeWidth="1" />
-      </g>
-      <text x="42" y="25">{top}</text>
-      <text x="42" y="53" className="big">{middle}</text>
-      <text x="42" y="66">{bottom}</text>
-    </svg>
-  );
 }
 
 function whenOf({ kind, due, time, days }: Task): string {
@@ -187,7 +171,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
         <div className="db-today-offer">
           <div className="db-today-head">
             <strong>Find what I have to do</strong>
-            <Postmark group="Today" />
+            <Postmark lines={stampOf("Today")} />
           </div>
           <p>Sherlock can list the tasks and appointments in your email, with the day and the reason, and who owes you a reply.</p>
           <p>
@@ -208,14 +192,14 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           {syncing && <span className="db-waves moving" />}
         </div>
       )}
-      {on && unchecked === 0 && visible.length === 0 && !problem && <div className="db-today-empty"><Postmark group="Today" />Nothing to do</div>}
+      {on && unchecked === 0 && visible.length === 0 && !problem && <div className="db-today-empty"><Postmark lines={stampOf("Today")} />Nothing to do</div>}
 
       {GROUPS.map((group) => {
         const inGroup = visible.filter((r) => groupOf(r) === group);
         return inGroup.length > 0 && (
           <section key={group} aria-label={group} className={group === "Overdue" ? "overdue" : group === WAITING ? "waiting" : ""}>
             <div className="db-today-head">
-              <Postmark group={group} />
+              <Postmark lines={stampOf(group)} />
               <h2>{group}</h2>
               <span className="db-waves" />
             </div>

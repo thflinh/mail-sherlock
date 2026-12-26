@@ -3,7 +3,8 @@ import type { AgentMode, Citation, EmailResult } from "./types";
 import { apiFetch } from "./api/http";
 import { toLocalDateStr } from "./dates";
 
-type Suggestion = { label: string; query: string };
+// A look-up of the server: what it is doing, and how to say that afterwards.
+type Step = { text: string; done: string };
 
 export type Message = {
   id: number;
@@ -12,18 +13,17 @@ export type Message = {
   results?: EmailResult[];
   // How many emails fit, for a list. It can be more than the results: a list shows the newest 50.
   total?: number;
-  // What the server is doing. It stands in place of the reply until its text comes.
-  status?: string;
-  suggestions?: Suggestion[];
+  steps?: Step[];
   mode?: AgentMode;
   citations?: Citation[];
-  activeEmailId?: string;
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
-  time: string;
+  at?: string;
+  time?: string; // instead of `at`, in chats saved before December 26, 2026
+  live?: boolean; // it came while the page was open, so it can be animated
 };
 
-type SavedMessage = Pick<Message, "content" | "time" | "results" | "total" | "mode" | "citations" | "context"> & { role: string };
+type SavedMessage = Omit<Message, "id" | "role" | "live"> & { role: string };
 
 function newConvId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -37,11 +37,7 @@ export function initials(from: string): string {
     : name.slice(0, 2).toUpperCase();
 }
 
-function nowTime() {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-}
-
-// A citation's place in the reply text. ChatPanel turns it into a button.
+// A citation's place in the reply text. Reply turns it into a button.
 function addCitationMark(content: string, n: number): string {
   const text = content.trimEnd();
   const mark = `[^${n}]`;
@@ -60,16 +56,15 @@ function stripForApi(text: string): string {
 
 type Options = {
   statusLoaded: boolean;
-  primaryEmail: string | null;
   setGmailEmail: (email: string) => void;
   openEmailId: string | null;
-  setOpenEmailId: (id: string | null) => void;
   showChat: () => void;
 };
 
 /** The messages of the open chat, sending a new one, and the saved chats. ChatPanel shows them. */
-export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId, setOpenEmailId, showChat }: Options) {
+export function useChat({ statusLoaded, setGmailEmail, openEmailId, showChat }: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [typing, setTyping] = useState(false);
   const [activeConvId, setActiveConvId] = useState(newConvId);
   const [repliesDone, setRepliesDone] = useState(0);
@@ -77,48 +72,27 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
   const chatRef = useRef<HTMLDivElement>(null);
   const msgIdRef = useRef(0);
   const historyLoadedRef = useRef(false);
+  const requestRef = useRef<AbortController | null>(null);
 
   function fromSaved(saved: SavedMessage[]): Message[] {
-    return saved.map((m) => ({
-      id: ++msgIdRef.current,
-      role: m.role === "user" ? ("user" as const) : ("ai" as const),
-      content: m.content,
-      time: m.time ?? "",
-      results: m.results,
-      total: m.total,
-      mode: m.mode,
-      citations: m.citations,
-      context: m.context,
-    }));
+    // Older chats start with a greeting.
+    return saved.slice(saved.findIndex((m) => m.role === "user")).map((m) => ({ ...m, id: ++msgIdRef.current, role: m.role === "user" ? "user" : "ai" }));
   }
 
   useEffect(() => {
     if (!statusLoaded || historyLoadedRef.current) return;
     historyLoadedRef.current = true;
-    const name = primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : null;
-    const greeting: Message = {
-      id: ++msgIdRef.current,
-      role: "ai",
-      content: name
-        ? `Hi ${name}! I'm your Sherlock assistant. Describe any email you're looking for and I'll find it across your connected accounts.`
-        : "Connect your Gmail account to start searching your emails by meaning — not just keywords.",
-      suggestions: undefined,
-      time: nowTime(),
-    };
     apiFetch("/chat/history")
       .then((r) => r.json())
       .then((d: { conv_id?: string | null; messages?: SavedMessage[]; conversations?: { id: string; title: string; updated_at: string }[] }) => {
         const saved = d.messages ?? [];
         if (d.conv_id) setActiveConvId(d.conv_id);
         setConversationList(d.conversations ?? []);
-        if (saved.length === 0) {
-          setMessages([greeting]);
-        } else {
-          setMessages(fromSaved(saved));
-        }
+        setMessages(fromSaved(saved));
       })
-      .catch(() => setMessages([greeting]));
-  }, [statusLoaded, primaryEmail]);
+      .catch(() => {})
+      .finally(() => setLoaded(true));
+  }, [statusLoaded]);
 
   // Save the conversation after each finished reply. A chat nobody has written in is never saved:
   // only the newest 20 are kept, so empty ones would push out real ones.
@@ -130,7 +104,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         conv_id: activeConvId,
-        messages: messages.map((m) => ({ role: m.role, content: m.content, time: m.time, results: m.results, total: m.total, mode: m.mode, citations: m.citations, context: m.context })),
+        messages: messages.map(({ id: _id, live: _live, ...saved }) => saved),
       }),
     }).then((r) => {
       if (!r.ok) return;
@@ -152,40 +126,17 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
     setTimeout(() => {
       const area = chatRef.current;
       const reply = area?.lastElementChild as HTMLElement | null | undefined;
-      if (area && reply) area.scrollTo({ top: reply.offsetTop - area.offsetTop, behavior: "smooth" });
+      if (area && reply) area.scrollTo({ top: reply.offsetTop - area.offsetTop - 14, behavior: "smooth" });
     }, 50);
   }
 
-  function openEmailWithContext(email: EmailResult) {
-    setOpenEmailId(email.id);
-    const firstName = email.from.split("@")[0].split(/[\s.]/)[0];
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: ++msgIdRef.current,
-        role: "ai",
-        content: `Now reading **${email.subject}** from ${firstName}. What would you like to know?`,
-        activeEmailId: email.id,
-        suggestions: [
-          { label: "Summarize this email", query: "Summarize this email" },
-          { label: "Action items?", query: "What are the action items in this email?" },
-          { label: "Key dates or deadlines?", query: "What are the key dates or deadlines?" },
-          { label: "Find similar emails", query: `Find more emails about ${email.subject}` },
-        ],
-        time: nowTime(),
-      },
-    ]);
-    scrollToBottom();
-  }
-
   /** `emailId` is the email the message is about. Without it, that's the open one. */
-  async function send(msg: string, emailId?: string | null) {
-    const currentEmailId = emailId !== undefined ? emailId : openEmailId;
+  async function send(msg: string, emailId?: string) {
     showChat();
 
     setMessages((prev) => [
       ...prev,
-      { id: ++msgIdRef.current, role: "user", content: msg, time: nowTime() },
+      { id: ++msgIdRef.current, role: "user", content: msg, at: new Date().toISOString() },
     ]);
     scrollToBottom();
     setTyping(true);
@@ -201,17 +152,20 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
     const aiMsgId = ++msgIdRef.current;
     setMessages((prev) => [
       ...prev,
-      { id: aiMsgId, role: "ai", content: "", time: nowTime() },
+      { id: aiMsgId, role: "ai", content: "", at: new Date().toISOString(), live: true },
     ]);
+    const request = new AbortController();
+    requestRef.current = request;
 
     try {
       const res = await apiFetch("/chat", {
         method: "POST",
+        signal: request.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: historyForApi,
           top_k: 5,
-          active_email_id: currentEmailId ?? undefined,
+          active_email_id: emailId ?? openEmailId ?? undefined,
           // Lets "the second one" mean an email from the last results.
           context: [...messages].reverse().find((m) => m.context)?.context,
           today: toLocalDateStr(new Date()),
@@ -224,9 +178,6 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
-      let metaMode: AgentMode | undefined;
-      let metaResults: EmailResult[] = [];
-      let citesAnEmail = false;
 
       while (true) {
         const { done, value } = await reader.read();
@@ -241,18 +192,15 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
           let payload: Record<string, unknown>;
           try { payload = JSON.parse(line.slice(6)); } catch { continue; }
 
-          if (payload.type === "thinking") {
+          if (payload.type === "status") {
+            const step = { text: payload.text as string, done: payload.done as string };
             setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, content: "..." } : m)),
+              prev.map((m) => (m.id === aiMsgId ? { ...m, steps: [...(m.steps ?? []), step], content: "", citations: undefined } : m)),
             );
-          } else if (payload.type === "status") {
-            citesAnEmail = false;
-            setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, status: payload.text as string, content: "", citations: undefined } : m)),
-            );
+            scrollToBottom();
           } else if (payload.type === "meta") {
             const rawResults = (payload.results as unknown[]) ?? [];
-            metaResults = rawResults.map((r) => {
+            const results: EmailResult[] = rawResults.map((r) => {
               const row = r as EmailResult & { sender?: string; accountEmail?: string };
               const sender = String(row.sender ?? row.from ?? "");
               const acct = String(row.accountEmail ?? row.account ?? "").trim();
@@ -263,13 +211,15 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
                 snippet: String(row.snippet ?? ""),
                 date: row.date != null ? String(row.date) : undefined,
                 account: acct || undefined,
+                isUnread: row.isUnread,
+                hasAttachment: row.hasAttachment,
                 tags: row.tags,
                 initials: initials(sender),
                 avatarBg: "#F0C4DC",
                 avatarColor: "#72243E",
               };
             });
-            metaMode = payload.mode as AgentMode;
+            const mode = payload.mode as AgentMode;
             if (payload.gmailAuthEmail) {
               setGmailEmail(payload.gmailAuthEmail as string);
             } else if (Array.isArray(payload.accounts) && (payload.accounts as string[])[0]) {
@@ -278,7 +228,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
-                  ? { ...m, mode: metaMode, context: payload.context ?? undefined, total: (payload.total as number | null) ?? undefined, results: metaResults.length > 0 && metaMode !== "chitchat" ? metaResults : undefined }
+                  ? { ...m, mode, context: payload.context ?? undefined, total: (payload.total as number | null) ?? undefined, results: results.length > 0 && mode !== "chitchat" ? results : undefined }
                   : m,
               ),
             );
@@ -287,16 +237,13 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
-                  ? { ...m, status: undefined, content: (m.content === "..." ? "" : m.content) + chunk }
+                  ? { ...m, content: m.content + chunk }
                   : m,
               ),
             );
             scrollToBottom();
           } else if (payload.type === "citation") {
             const citation = payload as unknown as Citation;
-            citesAnEmail = true;
-            // The first email cited is the one the reply is about, so suggestions use it.
-            if (citation.n === 1) metaResults = [...metaResults].sort((a, b) => Number(b.id === citation.id) - Number(a.id === citation.id));
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === aiMsgId
@@ -307,69 +254,19 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
           } else if (payload.type === "error") {
             throw new Error(String(payload.detail));
           } else if (payload.type === "done") {
-            const count = metaResults.length;
-            let suggestions: Suggestion[];
-            if (metaMode === "find" && count > 0) {
-              const topSubject = metaResults[0]?.subject ?? "";
-              const topSender = metaResults[0]?.from ?? "";
-              const senderName = topSender.split("@")[0].split(/[\s.]/)[0];
-              suggestions = [
-                {
-                  label: "More about this email",
-                  query: topSubject
-                    ? `Tell me more about the email from ${senderName} about "${topSubject}"`
-                    : `Tell me more about the top email`,
-                },
-                {
-                  label: "Find similar emails",
-                  query: topSubject
-                    ? `Find more emails like "${topSubject}"`
-                    : `Find more emails from ${senderName || "this sender"}`,
-                },
-                { label: "New search", query: "" },
-              ];
-            } else if ((metaMode === "answer" || metaMode === "extract") && !citesAnEmail) {
-              suggestions = [{ label: "New search", query: "" }];
-            } else if (metaMode === "answer" || metaMode === "summarize" || metaMode === "extract") {
-              const topSubject = metaResults[0]?.subject ?? "";
-              const topSender = metaResults[0]?.from ?? "";
-              const senderName = topSender.split("@")[0].split(/[\s.]/)[0];
-              suggestions = [
-                { label: "More about this email", query: "What else is important in this email?" },
-                {
-                  label: "Find similar emails",
-                  query: topSubject
-                    ? `Find more emails like this one about "${topSubject}"`
-                    : `Find more emails from ${senderName || "this sender"}`,
-                },
-                { label: "New search", query: "" },
-              ];
-            } else if (count === 0) {
-              suggestions = [
-                { label: "Try: invoice or receipt", query: "invoice or receipt" },
-                { label: "Search by sender", query: `emails from "${msg}"` },
-                { label: "New search", query: "" },
-              ];
-            } else {
-              suggestions = [
-                { label: "Filter attachments", query: "Show only emails with attachments" },
-                { label: "Narrow by date", query: "Emails from the last week" },
-                { label: "New search", query: "" },
-              ];
-            }
             setMessages((prev) =>
-              prev.map((m) => (m.id === aiMsgId ? { ...m, suggestions, activeEmailId: currentEmailId ?? undefined, context: payload.context ?? m.context } : m)),
+              prev.map((m) => (m.id === aiMsgId ? { ...m, context: payload.context ?? m.context } : m)),
             );
             setRepliesDone((n) => n + 1);
           }
         }
       }
     } catch (err) {
-      const detail = err instanceof Error ? err.message : "Something went wrong. Please try again.";
+      const detail = request.signal.aborted ? "Stopped." : err instanceof Error ? err.message : "Something went wrong. Please try again.";
       setMessages((prev) =>
         prev.map((m) =>
           m.id === aiMsgId
-            ? { ...m, status: undefined, content: m.content && m.content !== "..." ? `${m.content}… ${detail}` : detail }
+            ? { ...m, content: m.content ? `${m.content}… ${detail}` : detail }
             : m,
         ),
       );
@@ -379,20 +276,15 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
     }
   }
 
+  /** The server stops too, so the rest of the reply isn't paid for. */
+  function stop() {
+    requestRef.current?.abort();
+  }
+
   function clearChat() {
-    const name = primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : null;
+    stop();
     setActiveConvId(newConvId());
-    setMessages([
-      {
-        id: ++msgIdRef.current,
-        role: "ai",
-        content: name
-          ? `New conversation started. What email are you looking for, ${name}?`
-          : "New conversation. Connect your Gmail to start searching.",
-        suggestions: undefined,
-        time: nowTime(),
-      },
-    ]);
+    setMessages([]);
   }
 
   async function openConversation(convId: string) {
@@ -401,6 +293,7 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
       chatRef.current?.scrollTo({ top: chatRef.current.scrollHeight, behavior: "smooth" });
       return;
     }
+    stop();
     const d: { messages?: SavedMessage[] } = await apiFetch(`/chat/history/${convId}`).then((r) => r.json());
     setActiveConvId(convId);
     showChat();
@@ -416,5 +309,5 @@ export function useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId
     if (activeConvId === convId) clearChat();
   }
 
-  return { messages, typing, chatRef, activeConvId, conversationList, send, clearChat, openConversation, deleteConversation, openEmailWithContext };
+  return { messages, loaded, typing, chatRef, activeConvId, conversationList, send, stop, clearChat, openConversation, deleteConversation };
 }

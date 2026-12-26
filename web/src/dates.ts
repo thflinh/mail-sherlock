@@ -23,3 +23,13 @@ export function formatEmailDate(raw: string | undefined): string {
     return raw;
   }
 }
+
+/** An email's time if it came today, its weekday in the last 6 days, or its date: "3:10 PM", "Thu", "Dec 14". */
+export function formatShortDate(raw: string | undefined): string {
+  const at = new Date(raw ?? "");
+  if (isNaN(at.getTime())) return "";
+  const today = new Date();
+  const days = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86400000);
+  if (days === 0) return at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return at.toLocaleDateString("en-US", days > 0 && days < 7 ? { weekday: "short" } : { month: "short", day: "numeric" });
+}

@@ -58,10 +58,14 @@ def cards(events: list[dict]) -> list[str]:
     return [r["id"] for r in meta(events)["results"]]
 
 
+def steps(events: list[dict]) -> list[str]:
+    return [e["done"] for e in events if e["type"] == "status"]
+
+
 def test_a_list_shows_every_email_and_the_real_count(chat):
     [events] = chat(FakeClaude([said("Let me look."), *LIST_UNREAD], [said("Here they are.")]), ("Show my unread emails", {"kind": "list"}))
     assert [e["type"] for e in events] == ["thinking", "token", "status", "token", "meta", "done"]
-    assert events[2]["text"] == "Looking through your mail…" and text(harness.on_page(events)) == "Here they are."
+    assert events[2]["text"] == "Looking through your mail" and text(harness.on_page(events)) == "Here they are."
     assert len(UNREAD) > 5 and cards(events) == UNREAD
     assert meta(events)["mode"] == "find" and meta(events)["total"] == len(UNREAD)
     assert meta(events)["context"]["result_ids"] == UNREAD and meta(events)["context"]["active_email_id"] is None
@@ -72,7 +76,7 @@ def test_an_answer_shows_the_emails_it_cites(chat):
     script = [use("list_emails", **TODAY)], [said("One [1]."), use("get_tasks")], [said("Two [2]. One [1]. Two [2].")]
     [events] = chat(FakeClaude(*script), ("What did I get today?", {"kind": "summary"}))
     today = everyday.matching(QUESTIONS["today"]["match"], EMAILS)
-    assert [e["text"] for e in events if e["type"] == "status"] == ["Looking through your mail…", "Checking your tasks…"]
+    assert steps(events) == ["Looked through your mail", "Checked your tasks"]
     assert text(harness.on_page(events)) == "Two. One. Two."
     assert meta(events)["mode"] == "answer" and cards(events) == [today[1], today[0]]  # in the order of their numbers
     assert meta(events)["context"]["result_ids"] == [today[1], today[0]] and meta(events)["context"]["active_email_id"] is None
@@ -80,6 +84,21 @@ def test_an_answer_shows_the_emails_it_cites(chat):
 
     [events] = chat(FakeClaude(script[0], [said("One [1].")]), ("What is new?", {"kind": "newest"}))
     assert meta(events)["context"]["active_email_id"] == today[0]
+
+
+def test_the_page_gets_each_step_of_the_agent(chat):
+    """Also of look-ups that run at the same time, and of one that Claude called in a wrong way."""
+    script = [use("search_emails", words="rent"), use("read_emails", numbers=[1])], [use("read_emails", numbers="all")], [said("Done.")]
+    [events] = chat(FakeClaude(*script), ("What about my rent?", {"kind": "summary"}))
+    assert [e["text"] for e in events if e["type"] == "status"] == ["Searching for “rent”", "Reading 1 email", "Reading emails"]
+    assert steps(events) == ["Searched for “rent”", "Read 1 email", "Read emails"]
+
+
+def test_the_page_gets_the_steps_of_the_quick_path_too(chat):
+    [found, answered] = chat(FakeClaude(), ("Emails about the poster", {"mode": "find"}), ("When is the poster session?", {}))
+    assert steps(found) == ["Searched your mail"]
+    assert steps(answered) == ["Searched your mail", "Read 5 emails"]
+    assert meta(harness.on_page(answered))["results"] and text(answered)  # the steps come before the reply
 
 
 def test_the_agent_gets_the_conversation_without_the_pages_greeting(chat):

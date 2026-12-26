@@ -29,13 +29,13 @@ from mail_tools import LISTED
 
 logger = logging.getLogger(__name__)
 
-# What the page says while the agent uses a tool.
-_DOING = {
-    "list_emails": "Looking through your mail…",
-    "search_emails": "Searching your mail…",
-    "read_emails": "Reading emails…",
-    "read_conversation": "Reading a conversation…",
-    "get_tasks": "Checking your tasks…",
+# What the page says while a look-up runs, and after it.
+_STEPS = {
+    "list_emails": ("Looking through your mail", "Looked through your mail"),
+    "search_emails": ("Searching your mail", "Searched your mail"),
+    "read_emails": ("Reading emails", "Read emails"),
+    "read_conversation": ("Reading a conversation", "Read a conversation"),
+    "get_tasks": ("Checking your tasks", "Checked your tasks"),
 }
 _DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today that take several look-ups, and that's the limit. "
                    "You can ask them again tomorrow. Questions about a single email still work.")
@@ -157,6 +157,17 @@ def _sse(data: dict) -> str:
     return f"data: {json.dumps(data)}\n\n"
 
 
+def _step(tool: str, words: str | None = None, emails: list | None = None) -> str:
+    """The status event for one look-up."""
+    now, done = _STEPS.get(tool, _STEPS["list_emails"])
+    if words:
+        now, done = f"Searching for “{words}”", f"Searched for “{words}”"
+    elif isinstance(emails, list):  # Claude can call a tool in a wrong way
+        count = f"{len(emails)} email{'' if len(emails) == 1 else 's'}"
+        now, done = f"Reading {count}", f"Read {count}"
+    return _sse({"type": "status", "text": now, "done": done})
+
+
 async def chat_stream(db, req: ChatRequest, session_id: str):
     """SSE generator: meta event → token events → done event, or an error event at any point."""
     try:
@@ -184,7 +195,8 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
     async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id):
         if event["type"] == "tools":
             ids = []
-            yield _sse({"type": "status", "text": _DOING.get(event["calls"][0]["name"], _DOING["list_emails"])})
+            for call in event["calls"]:
+                yield _step(call["name"], call["input"].get("words"), call["input"].get("numbers"))
         elif event["type"] == "list":
             mode, ids, total = "find", event["ids"], event["count"]
         else:
@@ -288,6 +300,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             if not tid:
                 # After an answer, "is it coming today?" can need another email about the same order.
                 # After a list, "the onsite one" describes one of the emails in it.
+                yield _step("search_emails")
                 sr = await search.semantic_search(db, query_text, session_id, req.top_k, filters=filters, intent=intent,
                                                   within=None if discussed else shown_ids, discussed=discussed)
                 candidates = list(sr.get("results") or [])
@@ -311,6 +324,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
 
     # Everything else is a new search.
     if not preloaded_email and not summarize_shown:
+        yield _step("search_emails")
         sr = await search.semantic_search(db, query_text, session_id, req.top_k,
                                           history=history, filters=filters, intent=intent)
         candidates = list(sr.get("results") or [])
@@ -345,6 +359,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from."})
             yield _sse({"type": "done"})
             return
+        yield _step("read_emails", emails=evidence)
         fitted = await fit_evidence(db, question, evidence)
         logger.info("rag_context mode=%s emails=%s stored_chars=%s sent_chars=%s", mode, len(fitted),
                     sum(len(e.get("body") or "") for e in evidence), sum(len(e["body"]) for e in fitted))
@@ -360,6 +375,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         if not one and not summarize_shown and (req.active_email_id or "").strip():
             one = await search.fetch_email_doc(db, session_id, req.active_email_id.strip(), connected_accounts)
         emails_to_summarize = [one] if one else candidates[:5]
+        yield _step("read_emails", emails=emails_to_summarize)
         enriched = []
         for e in emails_to_summarize:
             if not e.get("body"):

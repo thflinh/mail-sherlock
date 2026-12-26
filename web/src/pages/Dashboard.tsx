@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
-import iconUrl from "../assets/icon.png";
 import type { EmailDetail } from "../types";
 import { createEvent, deleteEvent, getEvents, type CalendarEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
 import ChatPanel from "../components/ChatPanel";
+import HistoryPanel from "../components/HistoryPanel";
+import NavBar from "../components/NavBar";
 import TodayPanel from "../components/TodayPanel";
 import { formatEmailDate, parseLocalDate, toLocalDateStr } from "../dates";
 import { initials, useChat } from "../useChat";
@@ -23,16 +24,6 @@ function greetingForHour(): string {
   if (h < 12) return "Good morning";
   if (h < 17) return "Good afternoon";
   return "Good evening";
-}
-
-function formatRelativeTime(d: Date): string {
-  const sec = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (sec < 45) return "just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return d.toLocaleDateString();
 }
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -54,10 +45,10 @@ export default function Dashboard() {
   const [openEmailId, setOpenEmailId] = useState<string | null>(null);
   const [readerEmail, setReaderEmail] = useState<EmailDetail | null>(null);
   const [readerLoading, setReaderLoading] = useState(false);
-  const [avatarOpen, setAvatarOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const [gmailEmail, setGmailEmail] = useState<string | null>(null);
+  const [gmailName, setGmailName] = useState(""); // stays empty until an email the user sent is synced
   const signedInAsRef = useRef<string | null>(null);
   const [emailCount, setEmailCount] = useState(0);
   const [statusLoaded, setStatusLoaded] = useState(false);
@@ -95,6 +86,7 @@ export default function Dashboard() {
   function applyStatusPayload(d: {
     accounts?: string[];
     gmailAuthEmail?: string | null;
+    name?: string;
     emailCount?: number;
     syncing?: boolean;
     lastSyncedAt?: number | null;
@@ -114,6 +106,7 @@ export default function Dashboard() {
     signedInAsRef.current = primary;
     localStorage.setItem(SIGNED_IN_AS_KEY, primary);
     setGmailEmail(primary);
+    setGmailName(d.name ?? "");
     setEmailCount(d.emailCount ?? 0);
     setSyncing(d.syncing ?? false);
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
@@ -182,7 +175,7 @@ export default function Dashboard() {
   }, [showAddEventModal, selectedDate]);
 
   const primaryEmail = gmailEmail;
-  const chat = useChat({ statusLoaded, primaryEmail, setGmailEmail, openEmailId, setOpenEmailId, showChat: () => setMainView("chat") });
+  const chat = useChat({ statusLoaded, setGmailEmail, openEmailId, showChat: () => setMainView("chat") });
 
   // Fetch full email when a result card is clicked
   useEffect(() => {
@@ -252,12 +245,10 @@ export default function Dashboard() {
   }
 
   async function handleSignOut() {
-    setAvatarOpen(false);
     await signOut().catch(() => window.alert("Couldn't sign you out. Check your connection and try again."));
   }
 
   async function handleDeleteMyData() {
-    setAvatarOpen(false);
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
       "This deletes your synced emails, tasks, chats, and calendar events from Mail Sherlock, and signs you out everywhere. " +
@@ -275,23 +266,20 @@ export default function Dashboard() {
     }
   }
 
-  const userInitials = primaryEmail ? initials(primaryEmail) : "?";
-  const firstName = primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : "there";
+  const userInitials = primaryEmail ? initials(gmailName || primaryEmail) : "?";
+  const firstName = gmailName.split(" ")[0] || (primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : "there");
   const topbarLine = (() => {
     if (!primaryEmail) return "Connect Gmail to get started";
     if (syncNeedsReauth) return "Google access expired · Reconnect Gmail to sync new mail";
     if (emailCount === 0 && !syncDone)
-      return `${primaryEmail} · ${syncing ? "Syncing your inbox…" : "Sync your inbox to index emails"}`;
+      return syncing ? "Syncing your inbox…" : "Sync your inbox to index emails";
     const parts = [`${emailCount.toLocaleString()} emails indexed`];
-    if (syncing) parts.push("Syncing…");
-    else if (lastSyncedAt) parts.push(`Last synced ${formatRelativeTime(lastSyncedAt)}`);
     if (!syncing && syncFailed > 0) parts.push(`${syncFailed} couldn't be downloaded`);
     return parts.join(" · ");
   })();
 
   const canSearch = statusLoaded && !!primaryEmail;
   const sidebarPanelLabel = sidebarTab === "calendar" ? "Calendar" : "History";
-  const accountPillLabel = primaryEmail ?? "No account connected";
   const parsedCalendarEvents = calendarEvents
     .map((e) => ({ ...e, dateObj: parseLocalDate(e.date) }))
     .filter((e) => !isNaN(e.dateObj.getTime()));
@@ -312,128 +300,10 @@ export default function Dashboard() {
 
   return (
     <div className="db">
-      <nav className="db-nav">
-        <button type="button" className="db-logo db-logo-btn" onClick={() => chat.clearChat()}>
-          <div className="db-logo-mark">
-            <img src={iconUrl} alt="" width={48} height={48} style={{ objectFit: "contain" }} />
-          </div>
-          <span className="db-logo-wordmark">Mail Sherlock</span>
-        </button>
-        <div className="db-account-pill">
-          <span className="db-account-pill-dot" />
-          <span className="db-account-pill-text">{accountPillLabel}</span>
-        </div>
-        <div className="db-nav-right">
-          <button
-            type="button"
-            className="db-hamburger"
-            onClick={() => setMobileDrawerOpen((o) => !o)}
-            aria-label="Open panel"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
-            </svg>
-          </button>
-          {primaryEmail && syncNeedsReauth && (
-            <button
-              type="button"
-              className="db-sync-nav-btn is-err"
-              onClick={() => (window.location.href = "/auth/login")}
-            >
-              <span className="db-sync-nav-err">!</span>
-              Reconnect Gmail
-            </button>
-          )}
-          {primaryEmail && !syncNeedsReauth && (
-            <button
-              type="button"
-              className={`db-sync-nav-btn${syncing ? " is-syncing" : syncDone ? " is-done" : syncError ? " is-err" : ""}`}
-              onClick={handleSync}
-              disabled={syncing}
-              title={syncError ? `Sync failed: ${syncError}` : syncDone ? "Synced — click to re-sync" : "Sync inbox"}
-            >
-              {syncing ? (
-                <>
-                  <span className="db-sync-nav-spin" />
-                  <span className="db-sync-nav-label">Syncing…</span>
-                </>
-              ) : syncDone ? (
-                <>
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden>
-                    <path d="M1.5 5.5l3 3 5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  <span className="db-sync-nav-label">Synced</span>
-                </>
-              ) : syncError ? (
-                <>
-                  <span className="db-sync-nav-err">!</span>
-                  <span className="db-sync-nav-label">Sync</span>
-                </>
-              ) : (
-                <>
-                  <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden>
-                    <path d="M9.5 5.5A4 4 0 1 1 7 2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/>
-                    <path d="M7 1v3h3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                  </svg>
-                  <span className="db-sync-nav-label">Sync</span>
-                </>
-              )}
-            </button>
-          )}
-          <button type="button" className="db-new-conv" onClick={() => { chat.clearChat(); setMainView("chat"); }}>
-            New chat
-          </button>
-          <button
-            type="button"
-            className="db-help-btn"
-            onClick={() => { setOnboardStep(0); setShowOnboard(true); }}
-            title="How to use Mail Sherlock"
-            aria-label="Help"
-          >
-            ?
-          </button>
-          <div className="db-avatar-wrap">
-            <button
-              type="button"
-              className="db-avatar"
-              onClick={() => setAvatarOpen((o) => !o)}
-              aria-label="Account menu"
-            >
-              {userInitials}
-            </button>
-            {avatarOpen && (
-              <div className="db-avatar-menu" onMouseLeave={() => setAvatarOpen(false)}>
-                <div className="db-avatar-menu-h">Signed in</div>
-                <div className="db-avatar-email" title={accountPillLabel}>
-                  {accountPillLabel}
-                </div>
-                <div className="db-avatar-divider" />
-                <button
-                  type="button"
-                  className="db-avatar-item db-avatar-signout"
-                  onClick={handleSignOut}
-                >
-                  <span className="db-avatar-item-icon">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M5.5 2.2H3.4c-.6 0-1 .4-1 1v7.6c0 .6.4 1 1 1h2.1" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                      <path d="M8 4.5l2.6 2.5L8 9.5M10.4 7H5.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                  Sign out
-                </button>
-                <button type="button" className="db-avatar-item db-avatar-signout" onClick={handleDeleteMyData}>
-                  <span className="db-avatar-item-icon">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M2.5 3.8h9M5.5 3.8V2.4h3v1.4M3.6 3.8l.5 7.8h5.8l.5-7.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </span>
-                  Disconnect and delete my data
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
+      <NavBar name={gmailName} email={primaryEmail} initials={userInitials} syncing={syncing} syncProblem={syncProblem} lastSyncedAt={lastSyncedAt}
+        onSync={handleSync} onHome={() => chat.clearChat()} onNewChat={() => { chat.clearChat(); setMainView("chat"); }}
+        onPanel={() => setMobileDrawerOpen((o) => !o)} onHelp={() => { setOnboardStep(0); setShowOnboard(true); }}
+        onSignOut={handleSignOut} onDeleteMyData={handleDeleteMyData} />
 
       <div className="db-layout">
         {mobileDrawerOpen && <div className="db-sidebar-backdrop" onClick={() => setMobileDrawerOpen(false)} />}
@@ -550,39 +420,7 @@ export default function Dashboard() {
               </button>
             </div>
           )}
-          {sidebarTab === "history" && (
-            <div className="db-sidebar-panel">
-              <div className="db-side-history-group">Recent</div>
-              {chat.conversationList.length === 0 && <div className="db-side-empty">No conversations yet</div>}
-              {chat.conversationList.map((conv) => {
-                const isActive = conv.id === chat.activeConvId;
-                const label = conv.title || "New conversation";
-                return (
-                  <div key={conv.id} className="db-side-conv-wrap">
-                    <button
-                      type="button"
-                      className={`db-side-item${isActive ? " active" : ""}`}
-                      onClick={() => chat.openConversation(conv.id).then(() => setMobileDrawerOpen(false)).catch(() => {})}
-                    >
-                      <div className="db-side-item-title">{label.slice(0, 52)}</div>
-                      <div className="db-side-item-meta">{conv.updated_at ? new Date(conv.updated_at).toLocaleDateString() : ""}</div>
-                    </button>
-                    <button
-                      type="button"
-                      className="db-side-conv-del"
-                      onClick={(e) => { e.stopPropagation(); chat.deleteConversation(conv.id); }}
-                      aria-label="Delete conversation"
-                      title="Delete conversation"
-                    >
-                      <svg width="11" height="11" viewBox="0 0 11 11" fill="none" aria-hidden>
-                        <path d="M1.5 3h8M4 3V2h3v1M4.5 5v3.5M6.5 5v3.5M2.5 3l.5 6h5l.5-6" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {sidebarTab === "history" && <HistoryPanel chat={chat} onOpen={() => setMobileDrawerOpen(false)} />}
         </aside>
 
         <main className="db-main">
@@ -606,7 +444,7 @@ export default function Dashboard() {
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
           <ChatPanel chat={chat} showMessages={mainView === "chat"} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
-            canSearch={canSearch} userInitials={userInitials} />
+            canSearch={canSearch} />
         </main>
 
         {/* ── Email Reader Panel ── */}
@@ -783,7 +621,7 @@ export default function Dashboard() {
                   </div>
                   <h3 className="db-onboard-slide-title">Sign out</h3>
                   <p className="db-onboard-slide-desc">
-                    Click your avatar in the <strong>top-right corner</strong> to open the account menu, then choose <strong>Sign out</strong>.
+                    Click your stamp in the <strong>top-right corner</strong> to open the account menu, then choose <strong>Sign out</strong>.
                   </p>
                   <div className="db-onboard-signout-hint">
                     <div className="db-onboard-hint-avatar">{userInitials}</div>

@@ -8,53 +8,93 @@
 }
 
 /* ── Nav ───────────────────────────────────────── */
+/* The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
+.db { --nav: 84px; }
 .db-nav {
-  background: var(--surface);
-  border-bottom: 0.5px solid var(--border);
-  padding: 13px 28px;
+  position: relative;
+  z-index: 320; /* above the drawer and the reader of a phone, so that its edge and menu stay whole */
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  position: relative;
-  z-index: 100;
+  gap: 16px;
+  height: var(--nav);
+  padding: 0 28px 0 20px;
+  background: var(--ink);
+  color: #fff;
 }
+/* The lower edge is torn off like a row of stamps. */
+.db-nav::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 7px;
+  margin-top: -1px;
+  background: radial-gradient(circle 4.5px at 50% 100%, transparent 94%, var(--ink)) 0 0 / 14px 7px repeat-x;
+  pointer-events: none;
+}
+.db-nav button { border: none; background: transparent; color: inherit; }
+.db-nav > button, .db-account > button { display: flex; align-items: center; flex-shrink: 0; transition: background 0.2s, color 0.2s, translate 0.35s var(--spring); }
 
-.db-nav-left  { display: flex; align-items: center; gap: 24px; }
-.db-nav-right { display: flex; align-items: center; gap: 10px; }
+.db-brand { gap: 14px; font-family: var(--serif); font-size: 37px; line-height: 1; letter-spacing: -0.6px; white-space: nowrap; }
+.db-brand em { color: #cdb0f0; }
+.db-brand .db-sherlock { width: 62px; height: 62px; margin: 0; border-radius: 50%; background: radial-gradient(circle, var(--bg) 25px, transparent 25.5px); transition: rotate 0.45s var(--spring); }
+.db-brand .db-sherlock svg:not(.ring) { width: 38px; height: 38px; }
+.db-brand:hover .db-sherlock { rotate: -12deg; }
 
-.db-logo {
+.db-nav > .db-sync { flex: 0 1 auto; min-width: 0; gap: 12px; margin-left: auto; font-family: var(--serif); font-size: 24px; line-height: 1; white-space: nowrap; color: #e6daf7; }
+.db-sync .db-postmark { width: 56px; height: 56px; transition: rotate 0.45s var(--spring); }
+.db-sync .db-postmark circle { stroke-width: 3; }
+.db-sync .db-postmark circle + circle { display: none; }
+.db-sync .db-postmark text { font-size: 12.5px; }
+.db-sync .db-postmark .big { font-size: 31px; }
+.db-sync .db-waves { width: 96px; flex: 0 1 96px; opacity: 0.6; }
+.db-sync:hover:enabled { color: #fff; }
+.db-sync:hover:enabled .db-postmark { rotate: 14deg; }
+.db-sync.problem { color: #ffc2c2; }
+.db-sync b { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid; border-radius: 50%; font: 700 17px "Plus Jakarta Sans", sans-serif; }
+
+.db-nav > .db-new-chat { gap: 9px; height: 48px; padding: 0 22px 0 18px; border-radius: 999px; background: #fff; color: var(--ink); font-size: 16px; font-weight: 600; }
+.db-new-chat:hover { background: var(--accent-soft); translate: 0 -2px; }
+.db-new-chat svg { transition: rotate 0.45s var(--spring); }
+.db-new-chat:hover svg { rotate: -16deg; }
+
+.db-account { position: relative; }
+.db-account > button { gap: 12px; font-size: 16px; font-weight: 600; }
+.db-account-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Holes on a grid of 8px; the filled middle covers all but the ones on the edge. */
+.db-stamp {
+  width: 48px;
+  height: 56px;
+  padding: 6px;
+  background: #fff;
+  mask: linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px) no-repeat, radial-gradient(circle, transparent 2.3px, #000 2.7px) -4px -4px / 8px 8px;
+  rotate: 4deg;
+  transition: rotate 0.45s var(--spring), scale 0.45s var(--spring);
+}
+.db-stamp b { display: grid; place-items: center; height: 100%; background: var(--accent-soft); color: var(--ink); font-family: var(--serif); font-size: 23px; font-weight: 400; line-height: 1; }
+.db-account > button:hover .db-stamp, .db-account > button[aria-expanded="true"] .db-stamp { rotate: -5deg; scale: 1.08; }
+
+.db-account-menu {
+  position: absolute;
+  top: calc(100% + 18px);
+  right: 0;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  font-weight: 600;
-  font-size: 28px;
+  flex-direction: column;
+  width: 300px;
+  padding: 22px 12px 12px;
+  border-radius: 28px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 24px 48px -18px rgba(61, 42, 92, 0.4);
   color: var(--text);
-  white-space: nowrap;
+  transform-origin: 90% 0;
+  animation: db-popup-in 0.28s var(--spring) both;
 }
-
-.db-logo-mark {
-  width: 52px;
-  height: 52px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-}
-
-.db-nav-links { display: flex; gap: 2px; }
-
-.db-nav-link {
-  font-size: 15px;
-  color: var(--muted);
-  padding: 5px 11px;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: color 0.15s, background 0.15s;
-}
-.db-nav-link:hover { background: var(--bg); color: var(--primary); }
-.db-nav-link.active { color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.db-account-menu strong { padding: 0 14px; font-family: var(--serif); font-size: 28px; font-weight: 400; line-height: 1.1; color: var(--ink); overflow-wrap: anywhere; }
+.db-account-menu small { padding: 4px 14px 14px; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.db-account-menu button { padding: 11px 14px; border-radius: 16px; text-align: left; font-size: 15.5px; font-weight: 500; transition: background 0.15s; }
+.db-account-menu button:hover { background: var(--primary-soft); }
+.db-account-menu .danger { color: #a32d2d; }
+.db-account-menu .danger:hover { background: #fbeaea; }
 
 .db-btn-connect {
   font-size: 15px;
@@ -89,21 +129,6 @@
 .db-btn-add-mailbox:hover {
   background: var(--primary-soft);
   border-color: var(--primary);
-}
-
-.db-avatar {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: var(--accent-soft);
-  color: #72243E;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  border: none;
 }
 
 /* ── Layout ────────────────────────────────────── */
@@ -391,300 +416,201 @@
   max-width: 52rem;
 }
 
-.db-new-conv {
-  font-size: 14px;
-  color: var(--muted2);
-  background: transparent;
-  border: 0.5px solid var(--border2);
-  padding: 6px 14px;
-  border-radius: 22px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.db-new-conv:hover {
-  color: var(--primary);
-  border-color: var(--accent);
-  background: var(--surface);
-}
-
-/* ── Chat scroll area ──────────────────────────── */
+/* ── Chat ──────────────────────────────────────── */
+/* A question, and a letter that answers it. */
 .db-chat-area {
   flex: 1;
   overflow-y: auto;
   min-height: 0;
-  padding: 12px 32px 0;
+  padding: 14px 32px 12px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
+  container-type: inline-size;
 }
+.db-chat-area > * { width: 100%; max-width: 860px; margin-inline: auto; flex-shrink: 0; }
 
-.db-msg-row {
-  animation: db-rise 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-  display: flex;
-  gap: 10px;
-  align-items: flex-end;
-}
-.db-msg-row.user {
-  flex-direction: row-reverse;
-}
-
-.db-msg-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-.db-msg-avatar.ai-av {
-  background: var(--primary-soft);
-  color: #534ab7;
-}
-.db-msg-avatar.user-av {
-  background: var(--accent-soft);
-  color: #72243e;
-}
-
-.db-bubble {
-  max-width: 72%;
-  padding: 15px 20px;
-  border-radius: 24px;
-  font-size: 16px;
-  line-height: 1.55;
-}
-.db-bubble.ai {
-  background: var(--surface);
-  border: 0.5px solid var(--border);
-  color: var(--text);
-  border-radius: 24px 24px 24px 4px;
-}
-.db-bubble.user {
-  background: var(--primary);
+.db-chat-area > .db-question {
+  width: fit-content;
+  max-width: min(76%, 640px);
+  margin-right: max(0px, (100% - 860px) / 2);
+  padding: 13px 24px;
+  border-radius: 28px 28px 8px 28px;
+  background: var(--ink);
   color: #fff;
-  border-radius: 24px 24px 4px 24px;
-}
-.db-bubble > span {
-  white-space: pre-wrap;
-}
-.db-bubble > .db-status {
-  color: var(--muted);
-  font-style: italic;
-}
-.db-bubble-ts {
-  font-size: 13px;
-  color: var(--muted2);
-  margin-top: 6px;
-}
-.db-bubble.user .db-bubble-ts {
-  color: rgba(255, 255, 255, 0.55);
-}
-
-/* ── Result cards in AI bubble ─────────────────── */
-.db-rc-list {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 10px;
-}
-.db-rc-count {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text2);
-}
-
-.db-rc {
-  display: block;
-  background: var(--bg);
-  border: 0.5px solid #edd8ef;
-  border-radius: 16px;
-  padding: 10px 12px;
-  cursor: pointer;
-  transition: border-color 0.15s;
-  text-decoration: none;
-  color: inherit;
-}
-.db-rc:hover {
-  border-color: var(--primary);
-}
-
-.db-rc-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 3px;
-}
-.db-rc-from {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text);
-}
-.db-rc-date {
-  font-size: 12px;
-  color: var(--muted2);
-}
-.db-rc-subj {
-  font-size: 14px;
-  color: var(--text2);
-  margin-bottom: 3px;
-}
-.db-rc-snip {
-  font-size: 13px;
-  color: var(--muted2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-/* Up to four lines of the text a reply quotes from the email. */
-.db-rc-quote {
-  font-family: var(--serif);
   font-size: 18px;
-  line-height: 1.35;
-  color: var(--muted);
-  font-style: italic;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-.db-cite {
-  display: inline-block;
-  min-width: 15px;
-  padding: 0 4px;
-  margin: 0 2px;
-  border: none;
-  border-radius: 12px;
-  background: var(--primary-soft);
-  color: #534ab7;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
-  line-height: 15px;
-  text-align: center;
-  vertical-align: 1px;
+
+.db-reply { display: flex; align-items: flex-start; gap: 16px; }
+
+.db-sherlock { position: relative; display: grid; place-items: center; width: 76px; height: 76px; margin-top: 6px; flex-shrink: 0; }
+.db-sherlock svg { width: 56px; height: 56px; overflow: visible; }
+.db-sherlock .ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-dasharray: 7 5.25; }
+.db-sherlock .eyes { transform-box: fill-box; transform-origin: center; animation: db-blink 5s infinite; }
+.db-sherlock .head { transform-origin: 32px 56px; }
+.db-sherlock .glass { opacity: 0; }
+.db-sherlock.busy .ring { stroke: var(--primary); animation: db-spin 5s linear infinite; }
+.db-sherlock.busy .head { animation: db-nod 2.4s ease-in-out infinite; }
+.db-sherlock.busy .glass { opacity: 1; animation: db-look 2.4s ease-in-out infinite; }
+
+/* The steps while Sherlock works. */
+.db-steps { list-style: none; flex: 1; min-width: 0; padding: 12px 0 0 8px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; color: var(--muted); }
+.db-steps .now { display: flex; align-items: center; gap: 18px; font-family: var(--serif); font-size: 30px; line-height: 1.25; letter-spacing: -0.4px; color: var(--ink); animation: db-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-steps .now .db-waves { max-width: 260px; min-width: 60px; color: var(--primary); opacity: 0.55; }
+.db-steps li > span { min-width: 0; overflow-wrap: anywhere; }
+.db-tick { width: 16px; height: 16px; margin-right: 10px; vertical-align: -3px; fill: none; stroke: var(--primary); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.db-steps .db-tick path { stroke-dasharray: 16; animation: db-draw 0.4s 0.05s ease-out both; }
+
+.db-letter-space { flex: 1; min-width: 0; perspective: 1400px; }
+.db-letter {
+  padding: 30px 34px 20px;
+  border-radius: 32px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border), 0 22px 44px -26px rgba(61, 42, 92, 0.32);
+  font-family: var(--letter);
+  font-size: 20px;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
-button.db-cite {
-  cursor: pointer;
+.db-letter button { font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+/* The postmark is the time of the reply. Its place is kept free until the reply is complete. */
+.db-letter-mark { float: right; width: 84px; height: 84px; margin: -8px -10px 6px 20px; color: var(--primary); }
+.db-letter-mark .db-postmark { width: 100%; height: 100%; }
+.db-letter h2 { padding-top: 12px; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.08; letter-spacing: -0.7px; color: var(--ink); text-wrap: balance; }
+.db-letter h2.long { padding-top: 6px; font-size: 32px; line-height: 1.14; letter-spacing: -0.4px; }
+.db-letter h2 strong { font-weight: 400; }
+.db-letter-body.below { clear: both; }
+.db-letter-body > p { margin-top: 10px; max-width: 34em; }
+.db-letter-body > p:first-child { margin-top: 0; }
+.db-letter h3 { margin-top: 20px; font-family: var(--serif); font-size: 27px; font-weight: 400; line-height: 1.15; color: var(--ink); }
+.db-letter strong { font-weight: 600; color: var(--ink); }
+.db-letter-note { font-size: 18px; color: var(--muted); }
+
+.db-letter-item { display: flex; align-items: center; gap: 12px; padding: 13px 0; }
+.db-letter-item + .db-letter-item, .db-mails li + li { border-top: 1px solid var(--border); }
+.db-letter-item p { flex: 1; min-width: 0; }
+.db-letter-number { align-self: flex-start; min-width: 20px; font-family: var(--serif); font-size: 25px; line-height: 1.2; color: var(--primary); }
+
+/* The button that opens an email. The envelope opens when the pointer is on it. */
+.db-open { display: grid; place-items: center; width: 46px; height: 46px; flex-shrink: 0; border: none; border-radius: 50%; background: var(--primary-soft); color: var(--ink); transition: background 0.2s, color 0.2s, transform 0.35s var(--spring); }
+.db-envelope { width: 23px; height: 23px; overflow: visible; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.db-envelope .paper { opacity: 0; transform: translateY(5px); transition: transform 0.35s var(--spring), opacity 0.15s; }
+.db-envelope .flap { transform-origin: 12px 9.3px; transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+button:is(:hover, [aria-pressed="true"]) .flap { transform: scaleY(-0.9); }
+button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
+.db-open:hover, .db-open[aria-pressed="true"], button:is(:hover, [aria-pressed="true"]) > .db-open { background: var(--ink); color: #fff; }
+.db-open:hover, button:hover > .db-open { transform: scale(1.1) rotate(-6deg); }
+
+.db-sources { display: flex; flex-wrap: wrap; gap: 10px; }
+.db-source { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; margin-top: 18px; padding: 11px 24px 11px 18px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 600; transition: background 0.2s, transform 0.35s var(--spring); }
+.db-source span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-source svg { flex-shrink: 0; }
+.db-source:hover, .db-source[aria-pressed="true"] { background: var(--primary-hover); }
+.db-source:hover { transform: translateY(-2px); }
+
+.db-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.db-filters button { padding: 7px 17px; border: none; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--border2); color: var(--ink); font-size: 15px; font-weight: 600; transition: background 0.2s, color 0.2s; }
+.db-filters button:hover { background: var(--primary-soft); }
+.db-filters button[aria-pressed="true"] { background: var(--ink); box-shadow: none; color: #fff; }
+
+.db-mails { list-style: none; margin-top: 8px; }
+.db-mails li { animation: db-rise 0.45s calc(var(--i) * 45ms) cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-mails li > button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 0; border: none; background: transparent; color: inherit; font-family: inherit; font-size: 20px; line-height: 1.35; text-align: left; }
+.db-mail-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.db-mail-text > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-mail-text > span { font-size: 18px; color: var(--text2); }
+.db-mails time { font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 14px; font-weight: 500; color: var(--muted); white-space: nowrap; }
+.db-clip { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; }
+.db-letter-more { padding: 8px 0 4px; border: none; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
+
+.db-letter footer { margin-top: 14px; font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 15px; color: var(--text2); }
+.db-letter footer button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 0; border: none; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
+.db-letter footer button svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; transition: rotate 0.3s; }
+.db-letter footer button[aria-expanded="true"] svg { rotate: 180deg; }
+.db-letter footer ol { list-style: none; padding: 4px 0 8px; display: flex; flex-direction: column; gap: 4px; animation: db-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* A new letter unfolds, its lines come in as they are written, and the postmark lands last. */
+.db-letter.live { transform-origin: 50% 0; animation: db-unfold 0.8s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-letter.live h2 { animation: db-ink 0.7s 0.2s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-letter.live .db-letter-body > * { animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+.db-asks { display: flex; flex-wrap: wrap; gap: 10px; }
+.db-asks button { padding: 9px 18px; border: 1.5px solid var(--accent); border-radius: 999px; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; transition: background 0.2s, border-color 0.2s, transform 0.35s var(--spring); }
+.db-asks button:enabled:hover { background: var(--surface); border-color: var(--primary); transform: translateY(-2px); }
+.db-asks button:disabled { opacity: 0.5; cursor: default; }
+.db-reply + .db-asks { margin: 16px 0 0 92px; animation: db-rise 0.4s 0.3s both; }
+
+.db-welcome { margin-block: auto; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; animation: db-rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-welcome .db-sherlock { width: 128px; height: 128px; }
+.db-welcome .db-sherlock svg:not(.ring) { width: 94px; height: 94px; }
+.db-welcome h2 { font-family: var(--serif); font-size: 44px; font-weight: 400; line-height: 1.1; letter-spacing: -0.8px; color: var(--ink); }
+.db-welcome .db-asks { justify-content: center; max-width: 620px; }
+.db-welcome .db-asks button { padding: 12px 22px; font-size: 16px; background: var(--surface); }
+
+@keyframes db-blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.1); } }
+@keyframes db-nod { 0%, 100% { transform: rotate(3deg); } 50% { transform: rotate(-3deg); } }
+@keyframes db-look { 0%, 100% { transform: none; } 50% { transform: translateX(-21px); } }
+@keyframes db-draw { from { stroke-dashoffset: 16; } }
+@keyframes db-unfold { from { opacity: 0; transform: rotateX(-82deg); background: #eadff5; } 55% { background: #f7f0fc; } }
+
+/* On a phone, or next to an open email, the avatar stands above its letter. */
+@container (max-width: 620px) {
+  .db-reply { flex-direction: column; gap: 8px; }
+  .db-reply:has(> .db-steps) { flex-direction: row; }
+  .db-sherlock { width: 54px; height: 54px; margin-top: 0; }
+  .db-sherlock svg { width: 39px; height: 39px; }
+  .db-steps { padding: 4px 0 0; }
+  .db-steps .now { font-size: 26px; gap: 12px; }
+  .db-letter-space { width: 100%; }
+  .db-letter { padding: 22px 20px 14px; border-radius: 28px; font-size: 19px; }
+  .db-letter-mark { width: 68px; height: 68px; margin: -4px -6px 4px 14px; }
+  .db-letter h2 { padding-top: 4px; font-size: 33px; }
+  .db-letter h2.long { padding-top: 0; font-size: 28px; }
+  .db-mails li > button { gap: 10px; font-size: 19px; }
+  .db-mail-text > span { font-size: 17px; }
+  .db-reply + .db-asks { margin-left: 0; }
+  .db-welcome h2 { font-size: 36px; }
 }
-button.db-cite:hover {
-  background: #ede5ff;
-}
-.db-rc-foot {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  flex-wrap: wrap;
-}
+
+/* The labels of an email, in the reader. */
 .db-rc-tag {
   font-size: 12px;
   padding: 2px 8px;
   border-radius: 10px;
 }
-.db-rc-acc {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  color: var(--muted2);
-}
-.db-rc-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-}
-
-/* ── Suggestion pills ──────────────────────────── */
-.db-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.db-sug {
-  background: var(--primary-soft);
-  color: #534ab7;
-  border: 0.5px solid var(--accent);
-  border-radius: 22px;
-  padding: 5px 12px;
-  font-size: 14px;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-.db-sug:hover {
-  background: #ede5ff;
-}
-
-/* ── Typing indicator ──────────────────────────── */
-.db-typing {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 12px 15px;
-}
-.db-tdot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #c8a8f0;
-  animation: db-bounce 0.9s infinite;
-}
-.db-tdot:nth-child(2) {
-  animation-delay: 0.15s;
-}
-.db-tdot:nth-child(3) {
-  animation-delay: 0.3s;
-}
-@keyframes db-bounce {
-  0%,
-  60%,
-  100% {
-    transform: translateY(0);
-  }
-  30% {
-    transform: translateY(-5px);
-  }
-}
 
 /* ── Bottom input bar ──────────────────────────── */
-.db-input-bar {
-  flex-shrink: 0;
-  padding: 16px 32px 20px;
-  border-top: 0.5px solid var(--border);
-  background: var(--surface);
-}
-
+.db-input-bar { flex-shrink: 0; padding: 12px 32px 18px; container-type: inline-size; }
+.db-input-bar > * { max-width: 860px; margin-inline: auto; }
 .db-input-wrap {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: var(--bg);
-  border: 1.5px solid var(--accent);
-  border-radius: 32px;
-  padding: 11px 12px 11px 24px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  padding: 10px 10px 10px 28px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border2), 0 18px 40px -24px rgba(61, 42, 92, 0.4);
+  transition: box-shadow 0.2s;
 }
-.db-input-wrap:focus-within {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 5px var(--primary-soft);
-}
+.db-input-wrap:focus-within { box-shadow: 0 0 0 2px var(--primary), 0 0 0 8px var(--primary-soft); }
 .db-input-wrap input {
   flex: 1;
   min-width: 0;
   border: none;
-  background: transparent;
-  font-size: 17px;
-  font-family: inherit;
-  color: var(--text);
   outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 500;
 }
-.db-input-wrap input::placeholder {
-  color: var(--muted2);
-}
+.db-input-wrap input::placeholder { color: var(--muted); }
 
 .db-mic-btn {
   background: transparent;
@@ -702,68 +628,35 @@ button.db-cite:hover {
 }
 
 .db-send-btn {
-  background: var(--primary);
-  color: #fff;
-  border: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background 0.15s, transform 0.3s var(--spring);
-}
-.db-send-btn:hover:not(:disabled) {
-  background: var(--primary-hover);
-  transform: scale(1.08) rotate(-8deg);
-}
-.db-send-btn:disabled {
-  background: #cbb4e8;
-  cursor: not-allowed;
-}
-
-.db-reading-banner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  color: #534ab7;
-  background: var(--primary-soft);
-  border: 0.5px solid var(--accent);
-  border-radius: 12px;
-  padding: 5px 10px;
-  margin-bottom: 8px;
-  overflow: hidden;
-}
-.db-reading-banner strong {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: min(320px, 50vw);
-  display: inline-block;
-  vertical-align: bottom;
-}
-.db-reading-banner-close {
-  margin-left: auto;
-  background: none;
+  width: 50px;
+  height: 50px;
   border: none;
-  color: var(--muted2);
-  cursor: pointer;
-  font-size: 18px;
-  line-height: 1;
-  padding: 0 2px;
-  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  transition: background 0.2s, transform 0.35s var(--spring);
 }
-.db-reading-banner-close:hover { color: #534ab7; }
+.db-send-btn:enabled:hover { background: var(--primary); transform: rotate(-12deg) scale(1.06); }
+.db-send-btn:disabled { background: #b9aecb; cursor: not-allowed; }
+
+.db-reading { display: flex; align-items: center; gap: 10px 12px; padding: 0 10px 12px 28px; font-size: 16px; color: var(--text2); animation: db-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-reading > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-reading strong { font-weight: 600; color: var(--ink); }
+.db-reading-close { order: 1; flex-shrink: 0; width: 32px; height: 32px; padding-bottom: 3px; border: none; border-radius: 50%; background: transparent; color: var(--muted); font-size: 24px; line-height: 1; transition: background 0.2s, transform 0.35s var(--spring); }
+.db-reading-close:hover { background: var(--primary-soft); transform: rotate(90deg); }
+.db-reading .db-asks { flex-shrink: 0; gap: 8px; }
+@container (max-width: 520px) { .db-reading { flex-wrap: wrap; } .db-reading .db-asks { order: 2; width: 100%; } }
+.db-reading .db-asks button { padding: 5px 15px; font-size: 14px; }
 
 .db-input-hint {
   font-size: 13px;
-  color: var(--muted2);
+  color: var(--muted);
   text-align: center;
-  margin-top: 7px;
+  margin-top: 8px;
   line-height: 1.4;
   padding: 0 8px;
 }
@@ -1115,92 +1008,6 @@ button.db-cite:hover {
   color: var(--muted2);
 }
 
-/* ── Avatar dropdown ───────────────────────────── */
-.db-avatar-wrap {
-  position: relative;
-}
-
-.db-avatar-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  background: var(--surface);
-  border: 0.5px solid var(--border);
-  border-radius: 16px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
-  min-width: 220px;
-  max-width: min(320px, calc(100vw - 32px));
-  z-index: 200;
-  overflow: hidden;
-}
-
-.db-avatar-menu-h {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted2);
-  padding: 10px 14px 4px;
-}
-
-.db-avatar-email {
-  font-size: 14px;
-  color: var(--text);
-  padding: 4px 14px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-}
-.db-avatar-email-empty {
-  color: var(--muted2);
-  font-style: italic;
-}
-
-.db-avatar-divider {
-  height: 0.5px;
-  background: var(--border);
-  margin: 6px 0 0;
-}
-
-.db-avatar-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  text-align: left;
-  padding: 9px 14px;
-  font-size: 15px;
-  color: var(--text);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: background 0.13s;
-}
-.db-avatar-item:hover { background: var(--bg); }
-.db-avatar-item-icon {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted2);
-  flex-shrink: 0;
-}
-
-.db-avatar-signout { color: #DC2626; }
-.db-avatar-signout:hover { background: #FEF2F2; }
-
-/* ── Bubble footer (timestamp + star) ──────────── */
-.db-bubble-foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-}
-
 /* ── Star / bookmark button ────────────────────── */
 .db-star-btn {
   background: transparent;
@@ -1216,18 +1023,6 @@ button.db-cite:hover {
 }
 .db-star-btn:hover { color: #f5c842; }
 .db-star-btn.starred { color: #f5c842; }
-
-/* ── Open in Gmail label on cards ──────────────── */
-.db-rc-gmail-link {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
-  margin-left: auto;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.db-rc:hover .db-rc-gmail-link { opacity: 1; }
 
 /* ── Chip divider between account + option chips ── */
 .db-chip-divider {
@@ -1253,19 +1048,6 @@ button.db-cite:hover {
 .db-label-work     { background: rgba(15,110,86,0.10);  color: #0F6E56; }
 .db-label-school   { background: rgba(133,79,11,0.10);  color: #854F0B; }
 .db-label-unread   { background: rgba(155,114,207,0.08); color: #9B72CF; }
-
-/* ── Result card helpers ───────────────────────── */
-.db-rc-attach { font-size: 14px; }
-.db-rc-open-hint {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--primary);
-  margin-left: auto;
-}
-.db-rc.db-rc-open {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
 
 /* ── Email Reader Panel ────────────────────────── */
 .db-reader {
@@ -1452,47 +1234,9 @@ button.db-cite:hover {
 }
 
 /* Dashboard layout refresh */
-.db-logo-btn {
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-}
-.db-logo-wordmark {
-  font-family: var(--serif);
-  font-size: 32px;
-  font-weight: 400;
-  letter-spacing: -0.4px;
-  color: var(--ink);
-}
-.db-account-pill {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 420px;
-  border: 0.5px solid var(--border);
-  border-radius: 999px;
-  background: rgba(255,255,255,0.68);
-  backdrop-filter: blur(12px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 14px;
-  color: var(--text);
-  cursor: pointer;
-}
-.db-account-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: #34A853; flex-shrink: 0; }
-.db-account-pill-text {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 14px;
-}
-.db-account-pill-caret { color: var(--muted2); }
-
 /* Two columns: the icons, and the panel they open. */
 .db-sidebar {
-  width: 316px;
+  width: 344px;
   padding: 0;
   overflow: hidden;
   display: grid;
@@ -1520,7 +1264,7 @@ button.db-cite:hover {
 .db-sidebar-tabbtn.active svg { color: var(--primary); }
 .db-sidebar-tabbtn:hover { color: var(--primary); transform: scale(1.08); }
 .db-sidebar-tabbtn svg { width: 20px; height: 20px; }
-.db-sidebar-tablabel { font-family: var(--serif); font-size: 28px; line-height: 1.1; color: var(--ink); padding: 24px 16px 14px; }
+.db-sidebar-tablabel { font-family: var(--serif); font-size: 34px; line-height: 1; letter-spacing: -0.5px; color: var(--ink); padding: 24px 24px 18px; }
 .db-sidebar-panel { min-height: 0; overflow-y: auto; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 10px; animation: db-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .db-sidebar-panel > * { flex-shrink: 0; }
 .db-side-search {
@@ -1532,19 +1276,6 @@ button.db-cite:hover {
   font-size: 14px;
 }
 .db-side-list { display: flex; flex-direction: column; gap: 6px; }
-.db-side-item {
-  border: 0.5px solid var(--border);
-  background: var(--surface);
-  border-radius: 16px;
-  text-align: left;
-  padding: 12px 14px;
-  cursor: pointer;
-  transition: border-color 0.2s, transform 0.3s var(--spring);
-}
-.db-side-item:hover { border-color: var(--accent); transform: translateX(3px); }
-.db-side-item.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
-.db-side-item-title { font-size: 14px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.db-side-item-meta { font-size: 12px; color: var(--muted2); margin-top: 2px; }
 .db-side-empty, .db-side-empty-hero { font-size: 13px; color: var(--muted2); text-align: center; padding: 12px 8px; }
 
 .db-side-cal-head { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
@@ -1572,30 +1303,35 @@ button.db-cite:hover {
   cursor: pointer;
 }
 .db-side-event-bar { width: 3px; border-radius: 4px; flex-shrink: 0; }
-.db-side-conv-wrap {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  position: relative;
+
+/* History: the chats of a day are under its postmark, like the tasks in Today. */
+.db-history { display: flex; flex-direction: column; margin-bottom: 14px; }
+.db-history-head { display: flex; align-items: center; gap: 11px; padding: 0 8px 6px; color: var(--ink); }
+.db-history-head h3 { font-family: var(--serif); font-size: 24px; font-weight: 400; line-height: 1; }
+.db-history-head .db-postmark { width: 50px; height: 50px; }
+.db-history-head .db-postmark circle { stroke-width: 3; }
+.db-history-head .db-postmark circle + circle { display: none; }
+.db-history-head .db-postmark text { font-size: 12.5px; }
+.db-history-head .db-postmark .big { font-size: 33px; }
+.db-history-head .db-waves { opacity: 0.28; }
+.db-history-item { position: relative; border-radius: 20px; transition: background 0.2s, translate 0.35s var(--spring); }
+.db-history-item:hover { background: var(--bg); translate: 4px 0; }
+.db-history-item > button { border: none; background: transparent; color: var(--text); }
+.db-history-item > button:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border-radius: 20px; text-align: left; font-size: 15.5px; font-weight: 500; line-height: 1.4; }
+.db-history-item span { min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.db-history-item small { flex-shrink: 0; font-size: 12.5px; color: var(--muted); transition: opacity 0.15s; }
+.db-history-item.active { background: var(--ink); }
+.db-history-item.active > button { color: #fff; }
+.db-history-item.active small { color: #cfc3e2; }
+/* The × takes the place of the time. */
+.db-history-item > .db-history-del { position: absolute; top: 6px; right: 8px; width: 30px; height: 30px; padding-bottom: 3px; border-radius: 50%; font-size: 22px; line-height: 1; opacity: 0; transition: opacity 0.15s, background 0.2s, color 0.2s, transform 0.35s var(--spring); }
+.db-history-item > .db-history-del:hover { background: #fbeaea; color: #a32d2d; transform: rotate(90deg); }
+.db-history-item:is(:hover, :focus-within) .db-history-del { opacity: 1; }
+.db-history-item:is(:hover, :focus-within) small { opacity: 0; }
+@media (hover: none) {
+  .db-history-item .db-history-del { opacity: 1; }
+  .db-history-item small { opacity: 0; }
 }
-.db-side-conv-wrap .db-side-item { flex: 1; min-width: 0; }
-.db-side-conv-del {
-  flex-shrink: 0;
-  width: 26px;
-  border: none;
-  background: transparent;
-  color: var(--muted2);
-  border-radius: 12px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.13s, background 0.13s, color 0.13s;
-}
-.db-side-conv-wrap:hover .db-side-conv-del { opacity: 1; }
-.db-side-conv-del:hover { background: rgba(163, 45, 45, 0.08); color: #a32d2d; }
-@media (hover: none) { .db-side-conv-del { opacity: 1; } }
 
 .db-side-event-wrap {
   display: flex;
@@ -1625,7 +1361,6 @@ button.db-cite:hover {
 .db-side-event-main { display: flex; flex-direction: column; }
 .db-side-event-main strong { font-size: 13px; font-weight: 600; color: var(--text); }
 .db-side-event-main small { font-size: 12px; color: var(--muted2); }
-.db-side-history-group { font-size: 12px; font-weight: 700; color: var(--muted2); text-transform: uppercase; }
 
 /* ── Chat | Today ──────────────────────────────── */
 .db-view-tabs {
@@ -1681,6 +1416,7 @@ button.db-cite:hover {
 .db-postmark circle { fill: none; stroke: currentColor; }
 .db-postmark text { fill: currentColor; text-anchor: middle; font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 10.5px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; }
 .db-postmark .big { font-family: var(--serif); font-size: 34px; font-weight: 400; letter-spacing: -0.5px; }
+.db-postmark .time { font-size: 29px; }
 .db-waves { display: none; }
 @supports (mask-composite: intersect) {
   .db-waves {
@@ -1839,21 +1575,15 @@ button.db-cite:hover {
   .db-today-calendar > * { font-size: 14px; }
   .db-today-calendar button { padding: 6px 12px; }
   .db-view-tabs button { font-size: 15px; padding: 7px 14px; }
-  .db-input-wrap { padding-left: 18px; }
-  .db-input-wrap input { font-size: 16px; text-overflow: ellipsis; }
+  .db-input-wrap { padding: 7px 7px 7px 20px; }
+  .db-input-wrap input { font-size: 17px; text-overflow: ellipsis; }
+  .db-send-btn { width: 44px; height: 44px; }
+  .db-reading { padding: 0 4px 10px 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .db *, .db *::before { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
 
-.db-input-bar { border-top: none; background: transparent; }
-.db-input-wrap {
-  border-radius: 999px;
-  background: rgba(255,255,255,0.72);
-  backdrop-filter: blur(12px);
-}
-.db-input-wrap input::placeholder { color: var(--muted2); }
-.db-input-hint { text-transform: lowercase; }
 .db-chip.active { background: var(--primary); border-color: var(--primary); color: #fff; }
 
 .db-reader-topbar, .db-reader-header, .db-reader-body, .db-reader-loading, .db-reader-empty {
@@ -2238,108 +1968,29 @@ button.db-cite:hover {
   font-family: inherit;
 }
 
-/* ── Sync nav button ──────────────────────────── */
-.db-sync-nav-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: 0.5px solid var(--border2);
-  padding: 6px 14px;
-  border-radius: 22px;
-  cursor: pointer;
-  font-family: inherit;
-  transition: color 0.15s, border-color 0.15s, background 0.15s;
-}
-.db-sync-nav-btn:hover:not(:disabled) {
-  color: var(--primary);
-  border-color: var(--accent);
-  background: var(--surface);
-}
-.db-sync-nav-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-.db-sync-nav-btn.is-syncing { color: var(--primary); border-color: var(--accent); }
-.db-sync-nav-btn.is-done { color: #0f6e56; border-color: rgba(15, 110, 86, 0.3); }
-.db-sync-nav-btn.is-err  { color: #a32d2d; border-color: rgba(163, 45, 45, 0.3); }
-
-.db-sync-nav-spin {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  border: 1.8px solid var(--primary-soft);
-  border-top-color: var(--primary);
-  border-radius: 50%;
-  animation: db-spin 0.65s linear infinite;
-}
-
-.db-sync-nav-err {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: #a32d2d;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 800;
-}
-
-/* ── Help (?) button ──────────────────────────── */
-.db-help-btn {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--bg);
-  border: 0.5px solid var(--border2);
-  color: var(--muted);
-  font-size: 15px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: background 0.13s, color 0.13s, border-color 0.13s;
-}
-.db-help-btn:hover {
-  background: var(--primary-soft);
-  color: var(--primary);
-  border-color: var(--accent);
-}
-
 /* ── Hamburger (hidden on desktop) ─────────────── */
-.db-hamburger {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  color: var(--muted);
-  border-radius: 12px;
-  flex-shrink: 0;
-  transition: background 0.13s, color 0.13s;
-}
-.db-hamburger:hover { background: var(--bg); color: var(--primary); }
+.db-nav > .db-hamburger { display: none; justify-content: center; width: 40px; height: 44px; border-radius: 16px; }
+.db-hamburger:hover { background: rgba(255, 255, 255, 0.12); }
 
 /* ── Sidebar backdrop (hidden on desktop) ─────── */
 .db-sidebar-backdrop { display: none; }
 
 /* ── Responsive ────────────────────────────────── */
+@media (max-width: 960px) {
+  .db-account-name { display: none; }
+  .db-topbar-h1 { font-size: 36px; }
+}
+
 @media (max-width: 768px) {
   .db-layout { flex-direction: column; }
-  .db-hamburger { display: flex; }
+  .db-nav > .db-hamburger { display: flex; }
 
-  /* Sidebar becomes a slide-in drawer, starting below the nav (nav ≈ 72px at this breakpoint) */
+  /* Sidebar becomes a slide-in drawer, starting below the nav */
   .db-sidebar {
     position: fixed;
-    top: 72px;
+    top: var(--nav);
     left: 0;
-    height: calc(100vh - 72px);
+    height: calc(100vh - var(--nav));
     width: min(340px, 88vw);
     z-index: 300;
     transform: translateX(-100%);
@@ -2350,7 +2001,7 @@ button.db-cite:hover {
   .db-sidebar-backdrop {
     display: block;
     position: fixed;
-    top: 72px;
+    top: var(--nav);
     left: 0;
     right: 0;
     bottom: 0;
@@ -2360,18 +2011,19 @@ button.db-cite:hover {
   }
 
   .db-main { padding: 0; }
-  .db-topbar { padding: 12px 16px 0; }
-  .db-chat-area { padding: 8px 16px 0; }
+  .db-topbar { padding: 18px 16px 0; }
+  .db-chat-area { padding: 8px 16px 12px; }
   .db-input-bar { padding: 10px 16px 14px; }
-  .db-nav { padding: 10px 16px; }
+  .db { --nav: 72px; }
+  .db-nav { gap: 12px; padding: 0 16px 0 10px; }
+  .db-sync .db-waves, .db-sync:not(.problem) > span { display: none; }
   .db-stats { grid-template-columns: repeat(2, 1fr); }
-  .db-nav-links { display: none; }
   .db-reader { display: none; }
   .db-reader.db-reader--open {
     display: flex;
     flex-direction: column;
     position: fixed;
-    top: 72px;
+    top: var(--nav);
     left: 0;
     right: 0;
     bottom: 0;
@@ -2380,34 +2032,28 @@ button.db-cite:hover {
     background: var(--surface);
     overflow-y: auto;
   }
-  .db-bubble { max-width: 88%; }
   .db-modal { width: min(360px, calc(100vw - 32px)); }
   .db-event-modal { width: min(440px, calc(100vw - 32px)); }
   .db-onboard-popup { width: min(440px, calc(100vw - 32px)); }
-  .db-account-pill { max-width: min(420px, calc(100vw - 200px)); }
+}
+
+@media (max-width: 680px) {
+  .db { --nav: 66px; }
+  .db-nav { gap: 10px; }
+  .db-brand > span, .db-new-chat > span, .db-sync.problem > b { display: none; }
+  .db-sync.problem { text-decoration: underline 1px; text-underline-offset: 5px; }
+  .db-brand .db-sherlock { width: 52px; height: 52px; background: radial-gradient(circle, var(--bg) 21px, transparent 21.5px); }
+  .db-brand .db-sherlock svg:not(.ring) { width: 32px; height: 32px; }
+  .db-sync .db-postmark { width: 50px; height: 50px; }
+  .db-nav > .db-new-chat { width: 44px; height: 44px; padding: 0; justify-content: center; }
+  .db-stamp { width: 40px; height: 48px; padding: 5px; }
+  .db-stamp b { font-size: 19px; }
 }
 
 @media (max-width: 480px) {
-  .db-logo-mark { width: 36px; height: 36px; }
-  .db-logo-wordmark { display: none; }
-  .db-account-pill { display: none; }
-  .db-new-conv { display: none; }
-  .db-sync-nav-label { display: none; }
-  .db-sync-nav-btn { padding: 5px 9px; }
-  .db-nav-right { gap: 6px; }
   .db-topbar-h1 { font-size: 29px; }
   .db-topbar-sub { font-size: 13px; }
   .db-input-bar { padding: 8px 12px 12px; }
-  .db-chat-area { padding: 8px 12px 0; }
-  .db-topbar { padding: 10px 12px 0; }
-
-  /* Nav is 56px at ≤480px (36px logo + 20px padding) */
-  .db-sidebar {
-    top: 56px;
-    height: calc(100vh - 56px);
-  }
-  .db-reader.db-reader--open { top: 56px; }
-  .db-sidebar-backdrop {
-    top: 56px;
-  }
+  .db-chat-area { padding: 8px 12px 12px; }
+  .db-topbar { padding: 18px 12px 0; }
 }

@@ -1,7 +1,7 @@
 # Plan: better chat and search
 
 Date: 2026-12-25  
-Status: steps 1 and 2 done. [PLAN-AGENT.md](PLAN-AGENT.md) replaces steps 3, 4, and 6. Step 5 comes after it.
+Status: done. [PLAN-AGENT.md](PLAN-AGENT.md) replaced steps 3, 4, and 6. Its step 6, the last full test, is still open.
 
 **Goal:** everyday questions about your mail get a complete, correct answer, on a screen that is easy to read.
 
@@ -95,6 +95,10 @@ One commit each.
    - One line says what is happening ("Searching your mail", "Reading 5 emails"), with a Stop button.
    - A new chat shows four example questions. After a reply, buttons appear only when they fit it.
    - Done when: the browser check passes on desktop and phone.
+   - **Done on 2026-12-26**, with no paid calls. Each reply is a letter with a postmark, written by Sherlock, an envelope with a hat. Both browser checks pass, for the chat and for the bar at the top, from 320 to 1400 px wide.
+   - Different from the plan: a reply is a card after all, because that picture was chosen. Sources are only buttons that open the email, without numbers or quotes, because those made replies hard to read.
+   - Also new: each step of the agent shows while it works, the history is grouped by day, the user's name comes from the mail they sent, and the bar at the top looks like the top of an envelope.
+   - Not nice yet: the pages before signing in still have the old logo.
 6. **Several searches for hard questions, only if needed.** (Replaced by [PLAN-AGENT.md](PLAN-AGENT.md).) If step 4 still misses questions that need more than one search, let Claude search again for those. Microsoft measured 2.6 to 7.8 times more tokens for this, and also sends only hard questions that way.
 
 ## Decisions

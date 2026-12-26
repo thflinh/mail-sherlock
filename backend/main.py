@@ -528,10 +528,12 @@ async def app_status(request: Request, response: Response):
     try:
         query = {"owner_session": session_id} if session_id else {"owner_session": {"$exists": False}}
         email_count = await db["emails"].count_documents(query)
+        name = await gmail.user_name(db, session_id, accounts) if accounts else ""
     except PyMongoError:
-        email_count = 0
+        email_count, name = 0, ""
     return {
         "gmailAuthEmail": account.get("email"),
+        "name": name,
         "accounts": accounts,
         "emailCount": email_count,
         "syncing": syncing,

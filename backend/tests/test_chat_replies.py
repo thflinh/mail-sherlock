@@ -130,7 +130,7 @@ def test_a_failed_search_ends_in_an_error_without_internal_details(chat, monkeyp
 
     monkeypatch.setattr("search.encode", broken)
     events = chat("Find my refund")
-    assert [e["type"] for e in events] == ["thinking", "error"]
+    assert [e["type"] for e in events] == ["thinking", "status", "error"]
     assert "mongodb" not in events[-1]["detail"]
 
 

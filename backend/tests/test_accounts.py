@@ -281,6 +281,15 @@ def test_expired_access_asks_the_user_to_reconnect(db, sign_in):
     assert status["syncProblem"] is None and status["lastSyncedAt"] and status["emailCount"] == 3
 
 
+def test_the_page_gets_the_name_on_the_mail_the_user_sent(db, sign_in):
+    browser = sign_in(ALICE)
+    assert sync(browser, ALICE, gmail_with(ALICE))["name"] == ""  # nothing sent yet, so the page uses the address
+    sent = {"_id": "sent-1", "owner_session": owner_of(db, ALICE), "sender": f"Alice Moreau <{ALICE}>"}
+    asyncio.run(db["emails"].insert_one(sent))
+    assert browser.get("/status").json()["name"] == "Alice Moreau"
+    assert sign_in(BOB).get("/status").json()["name"] == ""
+
+
 @pytest.mark.parametrize("call", ["list", "get"])
 def test_access_revoked_before_the_token_expired_also_asks(db, sign_in, call):
     """Google's client then refreshes in the middle of a Gmail call, and that fails."""
