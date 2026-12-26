@@ -5,7 +5,7 @@ from typing import AsyncGenerator, AsyncIterable
 
 from retrieval import query_words
 
-_MARK_RE = re.compile(r"\s*\[(\d{1,2}(?:,\s*\d{1,2})*)\]")
+_MARK_RE = re.compile(r"\s*\[(\d{1,3}(?:,\s*\d{1,3})*)\]")
 _MAYBE_MARK_RE = re.compile(r"\s*(?:\[[\d,\s]*)?$")
 _WRAPPED_LINE_RE = re.compile(r"^(.{60,})\n(?=[^\s>*•-])", re.MULTILINE)
 _SENTENCE_END_RE = re.compile(r"\n|(?<=[.!?])(?<!\b[A-Z][a-z]\.)\s+")  # not after "Dr."

@@ -1,7 +1,7 @@
 # Plan: read-only email agent
 
 Date: 2026-12-25  
-Status: steps 1 and 2 done. Next: step 3.
+Status: steps 1 to 3 done. Next: step 4.
 
 **Goal:** Claude can look things up in your mail by itself, in several steps, and answer questions that one search can't. It can't change anything.
 
@@ -64,7 +64,7 @@ The tool runner in the `anthropic` package, which is already installed (2.25.0).
 
 ## Cost
 
-Estimates for Claude Haiku 5.5, the model the app uses now. Step 3 measures them.
+Estimates for Claude Haiku 5.5, the model the app uses now. In step 3 the 26 `dev` questions cost $0.0015 each on average.
 
 | | Per question |
 | --- | --- |
@@ -98,6 +98,26 @@ One commit each.
    - Start with `low` effort, as now. At that level this model sometimes skips a search. If that happens, compare it with `medium`.
    - Done when: at least 18 of the 20 everyday `dev` questions are right, and 5 of the 6 new ones. Paid runs: about $0.16 for three.
    - **Stop here** if it stays below 16 of 20. Then build the fixed paths of PLAN-CHAT instead. They use the same `list_emails`, so only the loop is lost.
+   - **Done on 2026-12-25: 19 of 20 and 5 of 6.** Five paid runs, $0.171 together. The `dev` questions, all scored with the test as it is now:
+
+     | | Everyday | Several steps | Cost of the run |
+     | --- | --- | --- | --- |
+     | The app before | 1 of 20 | 2 of 6 | |
+     | First prompt, `low` effort | 18 of 20 | 2 of 6 | $0.028 |
+     | Better prompt, `low` effort | 19 of 20 | 4 of 6 | $0.029 |
+     | Better prompt, `medium` effort | 20 of 20 | 5 of 6 | $0.038 |
+     | The same and a line about "tomorrow", `medium` effort | 19 of 20 | 4 of 6 | $0.038 |
+     | Dates written by the tools instead of that line, `medium` effort | **19 of 20** | **5 of 6** | $0.038 |
+
+   - The agent uses `medium`. The same question can pass in one run and fail in the next, so a difference of one or two questions says little. Step 6 has to confirm the choice.
+   - Search finds an old email without the newer one that changes it, so the tools now say how many later emails a conversation has. Before that, one reply gave the old deadline of a job offer. The test passed it, so the test is stricter now.
+   - `search_emails` no longer asks Claude to order its results. In the last run, no reply failed because a search missed an email.
+   - In that run, no question needed more than 3 of the 8 rounds.
+   - Claude often counts "today" and "tomorrow" in an email from now, not from the day it was sent. A line in the prompt didn't help. Now the tools write the date after such words: "tomorrow (Sat 2026-12-26)". With that, the question about Saturday passes for the first time.
+   - Known mistake: a summary of the whole week still moved one shift by a day, although Claude had the date. Try before step 6: put the date in place of the word, not after it.
+   - Known mistake: the question about orders also names socks that came in the same package as boots that were already returned.
+   - In a follow-up, Claude took back an earlier reply that was right, because it couldn't see its old look-ups. Now the prompt says that it made them, and it didn't happen again.
+   - The limit of 100 questions per day isn't built yet. It belongs to step 5, where the chat starts to use the agent.
 4. **Choose the path.** Add quick or agent to the first call.
    - Done when: at least 48 of the 52 new questions go to the agent, and at most 3 of the old 161. Only the first call runs, so the paid run is about $0.05.
 5. **Connect it to the page.** The page already has two kinds of reply, a list of cards and an answer with sources. The agent uses the same two.

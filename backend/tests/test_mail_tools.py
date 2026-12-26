@@ -130,6 +130,42 @@ def test_a_conversation_has_the_users_replies_and_is_in_order():
     assert text.count("He can use the spare key if I'm out.") == 1  # sink-04 quotes it
 
 
+def test_says_when_a_conversation_has_later_emails():
+    async def use(db, tools):
+        # Someone else's reply in a conversation with the same ID doesn't count.
+        doc = await db["emails"].find_one({"id": "bf-03"}, {"_id": 0})
+        later = {"id": "hidden", "owner_session": "someone-else", "message_timestamp": everyday.NOW - timedelta(hours=1)}
+        await db["emails"].insert_one({**doc, **later})
+        listed, found = await tools.list_emails(sender="Hannah Cole"), await tools.search_emails("signing bonus and base salary")
+        return listed, found, await tools.read_emails([1, 2])
+
+    for text in with_mailbox(use):
+        about = [line for line in text.splitlines() if "From: Hannah Cole" in line]
+        assert next(line for line in about if "2026-12-19" in line).endswith(" | 2 later in this conversation")
+        assert not any("later" in line for line in about if "2026-12-22" in line)
+
+
+def test_words_like_tomorrow_get_their_date():
+    async def use(_, tools):
+        listed = await tools.list_emails(first_day=date(2026, 12, 24))
+        return listed, tools.texts["xmas-06"]
+
+    listed, original = with_mailbox(use)
+    assert "no electricity in your building tomorrow (Sat 2026-12-26) from 9 to 11 AM" in listed
+    assert "help desk shift tomorrow (Fri 2026-12-25) from 6 to 9 PM" in listed  # sent the day before
+    assert "tomorrow from 9 to 11 AM" in original  # quotes on the page stay as they were written
+
+
+@pytest.mark.parametrize(("text", "dated"), [
+    ("Tonight, not TOMORROW.", "Tonight (Thu 2026-12-31), not TOMORROW (Fri 2027-01-01)."),
+    ("Today's list is from yesterday", "Today's list is from yesterday (Wed 2026-12-30)"),
+    ("See you today\n\nOn Tue, Maya wrote:\n> Is tomorrow OK?", "See you today (Thu 2026-12-31)\n\nOn Tue, Maya wrote:\n> Is tomorrow OK?"),
+    ("> Is tomorrow OK?\nYes", "> Is tomorrow OK?\nYes"),
+])
+def test_only_the_emails_own_words_get_a_date(text, dated):
+    assert mail_tools._with_dates(text, date(2026, 12, 31)) == dated
+
+
 def test_tasks_come_from_the_today_tab():
     async def use(db, tools):
         text, ids = await tools.get_tasks(), tools.ids

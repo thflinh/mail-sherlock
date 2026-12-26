@@ -4,6 +4,8 @@ import asyncio
 import base64
 import json
 import logging
+import re
+from email.utils import getaddresses
 from typing import Optional
 
 from google.auth.transport.requests import Request as GoogleRequest
@@ -29,6 +31,13 @@ async def list_connected_emails(db, session_id: Optional[str] = None) -> list[st
         if e and e not in out:
             out.append(e)
     return out
+
+
+async def user_name(db, session_id: str, accounts: list[str]) -> str:
+    """The name on mail the user sent from one of these accounts, or ""."""
+    by_user = [re.compile(re.escape(a), re.IGNORECASE) for a in accounts]
+    sent = await db["emails"].find_one({"owner_session": session_id, "sender": {"$in": by_user}}, {"sender": 1})
+    return getaddresses([sent["sender"]])[0][0] if sent else ""
 
 
 async def credentials_from_row(row: dict) -> Optional[Credentials]:

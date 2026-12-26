@@ -31,6 +31,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import anthropic
+import httpx2
 from mongomock_motor import AsyncMongoMockClient
 
 from evals import harness
@@ -55,6 +57,9 @@ class SavedAnswers:
         self.saved = {(a["system"], a["prompt"]): a for a in map(json.loads, lines)}
         self.cost = 0.0  # of this run
         self.used: list[dict] = []
+        # The tool runner of the library needs a real client. This one gets the saved answers instead of a network.
+        self.beta = anthropic.AsyncAnthropic(
+            api_key="none", max_retries=0, http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(self._send))).beta
 
     async def _answer(self, call: dict, ask) -> dict:
         """The saved answer to this call. `ask` gets a new one, as (response, answer)."""
@@ -62,7 +67,9 @@ class SavedAnswers:
         prompt = messages[0]["content"] if len(messages) == 1 else json.dumps(messages, ensure_ascii=False)
         # A hash shows that the instructions changed without repeating them on every line, and keeps
         # prompts with whole emails in them out of the file.
-        key = _hash(call["system"])[:16], prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt)
+        # With tools, how they are described counts too.
+        rules = json.dumps({k: v for k, v in call.items() if k != "messages"}) if "tools" in call else call["system"]
+        key = _hash(rules)[:16], prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt)
         if key not in self.saved:
             if self.cost >= self.max_cost:
                 raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}")
@@ -102,6 +109,30 @@ class SavedAnswers:
             return SimpleNamespace(stop_reason=saved["stop_reason"])
 
         yield SimpleNamespace(text_stream=text_stream(), get_final_message=get_final_message)
+
+    async def _send(self, request: httpx2.Request) -> httpx2.Response:
+        """One request of the tool runner. The reply arrives as a stream, with each text in one piece."""
+        call = json.loads(request.content)
+        assert call.pop("stream") and "thread" not in call
+
+        async def ask():
+            response = await self.client.beta.messages.create(**call)
+            return response, response.to_dict()["content"]
+
+        saved = await self._answer(call, ask)
+        events: list[dict] = [{"type": "message_start", "message": {
+            "id": "msg", "type": "message", "role": "assistant", "model": call["model"], "content": [],
+            "stop_reason": None, "stop_sequence": None, "usage": {**saved["usage"], "output_tokens": 0}}}]
+        for i, block in enumerate(saved["answer"]):
+            text = block["text"] if block["type"] == "text" else None
+            events.append({"type": "content_block_start", "index": i, "content_block": {**block, "text": ""} if text else block})
+            if text:
+                events.append({"type": "content_block_delta", "index": i, "delta": {"type": "text_delta", "text": text}})
+            events.append({"type": "content_block_stop", "index": i})
+        events += [{"type": "message_delta", "delta": {"stop_reason": saved["stop_reason"], "stop_sequence": None},
+                    "usage": {"output_tokens": saved["usage"]["output_tokens"]}}, {"type": "message_stop"}]
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"},
+                               text="".join(f"event: {e['type']}\ndata: {json.dumps(e)}\n\n" for e in events))
 
 
 async def replay(main, emails: list[dict], *, step_by_step: bool) -> list[dict]:

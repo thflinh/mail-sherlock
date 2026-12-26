@@ -20,12 +20,22 @@ LISTED = 50  # emails in one list. The count above it is always the real one
 FOUND = 10  # emails from one search
 READ_AT_ONCE = 5
 _NO_TEXT = {"_id": 0, "body": 0, "body_sections": 0}
+_DAY_WORDS = {"yesterday": -1, "today": 0, "tonight": 0, "tomorrow": 1, "tmrw": 1}
+_DAY_WORD_RE = re.compile(rf"\b({'|'.join(_DAY_WORDS)})\b(?!['\u2019])", re.IGNORECASE)
+_QUOTED_RE = re.compile(r"^(?:>|.*wrote:$)", re.MULTILINE)
 
 
 def _sender_pattern(name: str) -> str:
     """Matches a sender by part of the name or address, but not from the middle of a word: "Lee" isn't in "Sleep Co".
     Addresses have no spaces: "Bluefin Labs" writes from bluefinlabs.example."""
     return r"(?<!\w)" + r"\s*".join(re.escape(c) for c in "".join(name.split()))
+
+
+def _with_dates(text: str, sent: date) -> str:
+    """Write the date after words like "tomorrow". Claude often counts them from now, not from the day of the email."""
+    quoted = _QUOTED_RE.search(text)  # an older email, from another day
+    end = quoted.start() if quoted else len(text)
+    return _DAY_WORD_RE.sub(lambda m: f"{m[0]} ({sent + timedelta(days=_DAY_WORDS[m[0].lower()]):%a %Y-%m-%d})", text[:end]) + text[end:]
 
 
 class MailTools:
@@ -36,6 +46,8 @@ class MailTools:
         self.db, self.session_id, self.question = db, session_id, question
         self.user_time = timezone(timedelta(minutes=utc_offset))
         self.ids: list[str] = []  # the email with the number 1 is ids[0]
+        self.texts: dict[str, str] = {}  # the longest text Claude got of each email
+        self.shown: dict[str, datetime] = {}  # the emails the user asked to see, and when they came
 
     async def list_emails(
         self,
@@ -46,6 +58,7 @@ class MailTools:
         sender: str | None = None,
         account: str | None = None,
         sent: bool = False,
+        show: bool = False,
     ) -> str:
         """List the emails that fit every limit you set, newest first, with their exact number. Use it for days, unread mail, attachments, everything from someone, and every "how many".
 
@@ -57,6 +70,7 @@ class MailTools:
             sender: only emails from this person or company, by any part of the name or address
             account: only emails in this account of the user, by its full address
             sent: the emails the user wrote, instead of the ones they got
+            show: put this whole list on the page. Set it if the user asks to see emails or which ones there are ("show me", "which emails", "what did I get"), not for a count, a summary, or a look around
         """
         accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
         query = eligible_filter(
@@ -71,8 +85,12 @@ class MailTools:
             query["sender"] = {"$regex": _sender_pattern(sender), "$options": "i"}
         count = await self.db["emails"].count_documents(query)
         emails = await self.db["emails"].find(query, _NO_TEXT).sort("message_timestamp", -1).limit(LISTED).to_list(length=None)
+        if show:
+            self.shown |= {e["id"]: e["message_timestamp"] for e in emails}
+        entries = await self._entries([(e, e.get("snippet") or "") for e in emails])
         title = f"Emails that fit: {count}" + (f". These are the newest {LISTED}:" if count > LISTED else "")
-        return "\n\n".join([title, *(self._entry(e, e.get("snippet") or "") for e in emails)])
+        note = ["The page shows the user this list. Write one sentence about it, and don't repeat what is in it."] if show and emails else []
+        return "\n\n".join([title, *note, *entries])
 
     async def search_emails(self, words: str, sender: str | None = None) -> str:
         """Find emails by what they are about. You get the 10 closest, best first, each with the part that fits best. Some can have nothing to do with it, and there can be more.
@@ -82,11 +100,12 @@ class MailTools:
             sender: the person or company who wrote it, if you know. "me" is the user
         """
         # The question is the one Claude has now. The user's can be about something that is already found.
-        found = await semantic_search(self.db, words, self.session_id, top_k=FOUND,
+        # It sees all 10 with their text, so another call to put them in order isn't worth its price.
+        found = await semantic_search(self.db, words, self.session_id, top_k=FOUND, rerank=False,
                                       intent={"search_query": words, "question": words, "sender": sender})
         if not found["results"]:
             return "No emails found."
-        return "\n\n".join(self._entry(e, e.get("passage") or e.get("snippet") or "") for e in found["results"])
+        return "\n\n".join(await self._entries([(e, e.get("passage") or e.get("snippet") or "") for e in found["results"]]))
 
     async def read_emails(self, numbers: list[int]) -> str:
         """Read the text of up to 5 emails. A very long one is cut to the parts that fit the user's question.
@@ -128,7 +147,10 @@ class MailTools:
         stored = {e["id"] for e in await self.db["emails"].find(mine, {"id": 1}).to_list(length=None)}
         lines = []
         for i in sorted(items, key=lambda i: (i["due"] or "9999", i["time"] or "")):
-            number = f" [{self._number(i['email_id'])}]" if i["email_id"] in stored else ""
+            number = ""
+            if i["email_id"] in stored:
+                number = f" [{self._number(i['email_id'])}]"
+                self.texts.setdefault(i["email_id"], i["quote"])
             if i["kind"] == "waiting":
                 details = f"asked {', '.join(i['to'])} {i['days']} days ago, no answer yet"
             else:
@@ -149,7 +171,18 @@ class MailTools:
             self.ids.append(email_id)
         return self.ids.index(email_id) + 1
 
-    def _entry(self, email: dict, text: str) -> str:
+    async def _entries(self, emails: list[tuple[dict, str]]) -> list[str]:
+        """Each email with its text, and with how many later ones its conversation has: what it says can be out of date."""
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        mine = {**eligible_filter(self.session_id, accounts), "threadId": {"$in": [e["threadId"] for e, _ in emails]}}
+        fields = {"accountEmail": 1, "threadId": 1, "message_timestamp": 1}
+        related = await self.db["emails"].find(mine, fields).to_list(length=None)
+        return [self._entry(e, text, sum(
+            all(r[k] == e[k] for k in ("accountEmail", "threadId")) and r["message_timestamp"] > e["message_timestamp"] for r in related
+        )) for e, text in emails]
+
+    def _entry(self, email: dict, text: str, later: int) -> str:
+        self.texts[email["id"]] = max(self.texts.get(email["id"], ""), text, key=len)
         at = email["message_timestamp"].replace(tzinfo=UTC).astimezone(self.user_time)
         about = [f"[{self._number(email['id'])}] From: {written_by(email)}{sent_to(email)}", f"Sent: {at:%a} {at:%Y-%m-%d %H:%M}",
                  f"Subject: {email.get('subject', '')}"]
@@ -157,8 +190,10 @@ class MailTools:
             about.append("unread")
         if email.get("hasAttachment"):
             about.append(f"Attached: {', '.join(email.get('attachment_names') or ['a file'])}")
-        return f"{' | '.join(about)}\n{text}"
+        if later:
+            about.append(f"{later} later in this conversation")
+        return f"{' | '.join(about)}\n{_with_dates(text, at.date())}"
 
     async def _read(self, emails: list[dict | None]) -> str:
         fitted = await fit_evidence(self.db, self.question, [e for e in emails if e])
-        return "\n\n".join(self._entry(e, e["body"]) for e in fitted) or "The app doesn't have this email anymore."
+        return "\n\n".join(await self._entries([(e, e["body"]) for e in fitted])) or "The app doesn't have this email anymore."

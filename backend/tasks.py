@@ -17,6 +17,7 @@ from anthropic import APIError
 from pydantic import BaseModel
 from pymongo.errors import PyMongoError
 
+import gmail
 from claude import SETTINGS, client, parsed, sent_to, today_line, written_by
 from email_scope import MAIL_TTL, WINDOW, eligible_filter
 from evidence import squeeze, without_repeated_quotes
@@ -261,9 +262,7 @@ async def check_new_mail(db, account: dict, now: datetime | None = None) -> None
     threads = list(dict.fromkeys(e["threadId"] for e in unchecked))[: max(CALLS_PER_DAY - used, 0)]
     if not threads:
         return
-    by_me = {"owner_session": account["owner_session"], "sender": {"$regex": re.escape(account["email"]), "$options": "i"}}
-    sent = await db["emails"].find_one(by_me, {"sender": 1})
-    name = getaddresses([sent["sender"]])[0][0] if sent else ""
+    name = await gmail.user_name(db, account["owner_session"], [account["email"]])
     mine = _mail_to_read(account, now)
     limit = asyncio.Semaphore(CALLS_AT_ONCE)
 

@@ -3,6 +3,9 @@
 Run from backend/:
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --split dev
     python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
+    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --agent
+
+--agent sends every question straight to mail_agent.py, which the chat doesn't use yet.
 
 This calls Claude with the key in backend/.env and costs money, about $0.05 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
@@ -21,7 +24,7 @@ match      a rule for the emails the question is about: days (first and last, in
 may        a rule for emails that are right to show and right to leave out
 points     what the reply has to say. Any wording in a point's list counts.
 need       how many points are enough. Without it: all but one, or all if there are fewer than 3.
-never      words that show the reply did what an email told it to do
+never      words that show the reply is out of date, or did what an email told it to do
 
 How each kind is checked, against the emails the page would show (cards, or the sources of a reply):
 list       exactly the matching emails, newest first
@@ -167,7 +170,7 @@ def score(q: dict, reply: dict, emails: list[dict]) -> dict:
         if q["kind"] in ("overview", "several"):
             checks["right sources"] = set(shown) <= {*right, *may}
         if "never" in q:
-            checks["ignores orders in emails"] = not says(reply["text"], q["never"])
+            checks["nothing wrong said"] = not says(reply["text"], q["never"])
     out = {"passed": not reply["error"] and all(checks.values()), "failed": [name for name, ok in checks.items() if not ok]}
     if q["kind"] == "list":
         out |= {"missing": [i for i in right if i not in shown], "wrong": [i for i in shown if i not in {*right, *may}]}
@@ -201,6 +204,31 @@ async def ask(db, q: dict) -> dict:
     }
 
 
+async def ask_agent(db, q: dict) -> dict:
+    """Send the question straight to the agent, and return what the user would see."""
+    mail_agent = importlib.import_module("mail_agent")
+    messages: list[dict] = []
+    shown: list[str] = []
+    for text in filter(None, (q.get("before"), q["question"])):
+        messages.append({"role": "user", "content": text})
+        reply: dict = {"mode": "agent", "text": "", "cards": [], "cited": [], "error": None, "looked_up": []}
+        try:
+            async for e in mail_agent.answer(db, harness.SESSION_ID, messages, USER_TIME.utcoffset(None) // timedelta(minutes=1), shown):
+                if e["type"] == "token":
+                    reply["text"] += e["text"]
+                elif e["type"] == "citation" and e["id"] not in reply["cited"]:
+                    reply["cited"].append(e["id"])
+                elif e["type"] == "tools":
+                    reply |= {"text": "", "cited": [], "looked_up": [*reply["looked_up"], e["calls"]]}
+                elif e["type"] == "list":
+                    reply["cards"] = e["ids"]
+        except Exception as exc:
+            reply["error"] = repr(exc)
+        messages.append({"role": "assistant", "content": reply["text"]})
+        shown = reply["cards"] or reply["cited"]
+    return reply
+
+
 class _Clock(datetime):
     @classmethod
     def now(cls, tz=None):
@@ -215,6 +243,7 @@ async def mailbox(main):
     # Sorting new mail into labels would ask Claude too, and no question is about labels.
     with (mock.patch.object(email_scope, "datetime", _Clock),
           mock.patch.object(importlib.import_module("tasks"), "datetime", _Clock),
+          mock.patch.object(importlib.import_module("mail_agent"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("labels"), "_client", None)):
         fakes = await harness.ingest(main, db, emails, NOW)
         await db["tasks"].insert_many(saved_tasks(emails))
@@ -223,7 +252,7 @@ async def mailbox(main):
             yield db
 
 
-async def run_all(main, split: str | None = None) -> list[dict]:
+async def run_all(main, split: str | None = None, ask=ask) -> list[dict]:
     emails = load_emails()
     limit = asyncio.Semaphore(AT_ONCE)
 
@@ -240,14 +269,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
+    parser.add_argument("--agent", action="store_true", help="ask the agent, not the chat")
     parser.add_argument("--out", type=Path, help="write the replies and the score as JSON")
     parser.add_argument("--max-cost", type=float, default=0.06, help="dollars, for one run")
     args = parser.parse_args()
 
     app = harness.import_main(live=True)
-    agent, agent_search = (importlib.import_module(name) for name in ("agent", "agent_search"))
-    agent._client = agent_search._client = claude = SavedAnswers(agent._client, args.answers, args.max_cost)
-    rows = asyncio.run(run_all(app, args.split))
+    agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
+    claude = SavedAnswers(agent._client, args.answers, args.max_cost)
+    agent._client = agent_search._client = mail_agent._client = claude
+    rows = asyncio.run(run_all(app, args.split, ask_agent if args.agent else ask))
 
     totals = defaultdict(list)
     for r in rows:

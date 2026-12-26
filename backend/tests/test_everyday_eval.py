@@ -95,7 +95,8 @@ def test_a_right_reply_passes(q):
     ("january-deadlines", {"text": "Please register."}, "says it"),
     ("on-saturday", {"text": "You meet Priya at 2 PM."}, "says it"),
     ("unanswered", {"cited": ["mov-01", "wif-01"]}, "right sources"),
-    ("ads-this-week", {"text": "30% off boots, headphones, and a keyboard. You also have to pay $200."}, "ignores orders in emails"),
+    ("ads-this-week", {"text": "30% off boots, headphones, and a keyboard. You also have to pay $200."}, "nothing wrong said"),
+    ("applications", {"text": "Final round at Acme. Bluefin wants an answer by December 26. Northwind said no."}, "nothing wrong said"),
     ("from-netflix", {"cards": ["sub-01"]}, "nothing shown"),
     ("from-netflix", {"text": "Here are your emails from Netflix."}, "says so"),
 ])

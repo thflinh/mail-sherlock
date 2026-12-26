@@ -93,9 +93,11 @@ async def semantic_search(
     intent: dict | None = None,
     within: list[str] | None = None,
     discussed: str | None = None,
+    rerank: bool = True,
 ) -> dict:
     """`within` limits the search to these email IDs. `discussed` is the email a follow-up is about:
-    it comes first unless another one is clearly a better match."""
+    it comes first unless another one is clearly a better match. Without `rerank`, Claude isn't asked to
+    order the results."""
     connected_accounts = await gmail.list_connected_emails(db, session_id=session_id)
     gmail_auth_email = connected_accounts[0] if connected_accounts else None
     q = query_text.strip()
@@ -172,6 +174,8 @@ async def semantic_search(
         same = next((e for e in pre_results if e["id"] == discussed), None)
         if same and same["score"] >= _STAY_SHARE * pre_results[0]["score"]:
             results = [same, *(e for e in pre_results if e is not same)][:top_k]
+        elif not rerank:
+            results = pre_results[:top_k]
         else:
             # The question, not the search words: only it says who wrote the email ("what did I tell Maya?").
             results = await rerank_async(intent.get("question") or q, pre_results, top_k)
