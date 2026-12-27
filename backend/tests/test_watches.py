@@ -137,7 +137,8 @@ def test_a_watch_starts_with_the_click_and_not_before(app):
     assert response.json() == {"problem": None}
     [watch] = listed(browser)
     assert {**watch, "id": None} == {"id": None, "what": AMAZON, "every": False, "status": "running", "proposal_id": item["id"],
-                                     "ends_at": "2027-01-25T17:00:00+00:00"}
+                                     "started_at": "2026-12-26T17:00:00+00:00", "ends_at": "2027-01-25T17:00:00+00:00", "ended_at": None,
+                                     "checked_at": None, "news": []}
     assert change(browser, watch["id"], False) == {"problem": None} and states(browser) == {AMAZON: "stopped"}
     assert change(browser, watch["id"], True) == {"problem": None} and states(browser) == {AMAZON: "running"}
 
@@ -535,6 +536,68 @@ def test_an_email_that_came_while_the_user_was_away_counts_before_the_end(app):
     assert states(browser) == {AMAZON: "running"} and news(browser) == []  # it isn't over while there is mail to compare
     app.sync()
     assert states(browser) == {AMAZON: "found"} and [fit for fit, _ in news(browser)] == ["clear"]
+
+
+# ── The Watching view ─────────────────────────────────────────────────────────
+
+
+def history(browser) -> list[tuple]:
+    return [(n["fit"], n["at"][:10], n["subject"], n["sender"]) for n in listed(browser)[0]["news"]]
+
+
+def test_a_watch_keeps_what_came_and_when(app):
+    browser = app.user()
+    watch_id = app.watch(browser)
+    app.receive("Your order", (AMAZON, "no", "An order."))
+    app.receive("A chat?", (AMAZON, "maybe", "Jamie asks if you have time for a call."))
+    app.sync(days=1)
+    app.receive("A chat about a chat", (AMAZON, "maybe", "Jamie asks again."), thread="m1")  # the user knows about this conversation
+    app.receive("Please wait", (AMAZON, "other", "It takes longer."))
+    interview = app.receive("Your interview", (AMAZON, "clear", INVITED))
+    app.sync(days=1)
+    # Another email in the same sync can end the watch. Then the others wait, and aren't in here either.
+    came = [("maybe", "2026-12-26", "A chat?", JAMIE), ("clear", "2026-12-27", "Your interview", JAMIE)]
+    assert history(browser) == came
+    [watch] = listed(browser)
+    assert watch["news"][-1]["email_id"] == interview
+    assert (watch["started_at"][:10], watch["checked_at"][:10], watch["ended_at"][:10]) == ("2026-12-26", "2026-12-28", "2026-12-28")
+    assert {k for n in app.run(app.db["watches"].find_one({}))["news"] for k in n} == {"email_id", "fit", "at"}  # and nothing from the email
+    change(browser, watch_id, True)
+    app.sync()
+    assert history(browser) == [*came, ("other", "2026-12-27", "Please wait", JAMIE)] and listed(browser)[0]["ended_at"] is None
+
+
+def test_the_history_goes_on_without_an_email_that_is_no_longer_stored(app):
+    browser = app.user()
+    app.watch(browser)
+    app.receive("A chat?", (AMAZON, "maybe", "Jamie asks if you have time for a call."))
+    app.sync()
+    app.sync(days=15)
+    assert history(browser) == [("maybe", "2026-12-26", None, None)]
+
+
+def test_a_check_counts_only_if_claude_answered_for_all_mail(app):
+    browser = app.user()
+    app.watch(browser)
+    app.sync()
+    checked = listed(browser)[0]["checked_at"]
+    assert checked == "2026-12-26T15:10:01+00:00"  # also without new mail
+    app.receive("Your order")
+    app.claude.fail = [BUSY]
+    app.sync()
+    assert listed(browser)[0]["checked_at"] == checked
+    app.sync()
+    assert listed(browser)[0]["checked_at"] == "2026-12-26T15:30:01+00:00"
+
+
+def test_a_sync_that_was_cut_off_is_in_the_history_once(app):
+    browser = app.user()
+    app.watch(browser, LANDLORD, every=True)
+    app.receive("Water off on Monday", (LANDLORD, "clear", "The water is off on Monday."))
+    app.sync()
+    app.run(app.db["emails"].update_many({}, {"$unset": {"compared_with": ""}}))  # the server stopped before the last step
+    app.sync()
+    assert len(app.claude.calls) == 2 and len(history(browser)) == len(news(browser)) == 1
 
 
 # ── Problems and limits ───────────────────────────────────────────────────────

@@ -1,16 +1,7 @@
 import { useState, type ReactNode } from "react";
+import { ago } from "../dates";
 import Postmark from "./Postmark";
 import Sherlock from "./Sherlock";
-
-function ago(d: Date): string {
-  const sec = Math.floor((Date.now() - d.getTime()) / 1000);
-  if (sec < 45) return "just now";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} min ago`;
-  const hr = Math.floor(min / 60);
-  if (hr < 24) return `${hr}h ago`;
-  return d.toLocaleDateString();
-}
 
 /** The top of an envelope: the sender, the postmark of the last sync, and the user's stamp in the corner. */
 export default function NavBar({ name, email, initials, viewButtons, syncing, syncProblem, lastSyncedAt, onSync, onHome, onHelp, onSettings, onSignOut }: {

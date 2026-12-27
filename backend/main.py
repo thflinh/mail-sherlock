@@ -1039,7 +1039,8 @@ class WatchChange(BaseModel):
 async def get_watches(request: Request):
     """What the user is waiting for. The chat needs the ended ones too, because its buttons show how things are now."""
     session_id = await _resolve_session(request)
-    return {"watches": await watches.list_all(get_db(), session_id)}
+    db = get_db()
+    return {"watches": await watches.list_all(db, session_id, await gmail.list_connected_emails(db, session_id=session_id))}
 
 
 @app.post("/watches")

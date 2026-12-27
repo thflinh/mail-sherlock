@@ -28,6 +28,10 @@ _Avoid_: Task extraction, scanning
 The screen that lists every open task and appointment, and who the user is waiting for. It is always up to date.
 _Avoid_: Today tab, task list
 
+**Watching view**:
+The screen that lists every running watch and what happened to it so far, and the ones that ended in the last 14 days. Each can be stopped there, or go on. A new one starts in the chat.
+_Avoid_: Watching tab, watchlist, tracking
+
 **Calendar event**:
 An entry in the app's own calendar, typed in by the user or added from a task or an appointment.
 _Avoid_: Appointment

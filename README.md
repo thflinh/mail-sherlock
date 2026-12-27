@@ -22,7 +22,7 @@
 - **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
 - **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft, and a click saves it in the conversation in Gmail. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
-- **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab.
+- **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab. The Watching view shows what is running, what came so far, and a button to stop each one.
 - **Can write like you.** If you want, Sherlock learns how you write from emails you sent. It puts that in a short note, you read and change it, and new drafts follow it.
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
 - **Only reads, unless you want drafts in Gmail.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it.
@@ -133,7 +133,7 @@ backend/
   evals/, tests/      answer tests and unit tests
 web/src/
   pages/              start page, dashboard, help, and legal pages
-  components/         chat, Today view, email, calendar form
+  components/         chat, Today view, Watching view, email, calendar form
 ```
 
 ## Running it on a server

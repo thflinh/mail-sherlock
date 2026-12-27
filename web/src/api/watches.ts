@@ -6,8 +6,21 @@ export interface Watch {
   what: string;
   every: boolean; // tell the user about every such email, not only the first
   status: "running" | "found" | "stopped" | "over"; // over: its 30 days have passed
-  ends_at: string;
+  started_at: string;
+  ends_at: string; // of its 30 days
+  ended_at: string | null; // null while it is running
+  checked_at: string | null; // when all new mail was last compared with it
   proposal_id: string; // the proposal in the chat that it comes from
+  news: WatchEvent[]; // the oldest first
+}
+
+/** An email that the user was told about. The subject and the sender are null once the email is no longer stored. */
+export interface WatchEvent {
+  email_id: string;
+  fit: "clear" | "maybe" | "other";
+  at: string;
+  subject: string | null;
+  sender: string | null;
 }
 
 /** "limit": the user already has as many as can run. */

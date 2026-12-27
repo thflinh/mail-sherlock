@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from email_scope import WINDOW
+from email_scope import WINDOW, eligible_filter
 
 logger = logging.getLogger(__name__)
 
@@ -41,11 +41,30 @@ async def running(db, owner: str) -> list[dict]:
     return await db["watches"].find({"owner_session": owner, "status": "running"}).sort([("started_at", 1), ("_id", 1)]).to_list(length=None)
 
 
-async def list_all(db, owner: str) -> list[dict]:
+async def list_all(db, owner: str, accounts: list[str]) -> list[dict]:
     """For the page, also those that have ended: a button in the chat can be days old."""
     found = await db["watches"].find({"owner_session": owner}).sort("started_at", 1).to_list(length=None)
-    return [{"id": w["_id"], "ends_at": w["ends_at"].replace(tzinfo=UTC).isoformat(), **{k: w[k] for k in ("what", "every", "status", "proposal_id")}}
-            for w in found]
+    ids = [n["email_id"] for w in found for n in w.get("news", [])]
+    emails = {e["id"]: e for e in await db["emails"].find(
+        {**eligible_filter(owner, accounts), "id": {"$in": ids}}, {"_id": 0, "id": 1, "subject": 1, "sender": 1}).to_list(length=None)}
+    return [_for_page(w, emails) for w in found]
+
+
+def _for_page(watch: dict, emails: dict[str, dict]) -> dict:
+    """`emails` are the ones that are still stored. Without its email, a line in the history has only the day."""
+    def iso(at: datetime | None) -> str | None:
+        return at and at.replace(tzinfo=UTC).isoformat()
+
+    return {
+        "id": watch["_id"],
+        **{k: watch[k] for k in ("what", "every", "status", "proposal_id")},
+        "started_at": iso(watch["started_at"]),
+        "ends_at": iso(watch["ends_at"]),
+        "ended_at": iso(watch["expires_at"] - WINDOW) if "expires_at" in watch else None,
+        "checked_at": iso(watch.get("checked_at")),
+        "news": [{"email_id": n["email_id"], "fit": n["fit"], "at": iso(n["at"]),
+                  **{k: emails.get(n["email_id"], {}).get(k) for k in ("subject", "sender")}} for n in sorted(watch.get("news", []), key=lambda n: n["at"])],
+    }
 
 
 async def start(db, owner: str, proposal_id: str, what: str, every: bool, since: datetime) -> bool:
@@ -69,6 +88,7 @@ async def start(db, owner: str, proposal_id: str, what: str, every: bool, since:
             "started_at": now,
             "ends_at": now + LASTS,
             "told": [],  # the conversations the user got a message about
+            "news": [],  # and the emails, for the Watching view: ID, time, and how each fits. Nothing of what is in them
         })
     except DuplicateKeyError:
         pass

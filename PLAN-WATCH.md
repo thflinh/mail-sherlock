@@ -36,6 +36,16 @@ you ask "Has Amazon sent me an interview invitation?"
 - **The notification names only your watch,** and nothing from the email.
 - **Watches don't depend on the chat or on task finding.** "Clear chat" keeps them, and "Disconnect and delete my data" deletes them.
 
+## The Watching view
+
+It lists what is running, and what ended in the last 14 days. It looks like the page for a parcel: when the watch started, which emails you were told about, and when your mail was last checked. Each one has a button to stop it, or to go on.
+
+- **No progress bar.** A parcel has known steps, but an email either comes or it doesn't.
+- **"Last checked" means that Claude has compared all new mail.** If Claude can't be reached, the time stays the old one.
+- **A new watch still starts in the chat,** because Sherlock looks in your stored mail first.
+- **No main switch.** With no watch running, nothing is checked.
+- **Each watch keeps the ID and the time of the emails you were told about,** and how they fit. The subject comes from the stored email, so it is gone when the email is, after 14 days.
+
 ## What can go wrong
 
 - **Claude misses the email.** When it isn't sure, it has to say "This could be it" and not stay silent. The test allows no missed clear match.
@@ -89,5 +99,5 @@ These are single runs. The files are `backend/evals/results/2026-12-27-watch*`.
 ## Not in this plan
 
 - **Push notifications with the app closed.** They need a public server.
-- **Pause, edit, or a list outside the chat.**
+- **Pause or edit a watch.**
 - **Offers for anything else** that you didn't ask for.

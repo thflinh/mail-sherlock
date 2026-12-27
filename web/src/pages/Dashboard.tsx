@@ -13,6 +13,7 @@ import NavBar from "../components/NavBar";
 import SettingsPanel, { type Settings } from "../components/SettingsPanel";
 import TodayPanel from "../components/TodayPanel";
 import ViewButtons, { type View } from "../components/ViewButtons";
+import WatchPanel from "../components/WatchPanel";
 import { parseLocalDate } from "../dates";
 import { notify, type WatchNews } from "../notify";
 import type { Saved } from "../prepared";
@@ -53,8 +54,10 @@ export default function Dashboard() {
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [taskStates, setTaskStates] = useState<Saved["tasks"]>(null);
   const [watches, setWatches] = useState<Watch[] | null>(null);
+  const [watchesFailed, setWatchesFailed] = useState(false);
   const [isWatching, setIsWatching] = useState(false); // the server says that one is running, maybe from another device
   const newsAtRef = useRef<string | null | undefined>(undefined); // of the last message about a watch. Undefined until the first answer
+  const [query, setQuery] = useState("");
   const [jumpTo, setJumpTo] = useState<string | null>(null); // a message, after a click on the notification about it
   const [showAddEventModal, setShowAddEventModal] = useState(false);
   const [proposedEvent, setProposedEvent] = useState<NewEvent | null>(null); // open in the form, from the chat
@@ -187,8 +190,9 @@ export default function Dashboard() {
   async function loadWatches() {
     try {
       setWatches(await getWatches());
+      setWatchesFailed(false);
     } catch {
-      // What the page knows can still be right.
+      setWatchesFailed(true); // what the page knows can still be right
     }
   }
 
@@ -205,15 +209,16 @@ export default function Dashboard() {
   };
   const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true), saved });
 
-  // The proposals in the chat show how things are now. That can change in the Today view, on another device, and in a sync.
+  // The proposals in the chat and the Watching view show how things are now. That can change in the Today view, on another device, and in a sync.
   const hasProposals = chat.messages.some((m) => m.watch || m.prepared?.some((p) => p.kind !== "draft"));
+  const showsSaved = mainView === "watching" || (mainView === "chat" && hasProposals && !chat.typing);
   useEffect(() => {
-    if (!hasProposals || chat.typing || mainView !== "chat") return;
+    if (!showsSaved) return;
     const reload = () => { if (document.visibilityState === "visible") saved.reload(); };
     reload();
     document.addEventListener("visibilitychange", reload);
     return () => document.removeEventListener("visibilitychange", reload);
-  }, [hasProposals, chat.typing, mainView, lastSyncedAt?.getTime()]);
+  }, [showsSaved, mainView, lastSyncedAt?.getTime()]);
 
   // While Sherlock is watching for an email, the page asks about once a minute if it has come, also in the background.
   const watching = isWatching || !!watches?.some((w) => w.status === "running");
@@ -395,11 +400,15 @@ export default function Dashboard() {
             <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents ?? []} onEventAdded={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
+          {mainView === "watching" && (
+            <WatchPanel saved={saved} failed={watchesFailed} openEmailId={openEmailId} onOpenEmail={setOpenEmailId}
+              onExample={(question) => { setQuery(question); document.getElementById("db-question")?.focus(); }} />
+          )}
           {mainView === "settings" && (
             <SettingsPanel settings={settings} reload={loadStatus} showStyle={showStyle} onOpenToday={() => openView("today")}
               onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
           )}
-          <ChatPanel chat={chat} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
+          <ChatPanel chat={chat} query={query} setQuery={setQuery} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
             canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
         </main>
 

@@ -1315,6 +1315,30 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-today-item.closed strong { background-size: 100% 1.5px; }
 .db-today-item.closed .db-today-more { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 
+/* ── Watching: what happened to each watch, on a line like the way of a parcel ── */
+.db-watch { padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); font-size: 14px; line-height: 1.5; color: var(--text2); animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-watch-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 16px; }
+.db-watch-top strong { flex: 1 1 200px; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
+.db-watch-top strong::first-letter { text-transform: uppercase; }
+.db-watch ol { list-style: none; margin-top: 10px; padding: 0; }
+.db-watch li { position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 28px; padding-bottom: 12px; }
+.db-watch li:last-child { padding-bottom: 0; }
+.db-watch time { font-size: 13px; line-height: 21px; color: var(--muted); }
+/* The line goes from each point to the next one. */
+.db-watch li:not(:last-child)::before { content: ""; position: absolute; left: 97px; top: 11px; bottom: -11px; width: 2px; background: var(--accent-soft); }
+.db-watch li::after { content: ""; position: absolute; left: 93px; top: 6px; box-sizing: border-box; width: 10px; height: 10px; border: 2px solid var(--primary); border-radius: 50%; background: var(--surface); }
+.db-watch li:is(.clear, .maybe, .other)::after { background: var(--primary); }
+.db-watch li.other::after { border-color: var(--muted); background: var(--muted); }
+.db-watch li.now::after { border-style: dashed; animation: db-watch-now 2.4s ease-in-out infinite; }
+.db-watch li.clear > div { font-weight: 600; color: var(--ink); }
+.db-watch small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
+.db-watch .email { display: block; width: 100%; margin-top: 4px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-align: left; line-height: 1.4; color: var(--text); transition: border-color 0.2s; }
+.db-watch .email:is(:hover, [aria-pressed="true"]) { border-color: var(--primary); }
+.db-watch .email strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.db-watch .more { padding: 0; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.db-watch.ended { background: transparent; }
+@keyframes db-watch-now { 50% { box-shadow: 0 0 0 5px var(--primary-soft); } }
+
 .db-today-note { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink); background: var(--primary-soft); border-radius: 16px; padding: 9px 16px; }
 .db-today-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 36px 8px; color: var(--ink); font-family: var(--serif); font-size: 24px; }
 .db-today-offer {
@@ -1383,6 +1407,9 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 }
 @media (max-width: 480px) {
   .db-today { padding: 18px 12px 14px; }
+  .db-watch li { grid-template-columns: 66px minmax(0, 1fr); gap: 24px; }
+  .db-watch li:not(:last-child)::before { left: 77px; }
+  .db-watch li::after { left: 73px; }
   .db-today-body > .db-today-more { margin-right: -38px; } /* also uses the space below the × */
   .db-today-more > .db-today-calendar { column-gap: 12px; }
   .db-input-wrap input { text-overflow: ellipsis; }

@@ -8,7 +8,7 @@ import { Tick } from "./Reply";
 const STATES = { found: "It came", stopped: "Stopped", over: "Ended after 30 days" };
 
 /** What became of a watch, and the button that fits now. Under a message about it, `news` says how the email fits. */
-export function WatchButtons({ item, news, saved }: { item: WatchItem | WatchMessage; news?: WatchMessage["fit"]; saved: Saved }) {
+export function WatchButtons({ item, news, saved, showState = true }: { item: WatchItem | WatchMessage; news?: WatchMessage["fit"]; saved: Saved; showState?: boolean }) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const watch = watchOf(item, saved);
@@ -17,7 +17,7 @@ export function WatchButtons({ item, news, saved }: { item: WatchItem | WatchMes
     setSaving(true);
     setProblem("");
     const wrong = await save().catch(() => "failed" as const);
-    if (wrong) setProblem(wrong === "limit" ? "You already have 10 of these running, and that is the most. Ask “What are you watching for?” to stop one." : "Couldn't save that. Please try again.");
+    if (wrong) setProblem(wrong === "limit" ? "You already have 10 of these running, and that is the most. Stop one under “Watching” first." : "Couldn't save that. Please try again.");
     await saved.reload();
     setSaving(false);
   }
@@ -33,7 +33,7 @@ export function WatchButtons({ item, news, saved }: { item: WatchItem | WatchMes
         </button>
       )}
       {!watch && !("since" in item) && <span className="state">No longer watching</span>}
-      {watch && !isNew && (
+      {watch && !isNew && showState && (
         <span className="state">{watch.status === "running" ? <><Tick />Watching until {formatDay(toLocalDateStr(new Date(watch.ends_at)), null)}</> : STATES[watch.status]}</span>
       )}
       {watch && (watch.status === "running"

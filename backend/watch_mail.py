@@ -204,12 +204,16 @@ async def compare_new_mail(db, account: dict, tell, now: datetime | None = None)
                 compared[email["id"]] -= {watch["_id"]}
         new_messages = [_message(watch, fit, emails, now) for fit, emails in news]
         ended = "found" if news and news[0][0] == "clear" and not watch["every"] else None
+        is_checked = all(watch["_id"] not in ids or i in compared for i, ids in due.items())
         # Only after all its mail was compared, also if the user was away: an email that came in time still counts.
-        if not ended and watch["ends_at"].replace(tzinfo=UTC) <= now and all(watch["_id"] not in ids or i in compared for i, ids in due.items()):
+        if not ended and watch["ends_at"].replace(tzinfo=UTC) <= now and is_checked:
             new_messages.append(_message(watch, "over", [], now))
             ended = "over"
         await tell(new_messages)  # first, so nothing is lost if the server stops here
-        await db["watches"].update_one({"_id": watch["_id"]}, {"$addToSet": {"told": {"$each": [e["threadId"] for e in told]}}})
+        history = [{"email_id": e["id"], "fit": fit, "at": e["message_timestamp"]} for fit, emails in news for e, _ in emails]
+        await db["watches"].update_one({"_id": watch["_id"]}, {
+            "$addToSet": {"told": {"$each": [e["threadId"] for e in told]}, "news": {"$each": history}},
+            **({"$set": {"checked_at": now}} if is_checked else {})})
         if ended:
             await watches.end(db, watch, ended)
         messages += new_messages

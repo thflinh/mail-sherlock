@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { nameOfDay, toLocalDateStr } from "../dates";
 import type { Saved } from "../prepared";
 import { dayOf, type Message, type useChat } from "../useChat";
@@ -21,6 +21,8 @@ function greetingForHour(): string {
 
 type Props = {
   chat: ReturnType<typeof useChat>;
+  query: string; // what is in the box for questions. Another view can put the start of one there
+  setQuery: (query: string) => void;
   // The box for questions is always there. The messages are hidden while another view is open.
   showMessages: boolean;
   onSettings: () => void;
@@ -33,9 +35,8 @@ type Props = {
   saved: Saved;
 };
 
-export default function ChatPanel({ chat, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded, saved }: Props) {
+export default function ChatPanel({ chat, query, setQuery, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded, saved }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
-  const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const today = toLocalDateStr(new Date());
   const newest: Message | undefined = messages[messages.length - 1];
@@ -123,6 +124,7 @@ export default function ChatPanel({ chat, showMessages, onSettings, openEmailId,
         <div className="db-input-wrap">
           <input
             ref={inputRef}
+            id="db-question"
             type="text"
             aria-label="Ask about your mail"
             placeholder={!canSearch ? "Connect Gmail to search your mail" : openEmail ? "Ask about this email" : "Ask about your mail"}

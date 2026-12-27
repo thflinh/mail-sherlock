@@ -26,6 +26,17 @@ export function nameOfDay(dateStr: string): string {
   return parseLocalDate(dateStr).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
+/** "just now", "4 min ago", "3h ago", or the date. */
+export function ago(d: Date): string {
+  const sec = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (sec < 45) return "just now";
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return d.toLocaleDateString();
+}
+
 /** When an email was sent, for example "Dec 25, 3:10 PM". */
 export function formatEmailDate(raw: string): string {
   const at = new Date(raw);

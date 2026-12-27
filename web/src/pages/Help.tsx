@@ -88,7 +88,7 @@ const SECTIONS: Section[] = [
           ["To hear about an email that hasn't come yet", <>Ask for it, like “Has Amazon invited me to an interview?”. If there is nothing yet, choose <strong>Tell me when it arrives</strong> below the answer.</>],
           ["To ask for it directly", <>Write “Tell me when Dana writes”, and click the button.</>],
           ["To hear about every one", <>Write “Tell me every time my landlord writes”, and click the button.</>],
-          ["To see what is running, or to stop it", <>Ask “What are you watching for?”. Each one has a button to stop it.</>],
+          ["To see what is running, or to stop it", <>Open <strong>Watching</strong> with the eye icon, or ask “What are you watching for?”. Each one has a button to stop it.</>],
         ]} />
         <p>When it comes, you get a message in the chat. It starts in one of three ways:</p>
         <ul>
@@ -98,6 +98,7 @@ const SECTIONS: Section[] = [
         </ul>
         <p>Good to know:</p>
         <ul>
+          <li>Under <strong>Watching</strong> you see for each one when it started, which emails Sherlock told you about, and when it last checked. What has ended stays there for 14 days.</li>
           <li>Sherlock only watches while you're signed in on some browser. The app can be closed. It checks for new mail about every 10 minutes.</li>
           <li>At your first click, your browser asks if it may show notifications. You get one if the email comes while Mail Sherlock is open in a tab in the background. With the app closed, the message waits in the chat.</li>
           <li>A notification shows only what you're waiting for, and nothing from the email.</li>
