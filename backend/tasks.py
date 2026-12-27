@@ -251,6 +251,12 @@ async def list_open(db, account: dict) -> list[dict]:
     return shown
 
 
+async def list_closed(db, account: dict) -> list[dict]:
+    """What was done or removed and is still stored. The chat needs it, because a proposal there can be days old."""
+    closed = {"owner_session": account["owner_session"], "status": {"$ne": "open"}}
+    return [{"id": t["_id"], "status": t["status"]} for t in await db["tasks"].find(closed, {"status": 1}).to_list(length=None)]
+
+
 async def check_new_mail(db, account: dict, now: datetime | None = None) -> None:
     """Find what the user has to do in the mail that wasn't checked yet. What doesn't fit in today's limit waits."""
     if not client:

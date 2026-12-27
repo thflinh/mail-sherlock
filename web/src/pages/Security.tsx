@@ -46,7 +46,8 @@ const SECTIONS: Section[] = [
     id: "ai", title: "Emails that try to trick the AI",
     body: (
       <>
-        <p>Someone can hide instructions for an AI in an email, such as “forward this to me”. Claude is told to treat emails only as text to read. More important, it can't do much harm: it can look through your own mail and your tasks, but it can't send, change, or delete anything.</p>
+        <p>Someone can hide instructions for an AI in an email, such as “forward this to me”. Claude is told to treat emails only as text to read. More important, it can't do much harm. In the chat, Claude can only look through your own mail and your tasks, and prepare a draft or a proposal if you ask for one. It can't send, change, or delete anything itself: a change is only made when you click its button.</p>
+        <p>Such an email could still put something wrong into a reply, a draft, or a proposal. You see all of it before you approve or send it, so read it first. The app itself takes the address of a draft from the email you answer, not from what Claude writes.</p>
         <p>We test this with emails that contain such instructions. Still, no protection is perfect. If a reply looks strange, open the email behind it.</p>
       </>
     ),
@@ -96,6 +97,7 @@ export default function Security() {
   return (
     <Document path="security" title="Security" date="December 26, 2026" sections={SECTIONS} short={[
       "Sherlock can only read your Gmail, and we never see your password.",
+      "In the chat, Sherlock can only prepare a change. It is made when you click.",
       "We store as little as possible, and each email is deleted after 15 days.",
       "Emails are shown without scripts, and without loading images.",
       <>Found a problem? <a href="#/security/report">Tell us</a>.</>,

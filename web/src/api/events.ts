@@ -8,6 +8,17 @@ export interface CalendarEvent {
   description?: string;
   source: "manual" | "from_email";
   source_email_id?: string;
+  proposal_id?: string | null; // the proposal in the chat that it comes from
+}
+
+/** What the server needs for a new event. */
+export interface NewEvent {
+  title: string;
+  date: string;
+  time?: string;
+  description?: string;
+  source_email_id?: string;
+  proposal_id?: string;
 }
 
 export async function getEvents(): Promise<CalendarEvent[]> {
@@ -17,13 +28,7 @@ export async function getEvents(): Promise<CalendarEvent[]> {
   return Array.isArray(data.events) ? data.events : [];
 }
 
-export async function createEvent(input: {
-  title: string;
-  date: string;
-  time?: string;
-  description?: string;
-  source_email_id?: string;
-}): Promise<CalendarEvent> {
+export async function createEvent(input: NewEvent): Promise<CalendarEvent> {
   const res = await apiFetch("/events", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

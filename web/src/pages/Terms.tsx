@@ -15,7 +15,7 @@ const SECTIONS: Section[] = [
     id: "service", title: "What Mail Sherlock does",
     body: (
       <>
-        <p>Mail Sherlock answers questions about the last 14 days of your Gmail. If you want, it also finds tasks in your mail and keeps a calendar.</p>
+        <p>Mail Sherlock answers questions about the last 14 days of your Gmail. If you want, it also finds tasks in your mail, keeps a calendar, and writes drafts of your replies.</p>
         <p>For this, you connect a Google account and allow read-only access (<code>https://www.googleapis.com/auth/gmail.readonly</code>). Mail Sherlock can't send, change, or delete emails in Gmail, and it doesn't ask for permission to do that.</p>
         <p>Using it is free at the moment. If that changes, we tell you before you have to pay anything.</p>
       </>
@@ -35,7 +35,8 @@ const SECTIONS: Section[] = [
     id: "answers", title: "Answers can be wrong",
     body: (
       <>
-        <p>The replies, tasks, and dates come from an AI. They can be wrong, incomplete, or out of date, and Mail Sherlock can miss an email or a deadline. Open the email and check it before you act on an answer, above all if it's about money, a contract, your health, or a deadline.</p>
+        <p>The replies, drafts, proposals, tasks, and dates come from an AI. They can be wrong, incomplete, or out of date, and Mail Sherlock can miss an email or a deadline. Open the email and check it before you act on an answer, above all if it's about money, a contract, your health, or a deadline.</p>
+        <p>Mail Sherlock never sends a draft. If you send one, it is your own message, so read it first.</p>
         <p>A reply isn't legal, medical, or financial advice.</p>
       </>
     ),

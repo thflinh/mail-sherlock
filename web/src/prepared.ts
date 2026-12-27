@@ -1,0 +1,78 @@
+import type { CalendarEvent, NewEvent } from "./api/events";
+import type { TaskStatus } from "./api/tasks";
+import { findEvent, type Dated } from "./calendar";
+import { toLocalDateStr } from "./dates";
+
+// What Sherlock prepared under a reply, as the server sent it. A saved message never changes, so nothing in it says what
+// became of a proposal. The page works that out from the user's calendar and tasks, on every device and after every reload.
+
+/** A reply that the user can copy. Sherlock never sends it, so nothing becomes of it. */
+export interface DraftItem {
+  kind: "draft";
+  id: string;
+  email_id: string; // the email it answers
+  to: string; // a name and an address, from the app and not from Claude
+  subject: string;
+  text: string;
+  emails: { id: string; from: string | null }[]; // what it is based on. No `from`: the user wrote it
+  account: string; // the user's Gmail address that has the conversation
+  thread_id: string;
+}
+
+export interface EventProposal extends Dated {
+  kind: "event";
+  id: string;
+  notes: string | null;
+  sender: string | null; // of the email it comes from
+  stored: boolean; // the app still had this email, so it can be opened
+}
+
+export interface DoneProposal {
+  kind: "done";
+  id: string;
+  task_id: string;
+  what: string;
+  waiting: boolean; // for an answer from someone, not something the user had to do
+  due: string | null; // YYYY-MM-DD
+  time: string | null; // HH:MM
+  email_id: string;
+  stored: boolean;
+}
+
+export type ProposalItem = EventProposal | DoneProposal;
+export type Prepared = DraftItem | ProposalItem;
+
+/** approved: it is in the calendar, or done. over: it can't be approved anymore. */
+export type PreparedState = "waiting" | "approved" | "over";
+
+/** What the user has saved, and how the chat changes it. Null until it is loaded. */
+export interface Saved {
+  events: CalendarEvent[] | null;
+  tasks: Record<string, TaskStatus> | null;
+  reload: () => Promise<unknown>;
+  openForm: (proposal: NewEvent) => void;
+}
+
+/** The event in the calendar for this proposal. `all` is everything under the same reply. */
+export function eventOf(item: EventProposal, all: Prepared[], saved: Saved): CalendarEvent | undefined {
+  return findEvent(item, all.filter((p) => p.kind === "event"), saved.events ?? []);
+}
+
+/** Null if the page doesn't know it yet. */
+export function stateOf(item: ProposalItem, all: Prepared[], saved: Saved): PreparedState | null {
+  if (item.kind === "event") {
+    if (!saved.events) return null;
+    return eventOf(item, all, saved) ? "approved" : item.date < toLocalDateStr(new Date()) ? "over" : "waiting";
+  }
+  if (!saved.tasks) return null;
+  const status = saved.tasks[item.task_id];
+  return status === "open" ? "waiting" : status === "done" ? "approved" : "over";
+}
+
+/** For Claude, which doesn't see the page. The user can have changed an event before adding it. */
+export function asSeen(item: Prepared, all: Prepared[], saved: Saved) {
+  if (item.kind === "draft") return item;
+  const state = stateOf(item, all, saved) ?? "waiting";
+  const event = item.kind === "event" ? eventOf(item, all, saved) : undefined;
+  return { ...item, ...(event && { title: event.title, date: event.date, time: event.time }), state };
+}

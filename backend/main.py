@@ -38,7 +38,7 @@ from daily import write_message
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
-from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_open
+from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_closed, list_open
 
 logger = logging.getLogger(__name__)
 
@@ -715,14 +715,17 @@ class EventCreate(BaseModel):
     time: Optional[str] = None
     description: Optional[str] = None
     source_email_id: Optional[str] = None
+    proposal_id: Optional[str] = None  # if it comes from a proposal in the chat
 
 
 @app.post("/events")
 async def create_event(event: EventCreate, request: Request):
     session_id = await _resolve_session(request)
     db = get_db()
+    # A proposal has one event for each user, also if it's approved on two devices at once: the ID is always the same.
+    event_id = uuid.uuid5(uuid.NAMESPACE_OID, f"{session_id} {event.proposal_id}") if event.proposal_id else uuid.uuid4()
     doc = {
-        "_id": str(uuid.uuid4()),
+        "_id": str(event_id),
         "owner_session": session_id,
         "title": event.title.strip(),
         "date": event.date,
@@ -730,9 +733,13 @@ async def create_event(event: EventCreate, request: Request):
         "description": event.description,
         "source": "manual" if not event.source_email_id else "from_email",
         "source_email_id": event.source_email_id,
+        "proposal_id": event.proposal_id,
         "created_at": datetime.utcnow().isoformat(),
     }
-    await db["events"].insert_one(doc)
+    try:
+        await db["events"].insert_one(doc)
+    except DuplicateKeyError:
+        doc = await db["events"].find_one({"_id": doc["_id"]}) or doc
     out = dict(doc)
     out["id"] = out.pop("_id")
     out.pop("owner_session", None)
@@ -753,6 +760,7 @@ async def get_events(request: Request):
             "description": 1,
             "source": 1,
             "source_email_id": 1,
+            "proposal_id": 1,
             "created_at": 1,
         },
     ).to_list(length=1000)
@@ -782,7 +790,7 @@ class TaskChange(BaseModel):
 
 @app.get("/tasks")
 async def get_tasks(request: Request):
-    """What the Today tab shows. It only reads what tasks.py saved."""
+    """What the Today tab shows, and the state of the others for the chat. It only reads what tasks.py saved."""
     session_id = await _resolve_session(request)
     db = get_db()
     rows = await gmail.get_account_rows(db, session_id=session_id)
@@ -791,6 +799,7 @@ async def get_tasks(request: Request):
         "on": account.get("tasks_on", False),
         "unchecked": await count_unchecked(db, account) if account else 0,
         "tasks": await list_open(db, account) if account else [],
+        "closed": await list_closed(db, account) if account else [],
     }
 
 

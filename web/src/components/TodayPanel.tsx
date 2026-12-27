@@ -1,7 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createEvent, type CalendarEvent } from "../api/events";
 import { getTasks, setTaskFinding, setTaskStatus, type Task, type TaskStatus } from "../api/tasks";
-import { parseLocalDate, toLocalDateStr } from "../dates";
+import { addressOf, findEvent, googleLink, type Dated } from "../calendar";
+import { formatDay, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
 
 type Row = Task & { status: TaskStatus };
@@ -35,40 +36,17 @@ function stampOf(group: string): string[] {
 
 function whenOf({ kind, due, time, days }: Task): string {
   if (kind === "waiting") return `${days} days`;
-  if (!due) return "";
-  const day = parseLocalDate(due).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
-  return time ? `${day} · ${time}` : day;
+  return due ? formatDay(due, time) : "";
+}
+
+/** As the calendar would have it. */
+function asEvent({ what, due, time, email_id }: Task): Dated {
+  return { title: what.trim(), date: due ?? "", time, email_id };
 }
 
 /** By day and time. In the list of people who owe an answer, the longest wait comes first. */
 function orderOf({ kind, due, time, days }: Task): string {
   return kind === "waiting" ? String(1000 - days!) : `${due ?? "9"} ${time ?? "99"}`;
-}
-
-/** The address, because a fake email can carry any name. */
-export function addressOf(sender: string): string {
-  return /<([^<>]+)>\s*$/.exec(sender)?.[1] ?? sender;
-}
-
-/** Opens Google Calendar with the event filled in. The user saves it there, so this app needs no access. */
-function googleLink({ what, due, time, sender }: Task): string {
-  const start = parseLocalDate(due!);
-  const end = parseLocalDate(due!);
-  if (time) {
-    const [hour, minute] = time.split(":").map(Number);
-    start.setHours(hour, minute);
-    end.setHours(hour + 1, minute);
-  } else {
-    end.setDate(end.getDate() + 1); // an all-day event ends on the next day
-  }
-  // No time zone in the link means the user's own.
-  const stamp = (at: Date) => (toLocalDateStr(at) + (time ? `T${at.toTimeString().slice(0, 5)}00` : "")).replace(/[-:]/g, "");
-  return `https://calendar.google.com/calendar/render?${new URLSearchParams({
-    action: "TEMPLATE",
-    text: what,
-    dates: `${stamp(start)}/${stamp(end)}`,
-    details: `From an email by ${addressOf(sender).replace(/[<>]/g, "")}`, // Google shows HTML here
-  })}`;
 }
 
 function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean; onAdded: () => Promise<void> }) {
@@ -91,7 +69,7 @@ function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean;
       <button type="button" className={added ? "added" : state} disabled={added || state === "saving"} onClick={add} aria-label={`${label}: ${task.what}`}>
         {mark}{label}
       </button>
-      <a href={googleLink(task)} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
+      <a href={googleLink({ ...task, title: task.what, date: task.due! })} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
     </span>
   );
 }
@@ -161,6 +139,8 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
   const visible = rows
     .filter((r) => r.kind !== "appointment" || groupOf(r) !== "Overdue") // an appointment is over, not overdue
     .sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
+
+  const dated = visible.map(asEvent);
 
   return (
     <div className="db-today">
@@ -238,7 +218,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
                     <div className="db-today-more">
                       <CalendarButtons
                         task={r}
-                        added={events.some((e) => e.source_email_id === r.email_id && e.date === r.due && e.title === r.what.trim())}
+                        added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
                         onAdded={onEventAdded}
                       />
                     </div>

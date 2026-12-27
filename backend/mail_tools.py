@@ -38,6 +38,7 @@ class MailTools:
         self.ids: list[str] = []  # the email with the number 1 is ids[0]
         self.texts: dict[str, str] = {}  # the longest text Claude got of each email
         self.shown: list[dict] = []  # the lists the user asked to see, as database queries
+        self.read: set[str] = set()  # the emails Claude has read, not only seen in a list
 
     async def list_emails(
         self,
@@ -123,9 +124,7 @@ class MailTools:
         email = await fetch_email_doc(self.db, self.session_id, self.ids[number - 1], accounts)
         if not email:
             return await self._read([])
-        mine = eligible_filter(self.session_id, accounts, account_email=email.get("accountEmail"))
-        emails = self.db["emails"].find({**mine, "threadId": email["threadId"]}, {"_id": 0})
-        return await self._read(await emails.sort("message_timestamp", 1).to_list(length=None))
+        return await self._read(await self._conversation(email, accounts))
 
     async def get_tasks(self) -> str:
         """Get the user's open tasks, appointments, and questions that nobody has answered. The app found them in the emails and saved them. Use it for what the user has to do, what is due, and who owes them a reply."""
@@ -149,7 +148,7 @@ class MailTools:
                 day = f"{date.fromisoformat(i['due']):%a} {i['due']} {i['time'] or ''}".strip() if i["due"] else "no date"
                 sender = "you" if any(a.lower() in i["sender"].lower() for a in accounts) else i["sender"]
                 details = " | ".join(filter(None, [day, i["why"], f"From: {sender}"]))
-            lines.append(f"- {i['kind']}: {i['what']} | {details}{number}")
+            lines.append(f"- {self._task_number(i)}{i['kind']}: {i['what']} | {details}{number}")
         return "\n".join(lines) or "Nothing is open."
 
     async def shown_list(self) -> tuple[list[str], int]:
@@ -157,6 +156,15 @@ class MailTools:
         query = {"$or": self.shown}
         emails = await self.db["emails"].find(query, {"id": 1}).sort("message_timestamp", -1).limit(LISTED).to_list(length=None)
         return [e["id"] for e in emails], await self.db["emails"].count_documents(query)
+
+    async def _conversation(self, email: dict, accounts: list[str]) -> list[dict]:
+        mine = eligible_filter(self.session_id, accounts, account_email=email.get("accountEmail"))
+        emails = self.db["emails"].find({**mine, "threadId": email["threadId"]}, {"_id": 0})
+        return await emails.sort("message_timestamp", 1).to_list(length=None)
+
+    def _task_number(self, item: dict) -> str:
+        """Only action_tools.py needs one: Claude can't do anything with a task here."""
+        return ""
 
     def _start_of(self, day: date) -> datetime:
         return datetime.combine(day, time(), self.user_time).astimezone(UTC)
@@ -195,4 +203,5 @@ class MailTools:
 
     async def _read(self, emails: list[dict | None]) -> str:
         fitted = await fit_evidence(self.db, self.question, [e for e in emails if e])
+        self.read |= {e["id"] for e in fitted}
         return "\n\n".join(await self._entries([(e, e["body"]) for e in fitted])) or "The app doesn't have this email anymore."

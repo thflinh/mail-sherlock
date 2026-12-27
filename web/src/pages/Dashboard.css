@@ -481,6 +481,25 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-source:hover, .db-source[aria-pressed="true"] { background: var(--primary-hover); }
 .db-source:hover { transform: translateY(-2px); }
 
+/* What Sherlock prepared: a slip in the letter. Nothing happens until the user clicks its main button. */
+.db-slip { margin-top: 12px; padding: 12px 14px; border: 1.5px solid var(--accent); border-radius: 16px; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: var(--text2); }
+.db-slip-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 14px; }
+.db-slip-top strong { flex: 1 1 200px; min-width: 0; font-size: 15.5px; line-height: 1.4; }
+.db-slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; min-height: 32px; }
+.db-slip-buttons > * { font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+.db-slip .notes { white-space: pre-line; }
+.db-slip .to { overflow-wrap: anywhere; color: var(--muted); }
+.db-slip .text { margin-top: 8px; padding: 12px 14px; border-radius: 10px; background: #fff; font-size: 15px; line-height: 1.6; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.db-slip-buttons :is(button, a) { padding: 4px 0; border: none; background: transparent; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.db-slip-buttons :is(button:enabled, a):hover { text-decoration-color: currentColor; }
+.db-slip-buttons .main { padding: 6px 16px; border-radius: 999px; background: var(--ink); color: #fff; text-decoration: none; transition: background 0.2s, transform 0.35s var(--spring); }
+.db-slip-buttons .main:enabled:hover { background: var(--primary-hover); transform: translateY(-2px); }
+.db-slip-buttons button:disabled { opacity: 0.6; cursor: default; }
+.db-slip-buttons .main .db-tick { stroke: currentColor; }
+.db-slip-buttons .state { color: var(--muted); }
+.db-slip.approved .state { color: var(--ink); }
+.db-slip .problem { margin-top: 6px; color: #a32d2d; font-weight: 600; }
+
 .db-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .db-filters button { padding: 4px 12px; border: none; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--border2); color: var(--ink); font-size: 13px; font-weight: 600; transition: background 0.2s, color 0.2s; }
 .db-filters button:hover { background: var(--primary-soft); }

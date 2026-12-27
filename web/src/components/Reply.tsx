@@ -1,11 +1,14 @@
 import { useState, type CSSProperties } from "react";
+import { addressOf } from "../calendar";
 import { formatShortDate, toLocalDateStr } from "../dates";
+import type { Saved } from "../prepared";
 import { readReply } from "../replyText";
 import type { EmailResult } from "../types";
 import type { Message } from "../useChat";
+import Draft from "./Draft";
 import Postmark from "./Postmark";
+import Proposal from "./Proposal";
 import Sherlock from "./Sherlock";
-import { addressOf } from "./TodayPanel";
 
 const FIRST_ROWS = 5;
 
@@ -112,7 +115,7 @@ function stampOf({ at }: Message): string[] {
 }
 
 /** A reply: first the steps Sherlock takes, then a letter with the answer. */
-export default function Reply({ message, writing, onSettings, openEmailId, setOpenEmailId }: { message: Message; writing: boolean; onSettings?: () => void } & OpenEmail) {
+export default function Reply({ message, writing, onSettings, saved, openEmailId, setOpenEmailId }: { message: Message; writing: boolean; onSettings?: () => void; saved?: Saved } & OpenEmail) {
   const [showSteps, setShowSteps] = useState(false);
   const { steps = [], results = [], citations = [], mode } = message;
   const reply = message.content || !writing ? readReply(message.content, !writing) : null;
@@ -166,6 +169,9 @@ export default function Reply({ message, writing, onSettings, openEmailId, setOp
             {!writing && mode === "find" && results.length > 0 && <EmailList emails={results} total={message.total} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
             {/* A fake email can carry any name and create a fake task, so the daily message shows the address. */}
             {!writing && sources.length > 0 && <Sources emails={sources} showAddress={message.daily} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
+            {!writing && saved && message.prepared?.map((p, _, all) => p.kind === "draft"
+              ? <Draft key={p.id} item={p} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+              : <Proposal key={p.id} item={p} all={all} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />)}
           </div>
           {message.daily && <footer>Daily message · <button type="button" className="link" onClick={onSettings} aria-label="Change the daily message">Change</button></footer>}
           {!writing && steps.length > 0 && (

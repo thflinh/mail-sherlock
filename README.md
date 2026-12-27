@@ -21,6 +21,7 @@
 - **Answers questions about your mail.** Facts, lists, counts, summaries, and follow-ups like "when is the second one due?". A button next to the answer opens the email it comes from.
 - **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
+- **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft to copy. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
 - **Can only read.** The Gmail permission is `gmail.readonly`, so it can't send, change, or delete your mail.
 
@@ -32,9 +33,10 @@ It covers the last 14 days of one Gmail account per user. There is no public ver
 flowchart TD
     Q(["Your question"]) --> Router{"Claude: what kind<br>of question is it?"}
     Router -->|"one fact"| Search["Search by meaning and by keywords,<br>then Claude orders the best results"]
-    Router -->|"list, count, summary,<br>several emails"| Agent["Claude looks things up<br>with 5 read-only tools"]
+    Router -->|"list, count, summary,<br>several emails,<br>draft, proposal"| Agent["Claude looks things up<br>with 5 read-only tools"]
     Search --> Reply(["Reply, with a button for each email it uses"])
     Agent --> Reply
+    Agent -->|"only if you ask for it"| Prepared(["A draft to copy,<br>or a proposal with a button"])
 
     Gmail["Gmail, read only"] -->|"every 10 minutes"| Index["Clean the text, split it into chunks,<br>turn them into vectors on the server"]
     Index --> DB[("MongoDB:<br>the last 14 days")]
@@ -43,6 +45,7 @@ flowchart TD
 ```
 
 - **Two paths.** A question about one fact needs one search, which is fast and cheap. Other questions go to an agent that can list, search, and read emails, read a whole conversation, and get your tasks, in up to 8 rounds.
+- **Only a click changes data.** For a draft or a proposal, the agent gets 3 more tools. They save nothing: the page shows what they prepared, and the button saves it. [Why it works like this](docs/adr/0001-only-a-click-changes-data.md).
 - **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
 - **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
 - **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
@@ -55,7 +58,7 @@ flowchart TD
 | Database | MongoDB 7 |
 | Web page | React 18, TypeScript, Vite, plain CSS |
 
-[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), and [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
+[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), and [PLAN-ACTIONS.md](PLAN-ACTIONS.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
 
 ## How good are the answers?
 
@@ -65,14 +68,15 @@ Tested in December 2026 with real Claude calls on a made-up mailbox:
 | --- | --- |
 | Everyday questions: lists, counts, summaries, several emails | 48 of 52 right |
 | Questions about a fact or a topic, and follow-ups | 156 of 161 right |
+| Drafts and proposals | 17 of 20 right |
 | Tasks found | 52 of 52 |
 | Appointments found | 20 of 22 |
 | Dates of tasks and appointments | 69 of 72 right |
 | Tasks and appointments shown by mistake | 2 of 75 |
 
-These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails.
+These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails. For drafts and proposals it is stricter: in two of the three misses, the draft was right. In the third, Sherlock picked a task where it should have asked which one.
 
-The 213 questions cost $0.24 together, about $0.001 each. Finding tasks costs around $0.10 per user per month for 500 emails.
+The 213 questions cost $0.24 together, about $0.001 each. A draft or a proposal costs about $0.003. Finding tasks costs around $0.10 per user per month for 500 emails.
 
 ## Development
 
@@ -96,10 +100,11 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | --- | --- | --- |
 | `python -m evals.run_retrieval_eval` | Search, without Claude | free |
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
-| `python -m evals.run_router_eval` | The choice between the two paths | about $0.06 |
+| `python -m evals.run_router_eval` | The choice between the two paths | about $0.08 |
 | `python -m evals.run_task_eval` | Finding tasks | about $0.06 |
+| `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 
-The last three also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
+The last four also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
 
 ### Where things are
 
@@ -108,7 +113,7 @@ backend/
   main.py             routes, sign-in, Gmail sync
   chat.py             one question from start to end, and the choice of path
   agent_search.py     understands the question and orders the search results
-  mail_agent.py       the agent; its tools are in mail_tools.py
+  mail_agent.py       the agent; its tools are in mail_tools.py and action_tools.py
   search.py           search, with the ranking in retrieval.py
   chunk_index.py      chunks and vectors
   tasks.py, daily.py  the Today view and the daily message
@@ -136,7 +141,7 @@ While the Google project is in **Testing**, only the accounts under **Test users
 - **What is stored:** a copy of the last 14 days of mail, without attached files. MongoDB deletes each email 15 days after it was sent or received, and each chat message after 14 days.
 - **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail.
 - **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
-- **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can write anything. The page shows emails as plain text, without scripts or remote images.
+- **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can save or send anything. If you ask for a draft or a proposal, you see it before you use it. The page shows emails as plain text, without scripts or remote images.
 - **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.
 
 Mail isn't end-to-end encrypted, because the server has to read it to search it. No outside company has checked the security.

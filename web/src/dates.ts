@@ -12,6 +12,12 @@ export function toLocalDateStr(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** The day of a task or an event, with its time if it has one: "Wed, Jan 6 · 14:30". */
+export function formatDay(dateStr: string, time: string | null | undefined): string {
+  const day = parseLocalDate(dateStr).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  return time ? `${day} · ${time}` : day;
+}
+
 /** "Today", "Yesterday", or a day like "Wed, Dec 23". */
 export function nameOfDay(dateStr: string): string {
   const now = new Date();

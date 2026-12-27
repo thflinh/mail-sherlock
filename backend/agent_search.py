@@ -26,7 +26,7 @@ if not _client:
 class Intent(BaseModel):
     question: str
     mode: Literal["find", "answer", "summarize", "extract", "chitchat"]
-    kind: Literal["fact", "topic", "shown", "list", "count", "newest", "summary", "to_do", "several", "unsure"]
+    kind: Literal["fact", "topic", "shown", "list", "count", "newest", "summary", "to_do", "several", "action", "unsure"]
     needs_clarification: bool
     clarifying_question: str | None
     uses_prior_context: bool
@@ -58,6 +58,7 @@ kind: what the answer needs. Judge by what has to be looked up, not by how long 
 - "summary": what happened in a day or a longer time, or all the news on one subject ("What's new with my visa?").
 - "to_do": an open question about the user's own plans that doesn't say what it is about: what they have to do, what is due or planned in some time, or who still has to answer whom.
 - "several": everything of one kind, when each one comes in its own email, like orders, bills, or trips ("Which of my trips are paid?"), or something that has to be found first to look up the rest.
+- "action": not a question. The user tells Sherlock to write or change a reply to an email, to put something in their calendar, or that something on their list is over: they did it, or someone answered them ("Tell Dana I'll come", "Add my flight to my calendar", "I paid the rent", "Marcus called me back"). It stays an action if it isn't clear which email or task they mean. Also if they go on with something like that: they say yes to what Sherlock has just prepared, want it different, or answer what Sherlock asked about it ("yes, do it", "make it shorter", "the second one"). A question about these things has one of the kinds above ("Did I answer Dana?").
 - "unsure": it could be more than one of these.
 
 needs_clarification: true only when there is nothing to search for ("find that email", "what did they say?" with no conversation before it). Then write one short clarifying_question. Never ask because several emails could match or because there may be no such email: searching shows that.

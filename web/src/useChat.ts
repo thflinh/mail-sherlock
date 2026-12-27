@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentMode, Citation, EmailResult } from "./types";
 import { apiFetch } from "./api/http";
 import { toLocalDateStr } from "./dates";
+import { asSeen, type Prepared, type Saved } from "./prepared";
 
 // A look-up of the server: what it is doing, and how to say that afterwards.
 type Step = { text: string; done: string };
@@ -16,6 +17,7 @@ export type Message = {
   steps?: Step[];
   mode?: AgentMode;
   citations?: Citation[];
+  prepared?: Prepared[]; // drafts, and proposals that the user has to approve
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
   daily?: boolean; // the daily message, which Sherlock writes without a question
@@ -71,6 +73,7 @@ type Options = {
   openEmailId: string | null;
   showChat: () => void;
   onSyncStarted: () => void;
+  saved: Saved;
 };
 
 /** The day a message was written, in the user's own time zone. */
@@ -85,7 +88,7 @@ function remembered(messages: Message[]): Message[] {
 }
 
 /** The user's one chat: its messages, and sending a new one. ChatPanel shows them. */
-export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted }: Options) {
+export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, saved }: Options) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [typing, setTyping] = useState(false);
@@ -184,6 +187,8 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted }:
         {
           role: m.role === "user" ? ("user" as const) : ("assistant" as const),
           content: m.role === "user" ? m.content : stripForApi(m.daily ? numbered(m.content) : m.content),
+          // Claude doesn't see the page. Without this it wouldn't know what "yes, do it" is about.
+          prepared: m.prepared?.map((p, _, all) => asSeen(p, all, saved)),
         },
       ]),
       { role: "user" as const, content: msg },
@@ -291,6 +296,9 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted }:
                   : m,
               ),
             );
+          } else if (payload.type === "prepared") {
+            const item = payload.item as Prepared;
+            setMessages((prev) => prev.map((m) => (m.id === aiMsgId ? { ...m, prepared: [...(m.prepared ?? []), item] } : m)));
           } else if (payload.type === "error") {
             throw new Error(String(payload.detail));
           } else if (payload.type === "done") {

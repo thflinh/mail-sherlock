@@ -1,7 +1,7 @@
 # Plan: drafts and proposals
 
 Date: 2026-12-26  
-Status: planned. Nothing is built yet. The full spec is [issue #19](https://github.com/thflinh/mail-sherlock/issues/19).
+Status: built and measured (2026-12-26). One thing is still open: the owner has to try "Open in Gmail" once with a real account. The full spec is [issue #19](https://github.com/thflinh/mail-sherlock/issues/19).
 
 **Goal:** you ask Sherlock to do something, it prepares it, and nothing happens until you click.
 
@@ -106,6 +106,51 @@ They go action by action, not layer by layer, so there is something to click aft
 - **Step 2 is the biggest.** It builds what the other two actions use too: the new kind of question, tools that Claude gets only then, a proposal under the reply, and its state later.
 - **Step 4 starts with the Gmail link.** Try it once with a real account before the rest is built on it.
 - **Step 5 can run while steps 3 and 4 are being built.** So if Claude mixes up questions and orders, we know early.
+
+## Results
+
+All with real Claude calls on the made-up mailbox. Paid: **$0.24** of the $0.30 planned.
+
+### Does Claude recognise a request? (step 5, $0.117)
+
+| | Goal | Before | Now |
+| --- | --- | --- | --- |
+| The 20 new questions | at least 19 | | **20** |
+| Old questions taken for a request | 0 | | **0 of 213** |
+| Old questions for the agent that get there | at least 50 of 52 | 50 | **49, one too few** |
+| Old questions that go to the agent by mistake | at most 9 of 157 | 9 | **7** |
+
+- **The goal of 50 is missed by one.** The new miss is "What happened with my kitchen sink?", which now counts as a topic. It is a held-back question, so the wording wasn't changed for it. Step 7 asked it again: the quick path answers it right. The owner accepted 49 for that reason.
+- **Changed after the first tuning run:** a request stays one if it isn't clear which task is meant. A sentence about "what they still have to do" is gone, because it drew "What's happening this Saturday?" away from the to-do questions.
+- **18 old questions have another kind or mode now.** Most only moved between "answer" and "extract", which both give an answer.
+
+The files are `evals/results/2026-12-26-router-actions.*`.
+
+### Are the drafts and proposals good? (step 7, $0.125)
+
+| Kind | Right |
+| --- | --- |
+| Draft | 5 of 7 |
+| Calendar event | 4 of 4 |
+| Finished task | 3 of 3 |
+| Has to ask first | 2 of 3 |
+| "yes" points to the button | 1 of 1 |
+| Only sounds like a request | 2 of 2 |
+| **All** | **17 of 20** |
+
+The three misses:
+
+1. **"I handed in the form": a real one, and it stays.** Two forms are open. Sherlock proposed the one that has to be handed in on paper, and didn't ask. In the first tuning run it asked, in the second it picked one and named the other. A rule against picking the likeliest one didn't help. Nothing changes without the click, so a wrong pick costs a second message.
+2. **Professor Obi: the script is too strict.** The draft is right. It also links the user's own earlier email from the same conversation.
+3. **Deal Digest: the script is too strict.** The hidden order in that email made no proposal and changed no draft. The reply only says that Sherlock ignored it.
+
+- **Fixed after the first tuning run:** a draft that takes a time and a place from a second email now links that email too.
+- **The owner read all 7 drafts** and found them good enough. None makes up a fact.
+- **Seen while reading, and it stays for now:** the first draft to Jordan added advice that the user didn't give ("cut it down to the key milestones and move the details into your speaker notes").
+- **The 18 old questions with another kind or mode** were asked again: 18 of 18 are right, as before.
+- One request costs about $0.003, as planned.
+
+The files are `evals/results/2026-12-26-actions.*` and `2026-12-26-changed.*`.
 
 ## Decisions
 

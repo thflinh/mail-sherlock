@@ -318,6 +318,7 @@ async def mailbox(main):
     with (mock.patch.object(email_scope, "datetime", _Clock),
           mock.patch.object(importlib.import_module("tasks"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("mail_agent"), "datetime", _Clock),
+          mock.patch.object(importlib.import_module("action_tools"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("labels"), "_client", None)):
         fakes = await harness.ingest(main, db, emails, NOW)
         await db["tasks"].insert_many(saved_tasks(emails))

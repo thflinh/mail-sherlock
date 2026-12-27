@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { createEvent } from "../api/events";
+import { createEvent, type NewEvent } from "../api/events";
 import { parseLocalDate, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
 
-/** The form for a new event in the calendar. Its postmark shows the chosen day. */
-export default function EventForm({ day, onAdded, onClose }: { day: Date; onAdded: () => void; onClose: () => void }) {
-  const [title, setTitle] = useState("");
-  const [date, setDate] = useState(toLocalDateStr(day));
-  const [time, setTime] = useState("");
-  const [description, setDescription] = useState("");
+/** The form for a new event in the calendar. Its postmark shows the chosen day. With `proposal`, it starts with what Sherlock
+    prepared, and saving approves that. */
+export default function EventForm({ day, proposal, onAdded, onClose }: { day: Date; proposal?: NewEvent; onAdded: () => void; onClose: () => void }) {
+  const [title, setTitle] = useState(proposal?.title ?? "");
+  const [date, setDate] = useState(proposal?.date ?? toLocalDateStr(day));
+  const [time, setTime] = useState(proposal?.time ?? "");
+  const [description, setDescription] = useState(proposal?.description ?? "");
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -18,7 +19,7 @@ export default function EventForm({ day, onAdded, onClose }: { day: Date; onAdde
     setSaving(true);
     setProblem("");
     try {
-      await createEvent({ title: title.trim(), date, time: time || undefined, description: description.trim() || undefined });
+      await createEvent({ ...proposal, title: title.trim(), date, time: time || undefined, description: description.trim() || undefined });
       onAdded();
       onClose();
     } catch {
@@ -40,7 +41,7 @@ export default function EventForm({ day, onAdded, onClose }: { day: Date; onAdde
         <button type="button" className="db-guide-close" onClick={onClose} aria-label="Close">×</button>
         <div className="db-event-top">
           <Postmark key={date} lines={[part({ weekday: "short" }), chosen ? String(chosen.getDate()) : "?", part({ month: "short" })]} />
-          <h2 id="event-title">New event</h2>
+          <h2 id="event-title">{proposal ? "Change the event" : "New event"}</h2>
           <i className="db-waves" />
         </div>
         <div className="db-event-fields">

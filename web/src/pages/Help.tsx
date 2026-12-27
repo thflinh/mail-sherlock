@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
           ["More about the last reply", "When is the second one due?"],
         ]} />
         <p>For a follow-up question, Sherlock remembers your last 3 questions of the day and their replies. For something from earlier, or from yesterday, name it again.</p>
-        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Questions about a single email still work after that.</p>
+        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too. Questions about a single email still work after that.</p>
       </>
     ),
   },
@@ -38,6 +38,27 @@ const SECTIONS: Section[] = [
         <p>AI can be wrong. Below an answer there is a button that opens the email it comes from. In a list, each entry has its own envelope button. If a reply says that it couldn't be linked to an email, be extra careful with it.</p>
         <p>On a computer, drag the left edge of an open email to make it wider. While an email is open, your questions are about that email. Close it with the × to ask about all of your mail again.</p>
         <ReadingPicture />
+      </>
+    ),
+  },
+  {
+    id: "prepare", title: "Drafts and proposals",
+    body: (
+      <>
+        <p>Sherlock can also prepare something for you. It shows you what it prepared, and you decide.</p>
+        <Table head={["You want", "Write for example", "What you get"]} rows={[
+          ["To answer an email", "Tell Dana that Thursday works", <>A draft, with the address it is for. Choose <strong>Copy</strong>, then <strong>Open in Gmail</strong>, and send it there.</>],
+          ["Something in your calendar", "Add my flight to my calendar", <>A proposal with the day and time. Choose <strong>Add to calendar</strong>, or <strong>Change</strong> to correct it first.</>],
+          ["To mark a task as done", "I paid the electric bill", <>A proposal with that task. Choose <strong>Mark as done</strong>. <strong>Undo</strong> brings it back.</>],
+        ]} />
+        <ul>
+          <li>Sherlock never sends a draft. Only you can do that, in Gmail.</li>
+          <li>For a proposal, it isn't enough to type “yes”. Only a click on its button changes something.</li>
+          <li>Read a draft before you send it. Words in [brackets] are a gap that you have to fill in.</li>
+          <li>To get a different draft, say what you want, like “make it shorter”. The new one comes below, and the old one stays.</li>
+          <li>While an email is open, the <strong>Write a reply</strong> button asks for a draft for it. If Sherlock has to know something first, like whether you can come, it asks you.</li>
+          <li>To mark something as done, task finding has to be on. Drafts and calendar events also work without it.</li>
+        </ul>
       </>
     ),
   },
@@ -71,7 +92,7 @@ const SECTIONS: Section[] = [
     id: "calendar", title: "Calendar",
     body: (
       <>
-        <p>The calendar icon opens a small calendar on top of the page. <strong>Add to calendar</strong> at a task or an appointment saves it there. <strong>Google Calendar</strong> opens Google's calendar with everything filled in, and you save it there yourself.</p>
+        <p>The calendar icon opens a small calendar on top of the page. <strong>Add to calendar</strong> at a task or an appointment saves it there. <strong>Google Calendar</strong> opens Google's calendar with everything filled in, and you save it there yourself. You can also <a href="#/help/prepare">ask for an event in the chat</a>.</p>
         <CalendarPicture />
         <p>Click a day to see only its events. Click an event that came from an email to open that email.</p>
       </>
@@ -122,6 +143,7 @@ export default function Help() {
     <Document path="help" title="How to use Mail Sherlock" sections={SECTIONS} short={[
       "Ask about your mail in your own words.",
       "Open the email behind an answer to check it.",
+      "Sherlock can prepare a reply or a calendar event. It never sends anything, and you decide with a click.",
       "Turn on Today to get a list of what you have to do.",
       "Sherlock knows your last 14 days of mail, and nothing older.",
     ]} />

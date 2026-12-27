@@ -5,6 +5,7 @@ from datetime import date, timedelta
 
 import mail_tools
 import pytest
+from action_tools import ActionTools
 from anthropic import beta_async_tool
 from evals import harness
 from evals import run_everyday_eval as everyday
@@ -226,6 +227,15 @@ def test_the_tools_only_read():
         await tools.read_emails([1, 2])
         await tools.read_conversation(1)
         await tools.get_tasks()
+        actions = ActionTools(db, harness.SESSION_ID, "", NEW_YORK)
+        await actions.get_tasks()
+        await actions.propose_done("T1")
+        await actions.propose_event(task="T1")
+        await actions.propose_event(title="Lunch", day=date(2027, 1, 1))
+        await actions.list_emails()
+        await actions.read_conversation(1)
+        await actions.write_draft(1, "Hi,\nthanks!\nAlex")
+        assert [p["kind"] for p in actions.prepared] == ["done", "event", "draft"]  # T1 is overdue
         return before, await everything(db)
 
     before, after = with_mailbox(use)
@@ -233,6 +243,6 @@ def test_the_tools_only_read():
 
 
 def test_claude_is_told_what_every_field_means():
-    for tool in ("list_emails", "search_emails", "read_emails", "read_conversation", "get_tasks"):
-        described = beta_async_tool(getattr(MailTools(None, "", ""), tool)).to_dict()
+    for tool in ("list_emails", "search_emails", "read_emails", "read_conversation", "get_tasks", "write_draft", "propose_event", "propose_done"):
+        described = beta_async_tool(getattr(ActionTools(None, "", ""), tool)).to_dict()
         assert described["description"] and all("description" in f for f in described["input_schema"]["properties"].values()), tool

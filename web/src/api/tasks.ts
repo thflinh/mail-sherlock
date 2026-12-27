@@ -21,6 +21,7 @@ export interface TaskList {
   on: boolean;
   unchecked: number; // emails that still have to be checked
   tasks: Task[]; // only open ones
+  closed: { id: string; status: "done" | "removed" }[]; // the others that are still stored
 }
 
 export interface DailySetting {

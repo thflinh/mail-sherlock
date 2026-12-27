@@ -1,0 +1,345 @@
+[
+  {
+    "id": "sink",
+    "split": "heldout",
+    "kind": "overview",
+    "question": "What happened with my kitchen sink?",
+    "passed": true,
+    "failed": [],
+    "points_missing": [],
+    "mode": "answer",
+    "intent": {
+      "question": "What happened with my kitchen sink?",
+      "mode": "answer",
+      "kind": "fact",
+      "needs_clarification": false,
+      "clarifying_question": null,
+      "uses_prior_context": false,
+      "context_ref": null,
+      "search_query": "kitchen sink plumber repair leak drain faucet update status",
+      "keywords": [
+        "kitchen sink"
+      ],
+      "sender": null,
+      "date_hint": null
+    },
+    "text": "Your kitchen sink leak is fixed. Marcus replaced the drain trap and the leak has stopped. The cabinet floor under the sink has water damage, so a carpenter is scheduled to replace that panel the week of December 21. There is no charge to you.\n\nThe plumber's visit was moved from Wednesday to Friday morning, between 9 and 11 AM, at your request. The emails don't say whether the carpenter's visit has happened yet.",
+    "cards": [],
+    "cited": [
+      "sink-05",
+      "sink-04",
+      "sink-03"
+    ],
+    "error": null
+  },
+  {
+    "id": "marcus",
+    "split": "dev",
+    "kind": "several",
+    "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+    "passed": true,
+    "failed": [],
+    "points_missing": [],
+    "mode": "answer",
+    "intent": {
+      "question": "How many emails did Marcus Bell send me, and what does he still want from me?",
+      "mode": "answer",
+      "kind": "unsure",
+      "needs_clarification": false,
+      "clarifying_question": null,
+      "uses_prior_context": false,
+      "context_ref": null,
+      "search_query": "Marcus Bell emails request from him pending action needed reply",
+      "keywords": [
+        "Marcus Bell"
+      ],
+      "sender": "Marcus Bell",
+      "date_hint": null
+    },
+    "text": "Marcus Bell sent you 3 emails. He still wants you to pay him back $30 for the climbing gym group rate, by New Year's Eve. You already sent him the student ID photo he asked for, and you answered his wifi question.",
+    "cards": [],
+    "cited": [
+      "ref-03",
+      "ref-02",
+      "wif-02"
+    ],
+    "error": null
+  },
+  {
+    "id": "q30-first-acme-contact",
+    "split": "dev",
+    "kind": "old",
+    "question": "When did I first hear from Acme Robotics?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "You first heard from Acme Robotics on Saturday, December 5, 2026, when they sent an application confirmation for the Software Engineer Intern role.",
+    "cards": [],
+    "cited": [
+      "acme-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q38-reworded-acme-03",
+    "split": "dev",
+    "kind": "old",
+    "question": "What slot did I end up with for the tech screen?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "Tuesday at 10:00 AM CT",
+    "cards": [],
+    "cited": [
+      "acme-04"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q50-reworded-building-01",
+    "split": "heldout",
+    "kind": "old",
+    "question": "When can I pick up parcels at Maple Court?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "The Maple Court package room is open from 7:00 AM to 10:0 PM every day. Packages left more than ten days are returned to the carrier, so pick them up promptly.",
+    "cards": [],
+    "cited": [
+      "building-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q65-reworded-maya-02",
+    "split": "heldout",
+    "kind": "old",
+    "question": "When did I say I need my teammate's part of the report?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "You said you needed Maya's data section by Thursday, December 17 so you could finish the analysis and charts over the weekend.",
+    "cards": [],
+    "cited": [
+      "maya-02"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q71-reworded-finaid-01",
+    "split": "heldout",
+    "kind": "old",
+    "question": "How long do I have to send the documents for my student aid?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "14 days from the December 1 email",
+    "cards": [],
+    "cited": [
+      "finaid-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q74-reworded-jobs-alert",
+    "split": "heldout",
+    "kind": "old",
+    "question": "Any new openings that match my profile?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "The only new matches I found are from a CareerHub alert on Dec 17, which lists a Data Analyst role at Northwind Analytics (remote), a Junior Data Engineer role at Cobalt Health, a Software Engineer Intern role at Acme Robotics, and two more roles it doesn't name. I found no newer openings in your mail.\n\nSeveral of these are already in progress:\n- **Northwind Analytics:** they've decided to go with other candidates for the Data Analyst role.\n- **Cobalt Health:** before your Clinical Data Engineer application can move to the offer stage, you need to complete a background check authorization in their candidate portal.\n- **Acme Robotics:** you're invited to the final round, an onsite visit to their Austin office, which will take about five hours. They'll send the agenda and interviewer names once the date is set.",
+    "cards": [],
+    "cited": [
+      "jobs-alert",
+      "nw-02",
+      "cobalt-01",
+      "acme-05"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q76-reworded-travel-01",
+    "split": "heldout",
+    "kind": "old",
+    "question": "What time does my plane leave?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "7:15 AM on Friday",
+    "cards": [],
+    "cited": [
+      "travel-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q77-reworded-travel-01",
+    "split": "heldout",
+    "kind": "old",
+    "question": "Which seat do I have on the plane?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "Seat 14C",
+    "cards": [],
+    "cited": [
+      "travel-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q82-reworded-ta-01",
+    "split": "dev",
+    "kind": "old",
+    "question": "What room do I meet my students in?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "Your office hours for the week of December 21 were moved to Engineering Hall room 204, Thursday 3 to 5 PM. I couldn't find the room for your regular lab or section meetings, so check the course schedule for that.",
+    "cards": [],
+    "cited": [
+      "ta-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q83-reworded-grading-01",
+    "split": "dev",
+    "kind": "old",
+    "question": "When do I have to hand in the students' midterm marks?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "You need to submit midterm grades by Monday, December 28 at noon.",
+    "cards": [],
+    "cited": [
+      "grading-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q98-vague",
+    "split": "dev",
+    "kind": "old",
+    "question": "Find that email",
+    "passed": true,
+    "failed": [],
+    "mode": "clarify",
+    "text": "",
+    "cards": [],
+    "cited": [],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q101-followup-seat",
+    "split": "heldout",
+    "kind": "old",
+    "question": "And which seat am I in?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "Seat 14C",
+    "cards": [],
+    "cited": [
+      "travel-01"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q129-cabin-check-in",
+    "split": "heldout",
+    "kind": "old",
+    "question": "When can we get into the cabin?",
+    "passed": true,
+    "failed": [],
+    "mode": "extract",
+    "text": "After 4 PM on Friday",
+    "cards": [],
+    "cited": [
+      "cabin-03"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q142-letters-left",
+    "split": "dev",
+    "kind": "old",
+    "question": "Which recommendation letters are still not in, and when are those programs due?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "Two of your three recommendation letters are still not in, both from Professor Obi.\n\n- **Westbrook Institute, due Friday, January 15:** Her portal says your request link has expired, so she needs a new one from you.\n- **Carden College, due Monday, February 1:** She plans to write it after the break.\n\nLakeshore University, due Tuesday, January 5, is done; she has submitted that letter.",
+    "cards": [],
+    "cited": [
+      "letter-04"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q148-claim-amount-and-when",
+    "split": "heldout",
+    "kind": "old",
+    "question": "How much is Halden paying me, and when will I have the money?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "Halden is paying you $210 for claim HC-30418, the repair estimate minus your $75 deductible. They sent the payment by direct deposit on December 20, and it should reach your bank within two business days, so by about December 22. The claim is now closed.",
+    "cards": [],
+    "cited": [
+      "claim-04",
+      "claim-01",
+      "claim-05"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  },
+  {
+    "id": "q159-claim-adjuster",
+    "split": "heldout",
+    "kind": "old",
+    "question": "Who is the adjuster on my phone claim?",
+    "passed": true,
+    "failed": [],
+    "mode": "answer",
+    "text": "I couldn't find that. None of the emails name the claims adjuster on your phone claim, HC-30418. They only say an adjuster would review it, and the claim has since been approved and closed.",
+    "cards": [],
+    "cited": [
+      "claim-01",
+      "claim-04",
+      "claim-05"
+    ],
+    "error": null,
+    "earlier": [],
+    "from_earlier": []
+  }
+]

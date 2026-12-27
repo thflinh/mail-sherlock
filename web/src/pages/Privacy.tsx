@@ -15,8 +15,8 @@ const SECTIONS: Section[] = [
         <Table head={["What", "What is in it", "How long"]} rows={[
           ["Your emails", "The last 14 days: sender, recipients, subject, date, text, whether you have read them, labels, and the names of attached files. Also a search index made from the text. We don't store the attached files.", "Until 15 days after the email was sent or received. If you delete it in Gmail, until the next check."],
           ["Tasks", "Only if you turn on task finding: what you have to do, the day, the reason, and the sentence it comes from. Also who owes you a reply.", "Until a week after the deadline. A task without a deadline is deleted with its email. If you delete the email in Gmail, its tasks are deleted at the next check."],
-          ["Your chat", "Your questions, the replies, which can quote your emails, and the daily messages, which name your tasks.", "Until 14 days after each message was written, or until you clear the chat."],
-          ["Calendar events", "The events you add in Mail Sherlock.", "Until you delete them."],
+          ["Your chat", "Your questions, the replies, which can quote your emails, the drafts and proposals below them, and the daily messages, which name your tasks.", "Until 14 days after each message was written, or until you clear the chat."],
+          ["Calendar events", "The events you add in Mail Sherlock, also the ones from a proposal in the chat.", "Until you delete them."],
           ["Your account", "Your Gmail address, the access token that Google gives us, your settings, the day of your last daily message, and how many questions you asked today.", "Until you delete your data."],
           ["Sign-ins", "A random code for each browser you're signed in with.", "30 days, or until you sign out."],
           ["Technical logs", "Notes that our servers make to help us find problems, such as IP addresses, the pages requested, errors, and which Gmail address was checked.", "Only as long as we need them to find problems."],
@@ -28,7 +28,7 @@ const SECTIONS: Section[] = [
     id: "use", title: "What we use it for",
     body: (
       <>
-        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, finding your tasks, telling you once a day what is due, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
+        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, writing drafts for you, finding your tasks, telling you once a day what is due, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
         <p>We don't use your data for ads, and we don't sell it.</p>
       </>
     ),
@@ -39,7 +39,8 @@ const SECTIONS: Section[] = [
       <>
         <p>Claude is an AI made by the company Anthropic. It writes the replies, and for that it has to see some of your data:</p>
         <Table head={["When", "What Claude gets"]} rows={[
-          ["You ask a question", "The question, up to 6 earlier messages from the same day, and the parts of your emails that matter for it. Some questions, like “What did I miss today?”, take several look-ups. One of those can send parts of many of your stored emails, your name and Gmail address, and your tasks."],
+          ["You ask a question", "The question, up to 6 earlier messages from the same day with their drafts and proposals, and the parts of your emails that matter for it. Some questions, like “What did I miss today?”, take several look-ups. One of those can send parts of many of your stored emails, your name and Gmail address, and your tasks."],
+          ["You ask for a draft or a proposal", "The same as for a question with several look-ups. For a draft, that includes the conversation it answers."],
           ["New mail arrives", "The sender, the subject, and a short preview of some emails, so that it can label them, for example as “work”."],
           ["Task finding is on", "The sender, recipients, subject, date, and text of your emails from the last 3 days and of new ones as they arrive, with earlier emails from the same conversations. Emails that Gmail marks as promotions or social are left out."],
         ]} />
@@ -88,7 +89,7 @@ const SECTIONS: Section[] = [
         <p>Most of it is deleted automatically, as shown under <a href="#/privacy/store">What we store</a>. You can also do it yourself, in the settings of the app:</p>
         <ul>
           <li><strong>Disconnect and delete my data</strong> deletes everything we store about you right away, ends our access to your Gmail, and signs you out everywhere. Your emails in Gmail stay as they are. Technical logs, and what Anthropic already got, are deleted later, as described above.</li>
-          <li><strong>Clear chat</strong> deletes all messages of your chat, on all your devices.</li>
+          <li><strong>Clear chat</strong> deletes all messages of your chat, with their drafts and proposals, on all your devices. Events that you added to your calendar and tasks that you marked as done stay.</li>
         </ul>
         <p>The settings are in the account menu, behind your stamp in the top right corner. <strong>Sign out</strong>, in the same menu, only ends your session in that browser. Your Gmail stays connected, and we keep what is stored. When you're signed out everywhere, we stop checking for new mail.</p>
         <p>You can also remove Mail Sherlock in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>. We then can't read your Gmail anymore, but this doesn't delete what is already stored. If you can't sign in, write to <MailLink />, and we delete it for you.</p>

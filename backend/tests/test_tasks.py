@@ -389,7 +389,7 @@ def test_the_tab_shows_what_is_open(app, browser):
                         item("signed lease", what="Sign the lease")]})
     app.run(app.db["tasks"].update_one({"what": "Sign the lease"}, {"$set": {"status": "done"}}))
     ids = {t["what"]: t["_id"] for t in app.saved()}
-    assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "tasks": [
+    assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "closed": [{"id": ids["Sign the lease"], "status": "done"}], "tasks": [
         {"id": ids["Send Dana the signed lease"], "kind": "task", "what": "Send Dana the signed lease", "why": "It starts soon",
          "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1"},
         {"id": ids["Apartment viewing"], "kind": "appointment", "what": "Apartment viewing", "why": None,
@@ -442,7 +442,7 @@ def test_turning_it_on_checks_stored_mail_and_turning_it_off_stops(monkeypatch, 
     app.receive("m2", "Lunch?", thread="t2", age_days=2)
     app.receive("ad", "Sale!", thread="t3", labels=("INBOX", "CATEGORY_PROMOTIONS"))
     assert app.sync().calls == []
-    assert browser.get("/tasks").json() == {"on": False, "unchecked": 2, "tasks": []}
+    assert browser.get("/tasks").json() == {"on": False, "unchecked": 2, "tasks": [], "closed": []}
     assert browser.get("/status").json()["tasksOn"] is False
 
     assert browser.put("/tasks/setting", json={"on": True}).status_code == 200
@@ -493,7 +493,7 @@ def test_a_user_cannot_see_or_change_another_users_tasks(app, browser, sign_in):
     app.sync({"items": [item(LEASE)]})
     [task] = app.saved()
     bob = sign_in("bob@example.com")
-    assert bob.get("/tasks").json() == {"on": False, "unchecked": 0, "tasks": []}
+    assert bob.get("/tasks").json() == {"on": False, "unchecked": 0, "tasks": [], "closed": []}
     assert bob.patch(f"/tasks/{task['_id']}", json={"status": "removed"}).status_code == 404
     bob.put("/tasks/setting", json={"on": False})
     assert browser.get("/tasks").json()["on"] and app.saved() == [task]

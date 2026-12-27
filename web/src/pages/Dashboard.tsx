@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
-import { deleteEvent, getEvents, type CalendarEvent } from "../api/events";
+import { deleteEvent, getEvents, type CalendarEvent, type NewEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
+import { getTasks } from "../api/tasks";
 import ChatPanel from "../components/ChatPanel";
 import EmailPanel from "../components/EmailPanel";
 import EventForm from "../components/EventForm";
@@ -12,6 +13,7 @@ import SettingsPanel, { type Settings } from "../components/SettingsPanel";
 import TodayPanel from "../components/TodayPanel";
 import ViewButtons, { type View } from "../components/ViewButtons";
 import { parseLocalDate } from "../dates";
+import type { Saved } from "../prepared";
 import { initials, useChat } from "../useChat";
 
 const WEEKDAY_LABELS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -43,10 +45,12 @@ export default function Dashboard() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
-  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[] | null>(null); // null until the first answer from the server
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const [taskStates, setTaskStates] = useState<Saved["tasks"]>(null);
   const [showAddEventModal, setShowAddEventModal] = useState(false);
+  const [proposedEvent, setProposedEvent] = useState<NewEvent | null>(null); // open in the form, from the chat
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
   function openView(view: View) {
@@ -140,6 +144,7 @@ export default function Dashboard() {
       setCalendarEvents(events);
     } catch (err) {
       setCalendarError(err instanceof Error ? err.message : "Failed to load events.");
+      setCalendarEvents((known) => known ?? []);
     } finally {
       setCalendarLoading(false);
     }
@@ -149,8 +154,33 @@ export default function Dashboard() {
     loadCalendarEvents();
   }, []);
 
+  async function loadTaskStates() {
+    try {
+      const { tasks, closed } = await getTasks();
+      setTaskStates(Object.fromEntries([...tasks.map((t) => [t.id, "open"]), ...closed.map((t) => [t.id, t.status])]));
+    } catch {
+      // What the page knows can still be right.
+    }
+  }
+
   const primaryEmail = gmailEmail;
-  const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true) });
+  const saved: Saved = {
+    events: calendarEvents,
+    tasks: taskStates,
+    reload: () => Promise.all([loadTaskStates(), loadCalendarEvents()]),
+    openForm: setProposedEvent,
+  };
+  const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true), saved });
+
+  // The proposals in the chat show how things are now. That can change in the Today view, on another device, and in a sync.
+  const hasProposals = chat.messages.some((m) => m.prepared?.some((p) => p.kind !== "draft"));
+  useEffect(() => {
+    if (!hasProposals || chat.typing || mainView !== "chat") return;
+    const reload = () => { if (document.visibilityState === "visible") saved.reload(); };
+    reload();
+    document.addEventListener("visibilitychange", reload);
+    return () => document.removeEventListener("visibilitychange", reload);
+  }, [hasProposals, chat.typing, mainView, lastSyncedAt?.getTime()]);
 
   // If the daily message was turned on in the settings, today's is there when the user goes back to the chat.
   useEffect(() => {
@@ -212,7 +242,7 @@ export default function Dashboard() {
   const firstName = gmailName.split(" ")[0] || (primaryEmail ? primaryEmail.split("@")[0].split(".")[0] : "there");
 
   const canSearch = statusLoaded && !!primaryEmail;
-  const parsedCalendarEvents = calendarEvents
+  const parsedCalendarEvents = (calendarEvents ?? [])
     .map((e) => ({ ...e, dateObj: parseLocalDate(e.date) }))
     .filter((e) => !isNaN(e.dateObj.getTime()));
   const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
@@ -314,7 +344,7 @@ export default function Dashboard() {
 
         <main className="db-main">
           {mainView === "today" && (
-            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents} onEventAdded={loadCalendarEvents}
+            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents ?? []} onEventAdded={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
           {mainView === "settings" && (
@@ -322,7 +352,7 @@ export default function Dashboard() {
               onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
           )}
           <ChatPanel chat={chat} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
-            canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} />
+            canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
         </main>
 
         <EmailPanel emailId={openEmailId} onClose={() => setOpenEmailId(null)} />
@@ -335,6 +365,9 @@ export default function Dashboard() {
 
       {showAddEventModal && (
         <EventForm day={selectedDate ?? new Date()} onAdded={loadCalendarEvents} onClose={() => setShowAddEventModal(false)} />
+      )}
+      {proposedEvent && (
+        <EventForm day={new Date()} proposal={proposedEvent} onAdded={loadCalendarEvents} onClose={() => setProposedEvent(null)} />
       )}
 
     </div>

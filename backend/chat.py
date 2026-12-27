@@ -37,14 +37,32 @@ _STEPS = {
     "read_emails": ("Reading emails", "Read emails"),
     "read_conversation": ("Reading a conversation", "Read a conversation"),
     "get_tasks": ("Checking your tasks", "Checked your tasks"),
+    "write_draft": ("Writing the reply", "Wrote the reply"),
+    "propose_event": ("Preparing the event", "Prepared the event"),
+    "propose_done": ("Preparing it for you", "Prepared it for you"),
 }
 _DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today that take several look-ups, and that's the limit. "
                    "You can ask them again tomorrow. Questions about a single email still work.")
 
 
+class Prepared(BaseModel):
+    """A draft or a proposal under an earlier reply, as the page got it, with what became of the proposal."""
+
+    kind: Literal["draft", "event", "done"]
+    state: Literal["waiting", "approved", "over"] = "waiting"  # over: it can't be approved anymore
+    to: str = ""
+    subject: str = ""
+    text: str = ""
+    what: str = ""
+    title: str = ""
+    date: str = ""
+    time: Optional[str] = None
+
+
 class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
+    prepared: list[Prepared] = Field(default_factory=list)
 
 
 class FilterOptions(BaseModel):
@@ -133,9 +151,34 @@ def _build_chat_context_dict(
 _AGENT_KINDS = {"list", "count", "newest", "summary", "to_do", "several", "unsure"}
 
 
+def is_action(intent: dict) -> bool:
+    """The user asks for a change or a text, not for an answer. Only then does the agent get the tools for it."""
+    return intent["kind"] == "action"
+
+
 def needs_agent(intent: dict) -> bool:
     """The router: Claude says what kind of question it is, and this decides who answers it."""
+    if is_action(intent):  # also if it looks like small talk ("yes, do it") or isn't clear: the agent knows what is open
+        return True
     return intent["kind"] in _AGENT_KINDS and intent["mode"] != "chitchat" and not intent["needs_clarification"]
+
+
+def _on_page(p: Prepared) -> str:
+    """What Claude has to know about an earlier draft or proposal: it doesn't see the page."""
+    if p.kind == "draft":
+        return (f"(On the page: the reply you wrote with write_draft to {p.to} about \"{p.subject}\". You haven't sent it, and you can't.)"
+                f"\n<draft>\n{p.text}\n</draft>")
+    if p.kind == "event":
+        now = {"waiting": 'The user hasn\'t clicked "Add to calendar" yet', "approved": "It is in the calendar now",
+               "over": "Its day has passed"}[p.state]
+        return f"(On the page: a proposal to add this to the calendar: {p.title}, {p.date} {p.time or ''}".rstrip() + f". {now}.)"
+    now = {"waiting": 'The user hasn\'t clicked "Mark as done" yet', "approved": "The user clicked it, and it is done",
+           "over": "It is no longer open"}[p.state]
+    return f"(On the page: a proposal to mark this as done: {p.what}. {now}.)"
+
+
+def _turn(m: ChatMessage) -> dict:
+    return {"role": m.role, "content": "\n\n".join([m.content, *map(_on_page, m.prepared)])}
 
 
 def _latest_user_message(messages: list[ChatMessage]) -> str:
@@ -192,8 +235,12 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
         yield _sse({"type": "done"})
         return
     mode, ids, total = "answer", [], None  # ids: the emails it cites, or the list the user asked for
+    behind: list[str] = []  # the emails that what it prepared is about
+    used: list[str] = []  # and the other ones a draft has something from
     open_id = (req.active_email_id or "").strip() or None
-    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id):
+    action = is_action(intent)
+    discussed = req.context.active_email_id if action and shown_ids else None
+    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id, action, discussed):
         if event["type"] == "tools":
             ids = []
             for call in event["calls"]:
@@ -203,11 +250,19 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
         else:
             if event["type"] == "citation" and event["id"] not in ids:
                 ids.append(event["id"])
+            if event["type"] == "prepared" and event["item"]["stored"]:
+                behind.append(event["item"]["email_id"])
+                used += [e["id"] for e in event["item"].get("emails", [])]
             yield _sse(event)
     # The page numbers the emails under an answer too, so "the second one" counts in these from now on.
-    context = _build_chat_context_dict(mode, ids, ids[0] if len(ids) == 1 else None, req.top_k, None)
+    # After proposals, it is the email of the second one, also if two come from the same email.
+    listed = behind or ids
+    context = _build_chat_context_dict(mode, listed, listed[0] if len(set(listed)) == 1 else None, req.top_k, None)
+    if action and not listed and shown_ids:  # it only asked something, or pointed to a button
+        context = req.context.model_dump()
+    on_page = ids if mode == "find" else list(dict.fromkeys([*ids, *behind, *used]))  # a list shows every email it gets
     yield _sse({"type": "meta", "mode": mode, "total": total, **about, "context": context,
-                "results": await search.fetch_emails_by_ids_ordered(db, session_id, ids, accounts)})
+                "results": await search.fetch_emails_by_ids_ordered(db, session_id, on_page, accounts)})
     yield _sse({"type": "done"})
 
 
@@ -221,7 +276,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     # while understand_query + semantic_search run (can take a few seconds).
     yield _sse({"type": "thinking"})
 
-    history = [{"role": m.role, "content": m.content} for m in req.messages[:-1]]
+    history = [_turn(m) for m in req.messages[:-1]]
     filters = req.filters.model_dump() if req.filters else None
     prior_ok = req.context is not None and _context_matches_request(req.context, req.top_k, filters)
 
@@ -238,7 +293,9 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     intent = await understand_query_async(query_text, history=history, today=req.today)
     question = intent.get("question") or query_text  # makes sense without the conversation
 
-    if intent.get("needs_clarification"):
+    action = is_action(intent)
+
+    if intent.get("needs_clarification") and not action:
         ctx_out = req.context.model_dump() if prior_ok else None
         clarify_q = intent.get("clarifying_question") or "Could you give me more details?"
         yield _sse({"type": "meta", "mode": "clarify", "results": [], "intent": intent,
@@ -260,7 +317,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         mode = "answer"
         uses_prior = True
 
-    if mode == "chitchat":
+    if mode == "chitchat" and not action:
         ctx_out = req.context.model_dump() if prior_ok else None
         yield _sse({"type": "meta", "mode": "chitchat", "results": [], "intent": intent,
                     "clarification": None, "gmailAuthEmail": gmail_auth_email,
@@ -280,7 +337,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     open_id = (req.active_email_id or "").strip()
     can_follow_up = 1 <= len(shown_ids) <= EVIDENCE_EMAILS if context_ref == "all" else shown_ids or open_id
     for_agent = needs_agent(intent) or (uses_prior and not can_follow_up)
-    if for_agent and not filters:  # the agent doesn't know the request's filters
+    if action or (for_agent and not filters):  # the agent doesn't know the request's filters
         messages = [*conversation(history), {"role": "user", "content": query_text}]
         async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids):
             yield event

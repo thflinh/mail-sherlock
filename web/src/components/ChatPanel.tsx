@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { nameOfDay, toLocalDateStr } from "../dates";
+import type { Saved } from "../prepared";
 import { dayOf, type Message, type useChat } from "../useChat";
 import Reply from "./Reply";
 import Sherlock from "./Sherlock";
@@ -29,9 +30,10 @@ type Props = {
   name: string;
   emailCount: number;
   notDownloaded: number;
+  saved: Saved;
 };
 
-export default function ChatPanel({ chat, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded }: Props) {
+export default function ChatPanel({ chat, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded, saved }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,7 +87,7 @@ export default function ChatPanel({ chat, showMessages, onSettings, openEmailId,
                 {(i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
                 {m.role === "user" ? <p className="db-question">{m.content}</p> : (
                   <div>
-                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
                     {followUps(m)}
                   </div>
                 )}
@@ -113,6 +115,7 @@ export default function ChatPanel({ chat, showMessages, onSettings, openEmailId,
               <button type="button" disabled={typing} onClick={() => sendMessage("Summarize this email")}>Summarize</button>
               <button type="button" disabled={typing} onClick={() => sendMessage("What are the action items in this email?")}>What to do</button>
               <button type="button" disabled={typing} onClick={() => sendMessage("What are the key dates or deadlines?")}>Dates</button>
+              <button type="button" disabled={typing} onClick={() => sendMessage("Write a reply to this email")}>Write a reply</button>
             </div>
           </div>
         )}
