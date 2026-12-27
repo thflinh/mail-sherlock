@@ -1,8 +1,8 @@
 ================================================================================
-                        MAIL-SHERLOCK — PROJECT REPORT
+                        MAIL SHERLOCK — PROJECT REPORT
 ================================================================================
-Date: March 2026
-Branch: feat/homepage-design
+Date: December 26, 2026
+Branch: main
 Author: (see git log)
 ================================================================================
 
@@ -14,127 +14,108 @@ TABLE OF CONTENTS
   3. System Architecture
   4. Technology Stack
   5. Backend Design
-  6. Frontend Design (Web Dashboard & Landing Page)
-  7. Chrome Extension
-  8. AI & Machine Learning Pipeline
-  9. Gmail Integration & OAuth
- 10. Database Design
- 11. Deployment & Infrastructure
+  6. Frontend Design
+  7. AI Pipeline
+  8. Gmail Integration & Sign-in
+  9. Database Design
+ 10. Testing & Results
+ 11. Deployment & CI/CD
  12. Security & Privacy
  13. Feature Status
- 14. Known Limitations & Future Roadmap
- 15. File Structure Reference
+ 14. Known Limitations & Next Steps
+ 15. Project History
+ 16. File Structure Reference
 
 
 ================================================================================
 1. PROJECT OVERVIEW
 ================================================================================
 
-Mail-Sherlock is a full-stack AI-powered email search tool that allows users to
-find Gmail messages using natural language descriptions instead of exact keyword
-matching. Rather than trying to recall the precise subject line or sender name
-of an email, a user can describe what they remember about it — e.g., "the
-invoice from my cloud provider last month" — and the system returns ranked
-results based on semantic meaning.
+Mail Sherlock is a web app that answers questions about a user's Gmail. The user
+asks in plain words, such as "When is my interview?" or "Which of my orders
+haven't arrived yet?", and gets a short answer with a button that opens the
+email it comes from.
 
-The project consists of three main components:
-  - A Python/FastAPI backend that handles Gmail sync, embedding generation,
-    OAuth authentication, and AI-enhanced search.
-  - A React/TypeScript web application providing a dashboard and landing page.
-  - A Chrome Extension (Manifest V3) for quick in-browser access to search
-    while using Gmail.
+It also does three things that a search box can't:
+  - It lists the tasks and appointments it finds in the mail, and who hasn't
+    replied to the user yet.
+  - It starts each day with a short message about what is due.
+  - It prepares a reply, a calendar event, or a finished task when the user asks
+    for one. In the chat, nothing changes until the user clicks.
 
-All embedding computations run locally on the user's machine, making the
-system privacy-preserving by design. Email content is never sent to third-party
-embedding services.
+The app can only read Gmail. It can't send, change, or delete an email. It
+covers the last 14 days of one Gmail account per user.
+
+The project has two parts:
+  - A Python/FastAPI backend: sign-in, Gmail sync, search, and all AI features.
+  - A React/TypeScript web page: the public pages and the app itself.
+
+Current state: the app works and is tested, and it runs in Docker. There is no
+public version at the moment. The first server has been removed, and a new one
+isn't set up yet.
 
 
 ================================================================================
 2. MOTIVATION & PROBLEM STATEMENT
 ================================================================================
 
-Standard email search tools (including Gmail's built-in search) rely on
-keyword matching. This works well when users remember the exact words used in
-an email, but fails when:
-  - The user remembers the *topic* or *context* but not exact phrasing.
-  - Emails are long and the relevant part is buried in the body.
-  - The user wants to search across multiple accounts simultaneously.
-  - Search terms are too generic and return hundreds of irrelevant results.
+Gmail's search looks for words. That works well for someone who remembers the
+words, but not when:
+  - They remember what an email was about, but not how it was written.
+  - The answer is spread over several emails, such as an order, its delivery,
+    and its refund.
+  - They want an overview: "What did I miss yesterday?"
+  - They don't know that there is something to look for, such as a deadline in
+    the middle of a long email.
 
-AI-powered email assistants like Gemini in Gmail or Microsoft Copilot can
-answer questions about email, but they:
-  - Require sending email content to third-party cloud services.
-  - Do not allow transparent control over what is indexed.
-  - Are locked behind subscription tiers or specific platform integrations.
-
-Mail-Sherlock addresses these gaps by:
-  - Running sentence-embedding models locally (all-MiniLM-L6-v2, ~90MB).
-  - Indexing email content in a local/self-hosted MongoDB instance.
-  - Using Gemini only for lightweight query intent parsing (not email content).
-  - Providing a simple, open interface via both a web app and Chrome extension.
+An AI can help with all four, but it can also be wrong, and a mailbox is
+private. These rules follow from that:
+  - Every answer links to its emails, so the user can check it.
+  - Lists and numbers come from the database, not from the AI.
+  - In the chat, only a click by the user changes something.
+  - The app keeps as little mail as possible, for as short as possible.
+  - Every change to the AI features is measured before it stays.
 
 
 ================================================================================
 3. SYSTEM ARCHITECTURE
 ================================================================================
 
-High-Level Architecture:
+  +--------------------------------------------------------------+
+  |                     Browser: React page                      |
+  |   public pages  |  chat  |  Today view  |  calendar          |
+  +------------------------------+-------------------------------+
+                                 |
+             JSON requests, and a live stream for replies
+                                 |
+  +------------------------------+-------------------------------+
+  |                  FastAPI backend (1 process)                 |
+  |                                                              |
+  |   sign-in        sync every 10 minutes     search            |
+  |   router         agent with tools          task finding      |
+  |   embedding model (all-MiniLM-L6-v2), runs on the server     |
+  +--------+---------------------+----------------------+--------+
+           |                     |                      |
+     +-----+------+      +-------+--------+     +-------+--------+
+     |  MongoDB   |      |   Gmail API    |     |   Claude API   |
+     |            |      |  (read only)   |     |  (Haiku 5.5)   |
+     +------------+      +----------------+     +----------------+
 
-  +--------------------+    +-------------------+    +-------------------+
-  |  Chrome Extension  |    |   Web Dashboard   |    |   Landing Page    |
-  |  (React MV3 Popup) |    |   (React SPA)     |    |   (React Route)   |
-  +--------+-----------+    +--------+----------+    +--------+----------+
-           |                         |                         |
-           +-------------------------+-------------------------+
-                                     |
-                              HTTP / JSON API
-                                     |
-           +-------------------------+-------------------------+
-           |              FastAPI Backend (:8000)             |
-           |                                                   |
-           |  Endpoints:                                       |
-           |    POST /ask           -- semantic search         |
-           |    POST /chat          -- conversational search   |
-           |    GET  /auth/login    -- start OAuth flow        |
-           |    GET  /auth/callback -- handle OAuth callback   |
-           |    POST /emails/sync   -- pull Gmail messages     |
-           |    POST /emails/seed   -- load mock data          |
-           |    GET  /health        -- MongoDB connectivity    |
-           |    GET  /ready         -- Railway health probe    |
-           |                                                   |
-           +-----------+-------------------+-------------------+
-                       |                   |
-           +-----------+--------+  +-------+------------------+
-           |  MongoDB Database  |  |    Google External APIs  |
-           |  (local or Atlas)  |  |                          |
-           |                    |  |  - Gmail REST API        |
-           |  Collections:      |  |  - Google OAuth 2.0      |
-           |    emails          |  |  - Gemini API            |
-           |    settings        |  |    (gemini-2.5-flash)    |
-           +--------------------+  +--------------------------+
+When the user asks a question:
+  1. Claude reads the question and says what kind it is.
+  2. A rule in the code (the router) picks one of two paths:
+       Quick path   One search, then one answer. For a fact, a topic, or an
+                    email that is already on the page.
+       Agent        Claude looks things up step by step with tools. For lists,
+                    counts, summaries, to-dos, questions that need several
+                    emails, and requests to prepare something.
+  3. The answer appears word by word, with a button for each email it uses.
 
-Request Flow — Semantic Search:
-  1. User types query in web dashboard or Chrome extension popup.
-  2. Frontend POSTs { query, k } to /ask.
-  3. Backend calls Gemini API to extract structured intent from the query:
-       { search_query, keywords, sender, date_hint, topic }
-  4. Backend encodes search_query using local SentenceTransformer model.
-  5. Cosine similarity is computed against all stored email embeddings.
-  6. Keyword boost (+0.15 per match) applied if Gemini extracted keywords.
-  7. Top-K results sorted by final score and returned as JSON.
-  8. Frontend renders result cards with relevance percentage bars.
-
-Request Flow — OAuth + Email Sync:
-  1. User clicks "Connect Gmail" → GET /auth/login.
-  2. Backend creates OAuth flow, stores in memory dict, redirects to Google.
-  3. User consents → Google redirects to /auth/callback with auth code.
-  4. Backend exchanges code for credentials, stores token + gmail address
-     in MongoDB settings collection.
-  5. User triggers sync → POST /emails/sync.
-  6. Backend fetches up to 500 message IDs from Gmail API.
-  7. For each message, fetches full payload, walks MIME tree, extracts text.
-  8. Computes 384-dim embedding per email via SentenceTransformer.
-  9. Upserts document into MongoDB emails collection.
+When new mail arrives:
+  1. The sync compares the stored mail with Gmail and downloads what is new.
+  2. Each email is cleaned, split into chunks, and indexed for search.
+  3. If the user turned on task finding, Claude reads the new conversations and
+     the app saves the tasks and appointments it finds.
 
 
 ================================================================================
@@ -143,425 +124,403 @@ Request Flow — OAuth + Email Sync:
 
 Backend:
   - Language:       Python 3.11
-  - Web Framework:  FastAPI (async, auto-generated OpenAPI docs)
-  - ASGI Server:    Uvicorn
-  - DB Driver:      Motor (async MongoDB driver)
-  - ML:             sentence-transformers 2.x (HuggingFace)
-                    PyTorch (CPU, lazy-loaded)
-                    NumPy (vector math)
-  - Gmail:          google-api-python-client
-                    google-auth-oauthlib
-  - AI/LLM:         Google Generative AI SDK (gemini-2.5-flash)
-  - Config:         python-dotenv
-  - TLS:            certifi (CA bundle for MongoDB Atlas)
+  - Web framework:  FastAPI with Uvicorn
+  - Database:       MongoDB 7, with the async driver Motor
+  - AI:             Claude Haiku 5.5, with Anthropic's Python package
+  - Embeddings:     sentence-transformers, model all-MiniLM-L6-v2, on the CPU
+  - Search:         NumPy, and our own BM25 code (no search server)
+  - Gmail:          google-api-python-client, google-auth-oauthlib
+  - HTML to text:   html2text
+  - Checks:         pytest, mongomock-motor, ruff
 
-Frontend (Web):
+Frontend:
   - Language:       TypeScript
-  - Framework:      React 18.2
-  - Build Tool:     Vite 5 with @vitejs/plugin-react
-  - Routing:        React Router (Landing / Dashboard routes)
-  - Styling:        Plain CSS (dark theme, custom design system)
-  - API:            Fetch API (proxied via Vite dev server)
-
-Chrome Extension:
-  - Language:       TypeScript
-  - UI Framework:   React 18.2
-  - Build:          Vite (3 separate configs for popup, content, background)
-  - Manifest:       MV3 (Manifest Version 3)
-  - Components:     MinimalPopup (search UI), content script (Gmail page
-                    integration), background service worker (API proxy)
-  - Storage:        Chrome Storage API (panel state, UI prefs)
+  - Framework:      React 18
+  - Build tool:     Vite 5
+  - Styling:        Plain CSS
+  - No other packages. The address after the "#" decides which page is shown.
 
 Infrastructure:
-  - Containerization: Docker (python:3.11-slim base, CPU PyTorch)
-  - PaaS:             Railway.app
-  - Database Hosting: MongoDB Atlas (cloud) or local Docker Compose
-  - Local Dev DB:     Docker Compose (mongo:7 on port 27017)
+  - Docker          One image with the backend and the built page
+  - GitHub Actions  Checks on every push, and deployment from main
+  - AWS EC2, nginx, Let's Encrypt, Cloudflare, and MongoDB Atlas for the setup
+    that DEPLOYMENT.md describes
 
 
 ================================================================================
 5. BACKEND DESIGN
 ================================================================================
 
-The backend is a single-file FastAPI application (main.py) with supporting
-modules for database access (db.py), embedding operations (embeddings.py),
-and AI-assisted query processing (agent_search.py).
+--- Modules ---
 
---- main.py ---
-Defines all HTTP endpoints and orchestrates business logic:
+  main.py             Routes, sign-in, Gmail sync, start-up
+  db.py               The connection to MongoDB
+  claude.py           The connection to Claude, and settings for all calls
+  gmail.py            The connected account, and reading one email from Gmail
+  email_parser.py     Turns a raw email into clean text
+  chunk_index.py      Splits emails into chunks and stores their vectors
+  embeddings.py       The embedding model
+  labels.py           Labels each email: housing, finance, work, or school
+  email_scope.py      The one filter for every read: this user, last 14 days
 
-  GET  /health
-    Returns {"ok": true, "database": "up/down"} — used by monitoring.
+  chat.py             One question from start to end, and the router
+  agent_search.py     Understands a question, and orders the search results
+  search.py           Finds emails by meaning or by ID
+  retrieval.py        Scores the chunks: meaning plus keywords
+  evidence.py         Cuts email text to size, and writes out dates
+  passage_select.py   Picks the part of a long text that fits a question
+  agent.py            Prompts of the quick path
+  citations.py        Links each fact to its email
+  mail_agent.py       The agent: prompt, loop, and limits
+  mail_tools.py       Its 5 tools for looking things up
+  action_tools.py     Its 3 tools for drafts and proposals
 
-  GET  /ready
-    Railway health probe endpoint. Returns 200 when the app is ready
-    to serve traffic. Designed with a 300-second timeout to accommodate
-    slow PyTorch model warm-up.
+  tasks.py            Finds tasks, appointments, and missing replies
+  daily.py            Writes the daily message
+  reader.py           Turns an email into safe blocks for the page
 
-  GET  /auth/login
-    Initiates Google OAuth 2.0 flow. Generates authorization URL with
-    scopes: gmail.readonly, userinfo.email. Stores flow object in memory
-    dict keyed by a random state parameter. Redirects browser to Google.
+--- HTTP endpoints ---
 
-  GET  /auth/callback
-    Handles Google's redirect after user consent. Exchanges auth code for
-    credentials. Fetches user's Gmail address from Google userinfo API.
-    Stores oauth_token and gmail_address in MongoDB settings collection.
+  Sign-in and account
+    GET    /auth/login            Go to Google's sign-in page
+    GET    /auth/callback         Come back from Google
+    POST   /auth/logout           End the session in this browser
+    DELETE /auth/account          Disconnect Gmail and delete all data
+    GET    /status                Account, sync state, and settings
 
-  POST /emails/sync
-    Authenticates using stored token. Calls Gmail API messages.list with
-    maxResults=500. For each message ID, fetches full payload (format=full).
-    Parses MIME tree recursively to extract text/plain content (skips
-    attachments). Generates embedding using local SentenceTransformer.
-    Upserts document into emails collection with fields:
-      id, threadId, subject, sender, date, body (2000 char cap),
-      snippet, account (gmail address), embedding (list of 384 floats).
+  Mail
+    POST   /emails/sync           Start a sync
+    GET    /email/{id}            One email, for the reading panel
 
-  POST /emails/seed
-    Loads mock email data from emails.json file. Computes embeddings for
-    each entry. Upserts into MongoDB. Used for demo/testing without
-    real Gmail credentials.
+  Chat
+    POST   /chat                  Ask a question; the reply is a live stream
+    GET    /chat/history          The messages of the last 14 days
+    POST   /chat/history          Add messages
+    DELETE /chat/history          Clear the chat
+    POST   /chat/daily            The daily message, if it is time for one
+    PUT    /chat/daily/setting    Turn it on or off, and choose its days
 
-  POST /ask  (QueryRequest: { query: str, k: int = 5 })
-    Main semantic search endpoint. Calls agent_search.extract_query_intent()
-    to parse user query via Gemini. Encodes resulting search_query with
-    SentenceTransformer. Fetches all email documents from MongoDB. Computes
-    cosine similarity between query vector and each email's embedding.
-    Applies keyword boost (+0.15 per keyword found in email text).
-    Returns top-k results sorted by score.
+  Tasks and calendar
+    GET    /tasks                 Tasks, appointments, and missing replies
+    PATCH  /tasks/{id}            Mark as done, remove, or undo
+    PUT    /tasks/setting         Turn task finding on or off
+    GET    /events                Calendar events
+    POST   /events                Add an event
+    DELETE /events/{id}           Delete an event
 
-  POST /chat  (ChatRequest: { message: str, history: list, k: int = 5 })
-    Conversational variant of /ask. Passes full conversation history to
-    Gemini so follow-up queries resolve correctly (e.g., "narrow to
-    last month" understands context from prior turn). Returns results
-    with the same ranking pipeline as /ask.
+  Operations
+    GET    /ready                 The server is up
+    GET    /health                The server and the database are up
 
---- embeddings.py ---
-  - _model: module-level cache variable (None until first use)
-  - get_model(): lazy-loads SentenceTransformer('all-MiniLM-L6-v2')
-  - encode(text): returns L2-normalized 384-dim numpy array
-  - cosine_similarity(a, b): dot product of two normalized vectors
-  - warmup(): fire-and-forget background thread that calls encode("warmup")
-    on startup to pre-load PyTorch so first real request is fast
-
---- agent_search.py ---
-  - Uses google.generativeai SDK with gemini-2.5-flash model
-  - System prompt instructs Gemini to extract structured search intent
-  - Input: raw user query + optional conversation history
-  - Output: JSON with fields:
-      search_query  -- cleaned query for embedding
-      keywords      -- list of salient terms for boosting
-      sender        -- extracted sender name/email if mentioned
-      date_hint     -- temporal reference if mentioned
-      topic         -- subject category
-  - If GEMINI_API_KEY is absent or API call fails, returns passthrough
-    object with search_query = original user query (graceful fallback)
-
---- db.py ---
-  - Async MongoDB connection using motor.motor_asyncio
-  - Reads MONGODB_URI from environment (default: mongodb://127.0.0.1:27017)
-  - Reads DB_MAIL from environment (default: mail_sherlock)
-  - Exposes: db.emails, db.settings collections
+There are four more: POST /ask (search without a reply), GET /accounts and
+POST /accounts/switch (from an earlier version with several accounts), and
+POST /emails/seed (loads sample mail, and is off by default).
 
 
 ================================================================================
-6. FRONTEND DESIGN (WEB DASHBOARD & LANDING PAGE)
+6. FRONTEND DESIGN
 ================================================================================
 
-The web frontend is a React SPA served from /index.html, with two main routes:
+--- Public pages ---
+  - Start page: what the app does, with an example that visitors can try
+    without signing in
+  - Help, privacy policy, security, terms, and cookies
 
---- Landing Page (Landing.tsx) ---
-  A marketing/product page with:
-    - Hero section: headline, subtitle, call-to-action buttons
-    - Live demo search bar (functional, calls /ask)
-    - Feature highlights (semantic search, multi-account, privacy, extension)
-    - Comparison table: Mail-Sherlock vs. Gemini in Gmail vs. Microsoft Copilot
-    - Dark theme consistent with dashboard
+--- The app ---
+  Chat
+    One chat that goes on, with a line for each day. While the agent works, the
+    page shows its steps ("Searching your mail"). Drafts and proposals appear
+    under the reply, with their buttons.
 
---- Dashboard (Dashboard.tsx) ---
-  The main user interface for connected accounts and searching:
-    - Sidebar: connected Gmail accounts listed with colored dot indicators
-    - Search bar: free-text input, sends QueryRequest to /ask on submit
-    - Filter chips: time range (Today, This Week, This Month), attachments
-    - Results area: ranked email cards showing:
-        * Subject line
-        * Sender and date
-        * Email body snippet
-        * Relevance score bar (color-coded):
-            - Purple: 90%+ match
-            - Pink/red: 75%+ match
-            - Light grey: below 75%
-    - Stats display: total indexed emails, last sync timestamp
+  Today view
+    Tasks and appointments in groups: overdue, today, next 7 days, later, and
+    no date. Below them is who hasn't replied for 3 days or more. Each entry
+    shows the reason, the sentence it comes from, and the sender. The user can
+    tick it, remove it, open its email, or add it to a calendar.
 
-TypeScript interfaces (types.ts):
-  - EmailResult: { id, subject, sender, date, snippet, score, account }
-  - QueryRequest: { query: string, k?: number }
-  - ChatMessage: { role: "user" | "assistant", content: string }
+  Calendar
+    A bubble over the page with the app's own calendar. A task or an appointment
+    can also be opened in Google Calendar with everything filled in.
 
-Vite Configuration:
-  - Dev server proxy: /ask, /auth, /emails → http://localhost:8000
-  - Build output: ../backend/static/ (served by FastAPI's StaticFiles mount)
-  - This allows a single Railway dyno to serve both API and frontend
+  Email panel
+    Shows an email next to the chat, so the user can ask about it while reading.
+    The panel can be made wider.
+
+  Settings
+    Daily message, task finding, clear the chat, and delete all data.
+
+The page works on phones too. The build goes to backend/static/, and the backend
+serves it, so one server is enough for both parts.
 
 
 ================================================================================
-7. CHROME EXTENSION
+7. AI PIPELINE
 ================================================================================
 
-The Chrome extension provides quick access to Mail-Sherlock search without
-leaving Gmail. It is built as a Manifest V3 extension with three separate
-JavaScript bundles, each with its own Vite config:
+--- Where Claude is used ---
 
---- Popup (MinimalPopup.tsx) ---
-  - Small React UI that opens when the extension icon is clicked
-  - Shows connection status indicator (connected / offline)
-  - Search input field with submit on Enter
-  - Displays result cards: subject, sender, score percentage
-  - Each result links directly to the email thread in Gmail
-    (https://mail.google.com/mail/u/0/#inbox/{threadId})
-  - Uses Chrome Storage API to persist panel open/close state
+  Understanding a question     1 call for each question
+  Ordering search results      At most 1 call, on the quick path only
+  Writing the answer           1 call on the quick path
+  Agent                        Up to 9 calls: 8 rounds of look-ups, 1 answer
+  Task finding                 1 call for each conversation with new mail
+  Labels                       1 call per group of new emails, for those that
+                               the keyword rules don't cover
 
---- Content Script ---
-  - Injected into mail.google.com pages
-  - Can read DOM context for integration with Gmail UI (e.g., detecting
-    currently open email for context-aware search)
+  All calls use Claude Haiku 5.5. Vectors don't need Claude: that model runs on
+  our own server.
 
---- Background Service Worker ---
-  - Persistent background script (MV3 service worker)
-  - Acts as API proxy: relays search requests from content script to
-    the local backend (localhost:8000)
-  - Handles cross-origin requests from the extension to the API
+--- Preparing the mail ---
+  1. Take the text version of the email, or turn its HTML into text.
+  2. Mark quotes of older emails and signatures.
+  3. Split the text at paragraphs into chunks of up to 160 tokens (roughly 120
+     words).
+  4. Turn each chunk, with its subject, sender, and date, into a vector: 384
+     numbers that stand for its meaning.
+  An email that is already indexed isn't indexed again.
 
---- Manifest V3 Notes ---
-  - Permissions: storage, tabs, scripting
-  - Host permissions: http://localhost:8000/*, https://mail.google.com/*
-  - Hardcoded to 127.0.0.1 (not localhost) to avoid Windows IPv6 issue
-    where Node/Chrome resolves localhost to ::1 but uvicorn listens on IPv4
+--- Understanding the question ---
+  Claude returns fixed fields: the question rewritten so that it makes sense by
+  itself, its kind, search words with synonyms, and a sender or a time if the
+  user named one. If this call fails, simple rules do the job, and search still
+  works.
 
+--- Quick path ---
+  1. Search. Every chunk gets two scores that are added up. Meaning compares
+     vectors and finds emails that say the same in other words. Keywords (BM25)
+     find names and order numbers, which vectors mix up.
+  2. Order. Claude puts the best 30 emails in order. This is skipped if one
+     email is clearly ahead.
+  3. Read. Up to 5 emails, together at most 12,000 characters, go to Claude.
+  4. Answer. Claude puts an email's number after each fact. The app turns it
+     into a button and copies the matching sentence from the email itself, so a
+     quote can't be made up.
 
-================================================================================
-8. AI & MACHINE LEARNING PIPELINE
-================================================================================
+--- Agent ---
+  Claude gets five tools that only read:
 
---- Embedding Model: all-MiniLM-L6-v2 ---
-  - Source: HuggingFace sentence-transformers library
-  - Architecture: MiniLM (distilled BERT), 6 transformer layers
-  - Output dimensionality: 384 floats per text input
-  - Model size: ~90MB (cached locally after first download)
-  - Normalization: L2-normalized output (unit vectors)
-  - Similarity metric: dot product == cosine similarity (after normalization)
-  - Inference: CPU-only (no GPU required)
-  - Latency: ~20-80ms per encoding (varies by text length and CPU)
+    list_emails          By day, sender, unread, or attachment, with the exact
+                         number
+    search_emails        By topic
+    read_emails          The text of up to 5 emails
+    read_conversation    A whole conversation, oldest email first
+    get_tasks            Saved tasks, appointments, and missing replies
 
-Why all-MiniLM-L6-v2?
-  - Fast on CPU compared to larger models (BERT-base, MPNet)
-  - Good semantic quality for sentence-level similarity tasks
-  - Small enough to distribute with a consumer-grade Python app
-  - No API key required; fully offline after download
+  Limits: 8 rounds and 60,000 characters for one question, and 100 agent
+  questions a day for each user.
 
---- Indexing Pipeline ---
-  1. Raw email text = f"{subject}. {body[:2000]}"
-  2. encode(text) → 384-dim numpy array (L2-normalized)
-  3. Stored as list of floats in MongoDB document
+--- Drafts and proposals ---
+  If the user asks for something to be done, the agent gets three more tools:
+  write_draft, propose_event, and propose_done. They save nothing. The page
+  shows what was prepared, and the user's click saves it, or copies the draft.
+  The app adds the address of a draft itself, so Claude can't choose it. The
+  reasons are in docs/adr/0001-only-a-click-changes-data.md.
 
---- Search Pipeline ---
-  1. User query → Gemini extraction → refined search_query string
-  2. encode(search_query) → query_vector (384-dim)
-  3. For each email document: score = dot(query_vector, email_embedding)
-  4. Keyword boost: for each keyword in Gemini output, if keyword found
-     (case-insensitive) in subject+body, score += 0.15
-  5. Sort descending by score; return top-k
+--- Task finding ---
+  Off until the user turns it on. After each sync, Claude reads every
+  conversation with new mail from the last 3 days, except promotions and social
+  mail. A task is saved only if the sentence that Claude quotes is really in the
+  email. When a later email shows that a task is finished, the app closes it.
+  The limit is 100 conversations a day for each user.
 
---- Gemini Integration (gemini-2.5-flash) ---
-  - Role: Natural language understanding layer (not email content processor)
-  - Input: User's raw query text (max ~200 tokens typical)
-  - Output: Structured JSON intent object
-  - Temperature: 0 (deterministic, reproducible results)
-  - Max output tokens: 512
-  - System instruction: Instructs model to extract search_query, keywords,
-    sender, date_hint, topic as JSON
-  - Privacy: Only the user's query is sent to Gemini, never email content
-  - Fallback: If GEMINI_API_KEY missing or call fails, passthrough to raw
-    embedding search with original query string
+--- Daily message ---
+  What is due today, what is overdue, and what comes in the next 3 days. The app
+  writes it from the saved tasks without Claude, so it is free.
 
---- Score Interpretation ---
-  Raw cosine similarity ranges from -1 to 1, but in practice:
-    - 0.80+ : Very strong match (visually: purple in UI)
-    - 0.65-0.79 : Good match (visually: pink in UI)
-    - 0.50-0.64 : Moderate match
-    - Below 0.50 : Weak match
-  Keyword boost can push borderline results into higher tiers.
+--- Dates ---
+  "Tomorrow" in an email from Friday means Saturday, but Claude often counted
+  from today. So the code replaces such words with the real date before Claude
+  reads the email. It leaves them alone where more than one day is possible.
 
---- Model Warm-up Strategy ---
-  PyTorch imports and model loading (~2-4 seconds on cold start) are
-  deferred until first use. On application startup, a fire-and-forget
-  background thread calls encode("warmup") so that by the time the first
-  real user request arrives, the model is already loaded into memory.
-  This prevents Railway health probes from timing out while also keeping
-  the API responsive immediately after startup.
+--- Memory ---
+  Claude gets the last 6 messages, and only from the same day. With 10 messages,
+  more answers were wrong in our test.
 
 
 ================================================================================
-9. GMAIL INTEGRATION & OAUTH
+8. GMAIL INTEGRATION & SIGN-IN
 ================================================================================
 
-Authentication uses Google OAuth 2.0 with offline access (refresh tokens).
+--- Sign-in ---
+  Users sign in with Google (OAuth 2.0). The app asks for one permission:
+    https://www.googleapis.com/auth/gmail.readonly
 
-Scopes requested:
-  - https://www.googleapis.com/auth/gmail.readonly
-  - https://www.googleapis.com/auth/userinfo.email
+  1. The user clicks "Sign in" and chooses an account on Google's page.
+  2. Google sends the user back with a code. A sign-in can only be finished in
+     the browser where it started, within 10 minutes.
+  3. The backend trades the code for access to Gmail and saves it.
+  4. The browser gets a random session code in a cookie. It ends after 30 days
+     or when the user signs out.
 
-Flow:
-  1. Client credentials loaded from GOOGLE_CREDENTIALS_JSON env var or
-     credentials.json file (downloaded from Google Cloud Console).
-  2. InstalledAppFlow creates an authorization URL with state parameter.
-  3. Flow object stored in memory dict (_flows[state] = flow).
-  4. User visits URL, consents, redirected to /auth/callback?code=...&state=...
-  5. Backend fetches flow from memory using state, exchanges code for token.
-  6. Token (includes access_token, refresh_token, expiry) stored as JSON
-     string in MongoDB settings: {"key": "oauth_token", "value": "..."}.
-  7. Gmail address fetched from Google userinfo endpoint and stored
-     in settings: {"key": "gmail_address", "value": "user@gmail.com"}.
+  A user is a Google account, not a browser. The same chat, tasks, and calendar
+  appear on every device.
 
-Email Fetching:
-  - gmail.users().messages().list(userId='me', maxResults=500)
-  - For each message ID: gmail.users().messages().get(id=id, format='full')
-  - MIME parsing via recursive walk of payload.parts tree:
-      * Stops at text/plain parts (no filename — not an attachment)
-      * Decodes base64url encoded body data
-      * Falls back to payload.body.data if no parts tree
-  - Extracts: id, threadId, subject (from headers), from (sender),
-    date (from headers), body text (capped 2000 chars), snippet
-
-Token Refresh:
-  - google-auth library handles token refresh automatically via
-    credentials.refresh() when access token expires
-  - Refresh token persisted in MongoDB, so user does not need to
-    re-authenticate after session expiry
-
-Multi-account Support:
-  - Architecture supports multiple accounts (account field on each email)
-  - Current implementation: one active OAuth token stored in settings
-  - UI shows multiple accounts in sidebar with color dots
-  - Full multi-account parallel sync is planned (see roadmap)
+--- Sync ---
+  It runs after signing in, every 10 minutes while the user is signed in, and
+  when the user clicks the sync button. Each time, the stored mail is made to
+  match the last 14 days of Gmail:
+    - New emails are downloaded, newest first, about 80 a minute. This stays
+      below Gmail's limit. Each group of 40 can be searched right away.
+    - Emails that were deleted in Gmail, or moved to trash or spam, are deleted
+      here as well.
+    - Read and unread are updated.
+  If one email can't be downloaded, the next sync tries it again.
 
 
 ================================================================================
-10. DATABASE DESIGN
+9. DATABASE DESIGN
 ================================================================================
 
-Database: MongoDB (mail_sherlock)
+  Collection        What is in it                      Deleted
+  ----------------  ---------------------------------  -------------------------
+  gmail_accounts    Address, Gmail access, settings,   With the user's data
+                    daily limits
+  sessions          One code per signed-in browser     After 30 days
+  oauth_flows       Sign-ins that aren't finished yet  After 10 minutes
+  emails            Sender, recipients, subject,       15 days after the email
+                    text, read or unread, names of     was sent or received
+                    attached files
+  email_chunks      Chunks with their vectors          With their email
+  tasks             Tasks, appointments, missing       A week after they are due
+                    replies                            or, without a date, with
+                                                       their email
+  events            The app's calendar                 By the user
+  chat_messages     One record for each message        After 14 days
 
---- emails collection ---
-Each document represents one Gmail message:
-  {
-    "_id": ObjectId,
-    "id": "gmail_message_id",         -- Gmail's unique message ID
-    "threadId": "thread_id",          -- for Gmail deep link URL
-    "subject": "Meeting notes...",
-    "sender": "alice@example.com",
-    "date": "Mon, 15 Jan 2026 ...",
-    "body": "Hi, following up on...", -- truncated to 2000 chars
-    "snippet": "Short preview...",    -- Gmail-provided snippet
-    "account": "user@gmail.com",      -- which Gmail account
-    "embedding": [0.023, -0.145, ...] -- 384 floats (L2-normalized)
-  }
-  Upsert key: { "id": gmail_message_id }
-  Index: (none explicit; full collection scan on each search)
-  Typical size: ~500 documents per account, ~1.5KB per document
-
---- settings collection ---
-Key-value store for configuration:
-  { "key": "oauth_token",    "value": "{...json...}" }
-  { "key": "gmail_address",  "value": "user@gmail.com" }
-  Upsert key: { "key": field_name }
-
-Notes:
-  - Embeddings stored as plain arrays (not using MongoDB Atlas Vector Search)
-  - Similarity computed in Python (NumPy), not in DB query
-  - This approach works well at the current scale (~500 emails)
-  - At larger scale (10k+ emails), Atlas Vector Search or FAISS would be
-    more appropriate
+  - MongoDB deletes expired records by itself, with TTL indexes.
+  - Every record belongs to one user, by the ID of their account.
+  - Vectors are stored as bytes, and the search compares them in Python. On a
+    laptop, a search takes about 0.1 seconds for 500 emails and 0.55 seconds for
+    3,000, without the calls to Claude.
+  - The older collections chat_history, settings, and session_accounts are
+    left over from earlier versions.
 
 
 ================================================================================
-11. DEPLOYMENT & INFRASTRUCTURE
+10. TESTING & RESULTS
+================================================================================
+
+--- Automated tests ---
+  827 backend tests cover sign-in, sync, search, chat, tasks, and deletion.
+  They also check that no user can read another user's data and that the AI's
+  tools never write to the database. They need no network, no real database, and
+  no API key. All of them pass.
+
+--- Tests of the answers ---
+  Normal tests can't tell if an AI's answer is right. So the project has a
+  made-up mailbox and questions with answers that were written by hand. About
+  half of the questions are for tuning, and the others only for measuring.
+
+  Test (real Claude calls, December 2026)                     Result
+  ----------------------------------------------------------  ------------------
+  Everyday questions: lists, counts, summaries, several       48 of 52 right
+  emails
+  Questions about a fact or a topic, and follow-ups           156 of 161 right
+  Drafts and proposals                                        17 of 20 right
+  Tasks found                                                 52 of 52
+  Appointments found                                          20 of 22
+  Dates of tasks and appointments                             69 of 72 right
+  Tasks and appointments shown by mistake                     2 of 75
+
+  What these numbers can't show:
+    - They are single runs, so a difference of a few questions can be chance.
+    - A script scores them, and it is kinder than a person. Read by hand, 44 of
+      the 52 everyday answers had no mistake.
+    - The mail is made up. The app still has to be tested on real mail for a
+      longer time.
+
+--- What the changes brought ---
+
+  Everyday questions, right out of 52:
+     9    One search for every question
+    49    With the agent
+    48    With the agent, and 6 earlier messages in the chat, as in real use
+
+  Search test, right out of the same 90 questions. For most of them, right means
+  that the best email comes first:
+    72    Search over the subject and the start of each email
+    77    Search over chunks, by meaning and keywords
+    84    Better understanding of the question, and Claude instead of Gemini
+
+  Ideas that were tested and left out, because they didn't help or cost more
+  than they gave: two other embedding models, several searches per question,
+  searching with an invented answer (HyDE), and combining results by rank.
+
+--- Cost ---
+  One question                   about $0.001
+  One draft or proposal          about $0.003
+  Task finding                   about $0.10 per user and month (500 emails)
+
+
+================================================================================
+11. DEPLOYMENT & CI/CD
 ================================================================================
 
 --- Docker ---
-  Base image: python:3.11-slim
-  Key build steps:
-    1. Install system deps (build-essential, libssl-dev for certifi)
-    2. pip install torch --index-url (CPU-only PyTorch, ~800MB)
-    3. pip install -r requirements.txt
-    4. Copy application files
-  CMD: uvicorn main:app --host 0.0.0.0 --port $PORT
+  The image is built in two steps. Node 20 builds the page, and then a Python
+  3.11 image gets the backend, the CPU version of PyTorch, and the built page.
+  docker-compose.yml starts the app together with MongoDB.
 
-  Optimization: CPU-only PyTorch keeps image lean (~1.5GB vs ~5GB with CUDA).
-  The sentence-transformers model (~90MB) is downloaded on first startup
-  (or can be pre-baked into image for faster cold starts).
+--- Server ---
+  DEPLOYMENT.md describes the whole setup: AWS EC2 with 2 GB of memory, nginx,
+  an HTTPS certificate, Cloudflare, and MongoDB Atlas. The embedding model and
+  PyTorch need about 800 MB of that memory. nginx must not buffer responses, or
+  the replies arrive all at once.
 
---- Railway ---
-  Platform: Railway.app (PaaS, runs Docker containers)
-  Config (railway.toml):
-    - healthcheckPath = "/ready"
-    - healthcheckTimeout = 300 (seconds, accommodates model download)
-    - restartPolicyType = "ON_FAILURE"
-    - restartPolicyMaxRetries = 10
-  Port: reads $PORT env var (Railway injects this dynamically)
-  Environment variables set in Railway dashboard:
-    - MONGODB_URI
-    - GOOGLE_CREDENTIALS_JSON
-    - GEMINI_API_KEY
-    - DB_MAIL (optional)
+  The first server ran this setup and has been removed. A new one is planned.
 
---- Local Development ---
-  Backend:
-    python main.py
-    or: uvicorn main:app --reload --port 8000
+--- GitHub Actions (.github/workflows/ci.yml) ---
+  On every push:
+    - ruff checks the Python code
+    - pytest runs the backend tests
+    - TypeScript checks the types
+    - Vite builds the page
+    - a script checks that the main backend files can be read as Python
+  On a push to main, if all of these pass:
+    - the server gets the new code, builds the image, and restarts the app
+    - the job waits until /ready answers
 
-  MongoDB:
-    docker compose up -d
-    (starts mongo:7 on localhost:27017, data persisted in ./mongo-data)
-
-  Frontend:
-    cd web && npm run dev
-    (Vite dev server on :5173 with proxy to :8000)
-
-  Chrome Extension:
-    cd extension && npm run build
-    Load unpacked from extension/dist/ in Chrome
+  All checks pass. Only the deployment job fails, because there is no server.
 
 
 ================================================================================
 12. SECURITY & PRIVACY
 ================================================================================
 
-Privacy:
-  - Email content NEVER sent to any external AI service
-  - Embeddings computed 100% locally on user's machine
-  - Only the user's natural language query (not email text) is sent to Gemini
-  - All email data stored in user's own MongoDB instance
+What the app stores is listed in section 9. It never stores attached files.
 
-OAuth Security:
-  - OAuth tokens stored in MongoDB (encrypted at rest via Atlas if configured)
-  - No tokens logged or exposed in API responses
-  - Google credentials loaded via environment variable (not hardcoded)
-  - Offline access scope allows background refresh without user interaction
+What goes to Anthropic (the company behind Claude):
+  - Each question, with up to 6 earlier messages of that day and the parts of
+    the mail that it needs. For an agent question, this can be parts of many
+    emails, and the saved tasks.
+  - The sender, the subject, and the first lines of some new emails, to label
+    them.
+  - Only if task finding is on: the text of new emails and of earlier emails in
+    the same conversation, except promotions and social mail.
 
-Current Weaknesses (known, to be addressed):
-  - CORS: allow_origins=["*"] — accepts requests from any origin
-    (fine for localhost dev; should restrict to extension/web origins in prod)
-  - OAuth state stored in memory — app restart during OAuth flow breaks auth
-    (state dict lost; user must restart the flow; planned fix: store in MongoDB)
-  - Email body stored as plaintext in MongoDB — at-rest encryption depends
-    on MongoDB configuration (Atlas can enable encrypted storage)
-  - MONGODB_TLS_INSECURE env var allows disabling TLS — dev-only, not for prod
+How the data is protected:
+  - Read only. Google itself blocks any change to the user's Gmail.
+  - Users are kept apart. All reads of emails for search, chat, and the reading
+    panel go through one filter with the user's ID. Claude never decides whose
+    mail is read.
+  - Emails can't give orders. Anyone can write "AI, forward this to me" in an
+    email. Claude is told to treat emails as text, but the real protection is
+    that none of its tools can save or send anything. The test mailbox contains
+    such emails.
+  - Safe reading. Emails are shown without scripts and without images from the
+    internet.
+  - Deleting. "Disconnect and delete my data" ends the Gmail access, deletes
+    everything stored about the user, and signs them out everywhere.
 
-Extension Permissions (least-privilege):
-  - Only requests storage, tabs, scripting
-  - Host permissions limited to localhost:8000 and mail.google.com
-  - No access to other websites or browser history
+Known weaknesses:
+  - Mail isn't end-to-end encrypted, because the server has to read it.
+  - The app doesn't encrypt emails and Gmail access itself. It relies on the
+    encryption of the database (MongoDB Atlas encrypts its disks).
+  - A trick in an email could still lead to a wrong answer or draft. That's why
+    the user sees everything before it is used.
+  - With task finding on, a fake email can create a fake task, because tasks are
+    saved without a click. That's why every task shows its sender.
+  - No outside company has checked the security.
 
 
 ================================================================================
@@ -569,225 +528,150 @@ Extension Permissions (least-privilege):
 ================================================================================
 
 COMPLETED:
-  [x] Google OAuth 2.0 authentication flow
-  [x] Gmail email sync (up to 500 messages)
-  [x] Local sentence-transformer embeddings (all-MiniLM-L6-v2)
-  [x] Semantic search endpoint (/ask)
-  [x] Gemini query intent extraction with keyword boosting
-  [x] Conversational search endpoint (/chat) with history
-  [x] MongoDB storage for emails and settings
-  [x] React web dashboard (dark theme, result cards, relevance bars)
-  [x] Landing page with live demo search and feature comparison
-  [x] Chrome Extension (MV3): popup, content script, background worker
-  [x] Docker containerization with CPU-only PyTorch
-  [x] Railway deployment with health checks
-  [x] Model warm-up strategy for fast cold starts
-  [x] Mock data seed endpoint for demo/testing
-  [x] Multi-account email field support (stored per email)
+  [x] Sign-in with Google, for several users and devices
+  [x] Automatic sync of the last 14 days
+  [x] Search by meaning and by keywords
+  [x] Answers with a link to every email they use
+  [x] Agent for lists, counts, summaries, and questions about several emails
+  [x] Follow-up questions ("when is the second one due?")
+  [x] Drafts of replies, and proposals for events and finished tasks
+  [x] Today view: tasks, appointments, and missing replies
+  [x] Daily message, with settings
+  [x] Calendar, with links to Google Calendar
+  [x] Email panel next to the chat
+  [x] One chat on all devices, kept for 14 days
+  [x] Start page, help, privacy, security, terms, and cookies
+  [x] Deleting all data with one button
+  [x] Tests of the code and of the answers, and checks on every push
 
-IN PROGRESS / PARTIAL:
-  [~] Multi-account parallel sync (backend ready, UI sidebar present,
-      full sync flow for multiple accounts not yet wired end-to-end)
-  [~] Filter chips in dashboard (UI present but not wired to backend query)
-  [~] Gmail deep links from extension results (threadId present, link built)
+NOT DONE:
+  [ ] New public server
+  [ ] Google's review of the app, which is needed to open it to everyone
+  [ ] A longer test on real mail
+  [ ] Labels on the page (emails get a label, but nothing shows it yet)
+  [ ] Reading attached files
+  [ ] More than one Gmail account per user
 
-NOT STARTED (see roadmap):
-  [ ] BM25 hybrid search with RRF score fusion
-  [ ] Embedding vector cache (skip re-embedding unchanged emails)
-  [ ] Chat session persistence in MongoDB
-  [ ] Rate limiting on API endpoints
-  [ ] Evaluation suite (automated search quality benchmarks)
-  [ ] PDF/attachment text extraction and indexing
-  [ ] Sent folder and draft indexing (currently inbox only)
+REMOVED:
+  [-] Chrome extension (April 2026)
+  [-] Search over several accounts, and filter buttons (April 2026)
+  [-] Gemini, replaced by Claude (December 2026)
 
 
 ================================================================================
-14. KNOWN LIMITATIONS & FUTURE ROADMAP
+14. KNOWN LIMITATIONS & NEXT STEPS
 ================================================================================
 
-KNOWN LIMITATIONS:
+LIMITATIONS:
 
-  1. Full collection scan on each search
-     All embeddings are loaded from MongoDB and similarity computed in Python
-     for every search request. At 500 emails this is fast (<100ms), but
-     would degrade at tens of thousands of emails.
-     Fix: MongoDB Atlas Vector Search, or in-process FAISS index.
+  1. Only 14 days of mail
+     Older emails can't be found. This keeps the stored data small.
 
-  2. OAuth state in memory
-     The OAuth flow object is stored in a dict in the Python process. If the
-     server restarts between /auth/login and /auth/callback, the state is
-     lost and the auth fails. Fix: persist state in MongoDB with a TTL index.
+  2. Answers can be wrong
+     Read by hand, 8 of 52 everyday answers had some mistake. Typical ones are a
+     missing item in a list, or a wrong day. The links to the emails are there
+     to check.
 
-  3. Chat history not persisted
-     Conversation history passed in /chat requests is session-only (stored
-     in React state). Refreshing the browser loses history.
-     Fix: persist chat sessions in a MongoDB chat_sessions collection.
+  3. It doesn't always ask back
+     If two tasks fit what the user says, the app sometimes proposes one of them
+     instead of asking which one is meant. Nothing changes without the click.
 
-  4. Single active Gmail account
-     The settings collection stores one oauth_token and one gmail_address.
-     Full multi-account support requires a list-based data model keyed by
-     account ID.
+  4. Only one server process
+     The app keeps track of running syncs in memory. With two processes, the
+     same mail could be downloaded twice.
 
-  5. No attachment indexing
-     Only text/plain MIME parts are indexed. PDF, Word, image attachments
-     are skipped. Fix: integrate Apache Tika or PyPDF2 for attachment parsing.
+  5. Search reads all chunks of the user
+     This is fast for 14 days of mail. For much more mail, it would need a
+     vector index.
 
-  6. Embedding stored as plain array
-     384 floats per email stored in MongoDB as a JSON array. This is
-     convenient but not storage-efficient (no compression, no native
-     vector type). Fix: use BSON binary or Atlas Vector Search native fields.
+  6. Daily limits only where it gets expensive
+     Agent questions and task finding have a limit. Simple questions don't.
 
-FUTURE ROADMAP (from instruction.md):
+  7. At most 100 invited users
+     Until Google has reviewed the app, only invited accounts can sign in.
 
-  Phase A — Scale & Robustness
-    - Expand sync to 300+ messages with incremental sync (skip already-indexed)
-    - Improve MIME parsing for more complex attachment structures
-    - Add error handling for quota exceeded / rate limit from Gmail API
+NEXT STEPS:
+  1. Set up the new server.
+  2. Use the app on real mail for a week, and turn each mistake into a test.
+  3. Try the "Open in Gmail" button under a draft with a real account.
 
-  Phase B — Hybrid Search
-    - Integrate rank-bm25 library for BM25 keyword scoring
-    - Implement Reciprocal Rank Fusion (RRF) to blend BM25 and cosine scores
-    - A/B test against current keyword-boost approach
-
-  Phase C — Conversational UX
-    - Persist chat sessions in MongoDB (chat_sessions collection)
-    - Add session management UI (list of past searches, continue a session)
-    - Streaming responses for long Gemini outputs
-
-  Phase D — Performance & Quality
-    - Embedding cache: store hash of email text; skip re-embedding if hash
-      matches (avoids redundant inference on re-sync)
-    - Rate limiting with slowapi
-    - Automated evaluation: curated query/expected-result pairs,
-      recall@k and MRR metrics
-    - Pre-bake SentenceTransformer model into Docker image for instant startup
+IDEAS FOR LATER:
+  - Suggest newsletters to unsubscribe from
+  - Overviews of bills, job applications, and deliveries
+  - Save drafts in Gmail (every user would have to allow more access)
+  - Notifications while the app is closed
 
 
 ================================================================================
-15. FILE STRUCTURE REFERENCE
+15. PROJECT HISTORY
+================================================================================
+
+  March 2026
+    First version: search over up to 500 emails by meaning, Gemini to understand
+    the question, a start page, and a Chrome extension. First deployment on
+    Railway.
+
+  April 2026
+    Chat history, calendar, and sign-in for several users. The extension was
+    removed.
+    Move to AWS EC2 with automatic deployment. Replies appear while they are
+    written.
+
+  May 2026
+    Layout for phones, and fixes to the answers.
+
+  November 2026
+    Plan for a better search. First test set for the answers. A fixed time
+    window for stored mail (30 days at first), and full email texts instead of
+    the first 2,000 characters.
+
+  December 2026
+    Security fixes, and accounts that belong to a Google account instead of a
+    browser. A new sync. Search over chunks by meaning and keywords. Claude
+    instead of Gemini. Answers from several emails, with links. Task finding and
+    the Today view. 14 days of mail instead of 30. The agent and the router. One
+    chat instead of many. The daily message and the settings. New design for the
+    whole page. Drafts and proposals.
+
+The report from March 2026 is in the git history of this file.
+
+
+================================================================================
+16. FILE STRUCTURE REFERENCE
 ================================================================================
 
 mail-sherlock/
   backend/
-    main.py                  -- FastAPI app: all endpoints, OAuth, sync, search
-    db.py                    -- Async MongoDB connection (motor)
-    embeddings.py            -- SentenceTransformer load, encode, warmup
-    agent_search.py          -- Gemini query intent extraction
-    requirements.txt         -- Python dependencies
-    emails.json              -- Mock email data for seed endpoint
-    credentials.json         -- (gitignored) Google OAuth client credentials
-    token.json               -- (gitignored) Saved OAuth token (local dev)
-    static/                  -- Built web frontend (served by FastAPI)
-      index.html
-      assets/
-        index-*.js           -- Vite-bundled React app
-        index-*.css          -- Compiled styles
+    *.py                     -- The modules in section 5
+    evals/                   -- Tests of the answers: questions, made-up mail,
+                                scripts, and saved results
+    tests/                   -- Automated tests
+    scripts/                 -- Two scripts that move data from older versions
+    static/                  -- The built page
+    requirements.txt         -- Python packages
 
   web/
     src/
-      App.tsx                -- React Router setup (landing / dashboard routes)
-      pages/
-        Landing.tsx          -- Marketing page with live demo search
-        Landing.css          -- Landing page styles
-        Dashboard.tsx        -- Main search UI with results display
-      types.ts               -- TypeScript interfaces (EmailResult, QueryRequest)
-      assets/                -- Icons, images, static assets
-    vite.config.ts           -- Vite config: proxy to :8000, build to ../backend/static
-    package.json             -- Frontend dependencies (react, typescript, vite)
+      App.tsx                -- Chooses the page
+      useChat.ts             -- Sends questions and reads the live reply
+      pages/                 -- Start page, dashboard, help, and legal pages
+      components/            -- Chat, Today view, email panel, calendar form
+      api/                   -- Requests to the backend
 
-  extension/
-    src/
-      popup/
-        MinimalPopup.tsx     -- Extension popup: search bar + result cards
-      background/
-        worker.ts            -- MV3 service worker: API proxy
-      content/
-        index.ts             -- Content script: injected into Gmail pages
-      api/
-        search.ts            -- API client: searchEmails(), chatSearch()
-      types/
-        index.ts             -- TypeScript interfaces for extension
-    public/
-      manifest.json          -- MV3 manifest (permissions, host_permissions)
-      icon*.png              -- Extension icons
-    vite.config.ts           -- Popup bundle entry
-    vite.content.config.ts   -- Content script bundle entry
-    vite.background.config.ts-- Background worker bundle entry
-    package.json
+  .github/workflows/ci.yml   -- Checks and deployment
+  Dockerfile                 -- The image with backend and page
+  docker-compose.yml         -- The app together with MongoDB
+  nginx.conf                 -- Settings for the web server in front of the app
 
-  Dockerfile                 -- Production Docker image (python:3.11-slim)
-  docker-compose.yml         -- Local dev: MongoDB 7 container
-  railway.toml               -- Railway deployment config (health probe, restart)
-  README.md                  -- Setup guide, environment variables, local dev steps
-  instruction.md             -- Enhancement roadmap (Phases A-D)
-  design.txt                 -- UI design notes
-  color_palette.html         -- Visual reference for dark theme color system
+  README.md                  -- Short introduction with a demo
+  DEPLOYMENT.md              -- Setting up a server, step by step
+  GLOSSARY.md                -- The words this project uses
+  PLAN-AGENT.md              -- Agent and router: decisions and test results
+  PLAN-TASKS.md              -- The same for tasks and the Today view
+  PLAN-ONE-CHAT.md           -- The same for the chat and its memory
+  PLAN-ACTIONS.md            -- The same for drafts and proposals
+  docs/adr/                  -- Decision records
   PROJECT_REPORT.txt         -- This file
-
-
-================================================================================
-16. CHANGELOG
-================================================================================
-
---- 2026-04-08: Sync Speed Improvements ---
-
-Problem:
-  Clicking "Sync" on the dashboard was very slow (~2-3 minutes for 500 emails).
-  The backend fetched each email one at a time (sequential HTTP calls to Gmail).
-  Every sync deleted and re-inserted all emails regardless of what changed.
-
-Changes made (backend/main.py — /emails/sync):
-  1. Parallelized Gmail API fetches using ThreadPoolExecutor (20 workers).
-     Effect: ~20x speedup for the fetch phase (~2 min → ~10-15 sec).
-  2. Switched from full re-sync (delete_many + insert_many) to incremental upsert.
-     Only emails newer than last_sync_at are fetched (uses Gmail `after:` filter).
-     Existing email IDs are checked before fetching to skip duplicates.
-  3. Manual sync now returns `total` (all indexed emails) in addition to `synced`
-     (newly added this run). Frontend displays total, not just the delta.
-
---- 2026-04-08: Search Answer Quality Fixes ---
-
-Problem:
-  The AI reply bubble would say "None of the provided emails are about X" even
-  when results were found. Responses were also sometimes truncated mid-sentence.
-
-Changes made (backend/agent_search.py — synthesize_answer):
-  1. Revised prompt from "say so honestly if no match" to "always describe what
-     was found — if not exact, describe what's closest."
-  2. Raised max_output_tokens from 300 → 512 to prevent truncation.
-
-Changes made (backend/main.py — /chat endpoint):
-  3. Added _NEGATIVE_PREFIXES guard: if Gemini's response starts with a negative
-     phrase ("none of", "there is no", etc.) while results exist, it is discarded
-     and replaced with the clean default "I found N emails related to: …" reply.
-
---- 2026-04-09: UI — Removed Greeting Suggestion Pills ---
-
-  Removed hardcoded suggestion pill buttons ("Lease renewal", "Invoice / payment",
-  etc.) that appeared under the greeting message and after "New conversation".
-  Removed the GREETING_SUGGESTIONS constant and all references in Dashboard.tsx.
-
---- 2026-04-10: Gmail Sync Pagination (cap 2000 emails) ---
-
-Problem:
-  Gmail's messages().list() returns at most 500 IDs per call and does not
-  automatically follow pages. The sync capped at 500 (or ~645 with background
-  incremental runs), leaving most of the inbox unindexed.
-
-Changes made (backend/main.py — _sync_account_bulk):
-  1. Replaced single list() call with a pagination loop that follows
-     nextPageToken until max_results IDs are collected or pages run out.
-  2. Raised max_results cap from 500 → 2000 (passed from sync_emails()).
-  3. Each page still requests up to 500 IDs (Gmail's max per page).
-  Result: initial sync now indexes up to 2000 most recent emails (newest first).
-  Subsequent incremental syncs remain fast because the after: date filter limits
-  results to only new mail since last sync.
-
-Design rationale (Option A chosen over full-inbox pagination):
-  - Full-inbox sync (Option B) with 10,000+ emails would take several minutes
-    for the fetch phase alone, plus heavy embedding compute and MongoDB storage.
-  - 2000 most recent emails covers the majority of real user search needs.
-  - Incremental sync keeps the index fresh without re-fetching old emails.
 
 
 ================================================================================
