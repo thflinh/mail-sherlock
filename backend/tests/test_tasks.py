@@ -23,16 +23,28 @@ LEASE = "Please send me the signed lease by Friday."
 
 
 class Claude:
-    """Plays one answer per call: fields of the answer, or an exception. With none left, it finds nothing."""
+    """Plays one answer per conversation: fields of the answer, or an exception. With none left, it finds nothing.
+
+    `same_as` of an item is its answer when the app then asks which items were saved before.
+    """
 
     def __init__(self, *answers):
         self.answers, self.calls, self.messages = list(answers), [], self
+        self.same, self.compared = [], []
 
     async def parse(self, **call):
+        if call["output_format"] is tasks._Matches:
+            self.compared.append(call["messages"][0]["content"])
+            if isinstance(self.same, Exception):
+                raise self.same
+            return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Matches(same=self.same))
         self.calls.append(call)
         answer = self.answers.pop(0) if self.answers else {}
         if isinstance(answer, Exception):
             raise answer
+        same = [(n, i.pop("same_as")) for n, i in enumerate(answer.get("items", []), 1)]
+        if not isinstance(self.same, Exception):
+            self.same = [{"new": n, "saved": saved} for n, saved in same if saved is not None]
         stopped = answer.pop("stop_reason", "end_turn")
         return SimpleNamespace(stop_reason=stopped, parsed_output=tasks._Answer(**{"finished": [], "items": [], **answer}))
 
@@ -43,7 +55,7 @@ class Claude:
 
 def item(quote: str, what: str = "Send Dana the signed lease", email: int = 1, **fields) -> dict:
     return {"kind": "task", "email": email, "quote": quote, "what": what, "why": None, "date_words": None,
-            "due": None, "time": None, "replaces": None, **fields}
+            "due": None, "time": None, "replaces": None, "same_as": None, **fields}
 
 
 def day(days: int) -> str:
@@ -236,6 +248,190 @@ def test_a_long_conversation_is_cut_from_its_oldest_end(app):
     assert "start5" in prompt and "start3" in prompt and "start0" not in prompt and "end5" not in prompt
 
 
+# ── The same thing in another conversation ────────────────────────────────────
+
+GORILLA, HR = "TestGorilla <no-reply@gorilla.example>", "Acme Jobs <jobs@acme.example>"
+TEST = "Complete the Acme coding test"
+
+
+def open_tasks(app) -> list[tuple]:
+    """What the user sees of each, and all the emails it comes from."""
+    return [(t["what"], t["due"], t["time"], [t["email_id"], *(e["email_id"] for e in t.get("other_emails", []))])
+            for t in app.saved() if t["status"] == "open"]
+
+
+def invite(app, *answers, due: str | None = day(3), time: str | None = "20:00") -> Claude:
+    """The first email about the test, which is checked and saved."""
+    app.receive("invite", "Take the coding test by Sunday.", age_days=2.5, thread="invite", sender=GORILLA, subject="Coding test")
+    return app.sync({"items": [item("Take the coding test by Sunday", what=TEST, due=due, time=time)]})
+
+
+def remind(app, sender: str = GORILLA, age_days: float = 1, name: str = "reminder", **fields) -> Claude:
+    """A later email about it, in a conversation of its own. Claude says that it's the first saved item."""
+    app.receive(name, "Your test is waiting.", age_days=age_days, thread=name, sender=sender)
+    return app.sync({"items": [item("Your test is waiting", what="Finish the assessment", **{"same_as": 1, **fields})]})
+
+
+def test_reminders_in_other_conversations_are_one_task(app):
+    """Also if they arrive together, from two senders, and one names no day."""
+    app.receive("later", "Your assessment is waiting.", age_days=0.5, thread="t3", sender=GORILLA)
+    app.receive("hr", "Reminder: the test\ncloses on Sunday.", age_days=1, thread="t2", sender=HR)
+    app.receive("invite", "Take the coding test by Sunday.", age_days=2, thread="t1", sender=GORILLA, subject="Coding test")
+    claude = app.sync({"items": [item("Take the coding test by Sunday", what=TEST, due=day(3), time="20:00")]},
+                      {"items": [item("the test\ncloses on Sunday", what="Do the online test", due=day(3), time="20:00", same_as=1)]},
+                      {"items": [item("Your assessment is waiting", what="Finish the assessment", same_as=1)]})
+    assert open_tasks(app) == [(TEST, day(3), "20:00", ["invite", "hr", "later"])]
+    saved = f"Saved items:\n1. {TEST} (task, {day(3)} 20:00) | From: no-reply@gorilla.example\n\nNew items:\n"
+    assert claude.compared == [
+        saved + f"1. Do the online test (task, {day(3)} 20:00) | From: jobs@acme.example | Email: the test closes on Sunday",
+        saved + "1. Finish the assessment (task, no date) | From: no-reply@gorilla.example | Email: Your assessment is waiting"]
+    assert not any(TEST in p for p in claude.prompts)  # a list of saved items makes Claude overlook new ones
+
+
+def test_nothing_is_compared_without_a_reason(app):
+    assert invite(app).compared == []  # nothing saved
+    app.receive("m2", "Lovely weather today.", thread="t2")
+    app.receive("m3", "See you on Monday.", thread="t3")
+    claude = app.sync({}, {"items": [item("See you on Monday", what="Lunch", kind="appointment", due=day(4))]})
+    assert claude.compared == []  # nothing found, and nothing saved of that kind
+
+
+@pytest.mark.parametrize("problem", [BUSY, ValueError("not an answer")])
+def test_without_an_answer_both_stay(app, monkeypatch, problem):
+    """Seeing a task twice is better than missing one."""
+    invite(app)
+    app.receive("reminder", "Your test is waiting.", thread="reminder", sender=GORILLA)
+    make = Claude.__init__
+
+    def broken(self, *answers):
+        make(self, *answers)
+        self.same = problem
+
+    monkeypatch.setattr(Claude, "__init__", broken)
+    assert len(app.sync({"items": [item("Your test is waiting")]}).compared) == 1
+    assert len(open_tasks(app)) == 2 and app.sync().calls == []
+
+
+@pytest.mark.parametrize("same_as", [None, 0, -1, 2, 99])
+def test_a_similar_task_stays_separate_unless_claude_names_a_saved_one(app, same_as):
+    invite(app)
+    remind(app, due=day(3), time="20:00", same_as=same_as)
+    assert open_tasks(app) == [(TEST, day(3), "20:00", ["invite"]), ("Finish the assessment", day(3), "20:00", ["reminder"])]
+
+
+@pytest.mark.parametrize(("first", "then"), [
+    ((day(3), "20:00"), (day(5), "20:00")), ((day(3), "20:00"), (day(3), "18:00")), ((day(3), "20:00"), (day(5), None)),
+    ((day(3), None), (day(3), "20:00")), ((None, None), (day(3), None))])
+def test_its_sender_can_move_the_deadline_in_another_conversation(app, first, then):
+    invite(app, due=first[0], time=first[1])
+    remind(app, due=then[0], time=then[1])
+    assert open_tasks(app) == [("Finish the assessment", *then, ["reminder", "invite"])]
+    assert [t["status"] for t in app.saved()] == ["done", "open"]
+
+
+def test_confirming_an_appointment_is_not_the_appointment(app):
+    invite(app)
+    remind(app, kind="appointment", due=day(3), time="20:00")
+    assert len(open_tasks(app)) == 2
+
+
+def test_someone_else_cannot_move_the_deadline(app):
+    """Anyone can send an email, so both stay, and the user sees who says what."""
+    invite(app)
+    remind(app, sender="TestGorilla <no-reply@gorilla-help.example>", due=day(9), time="20:00")
+    assert open_tasks(app) == [(TEST, day(3), "20:00", ["invite"]), ("Finish the assessment", day(9), "20:00", ["reminder"])]
+
+
+@pytest.mark.parametrize(("saved_day", "expected"), [(day(3), [(TEST, day(3), None, ["invite", "reminder"])]),
+                                                     (None, [(TEST, None, None, ["invite"]), ("Finish the assessment", day(3), "20:00", ["reminder"])])])
+def test_what_someone_else_adds_is_shown_only_if_it_is_a_day(app, saved_day, expected):
+    invite(app, due=saved_day, time=None)
+    remind(app, sender=HR, due=day(3), time="20:00")
+    assert open_tasks(app) == expected
+
+
+def test_an_older_email_does_not_move_the_deadline_back(app):
+    """It can be checked after a newer one, if Claude was busy or the daily limit was reached."""
+    app.receive("old", "Your test is due on Friday.", age_days=2, thread="old", sender=GORILLA)
+    app.receive("new", "You have until Sunday now.", age_days=1, thread="new", sender=GORILLA)
+    app.sync(BUSY, {"items": [item("You have until Sunday now", what=TEST, due=day(3))]})
+    app.sync({"items": [item("Your test is due on Friday", what=TEST, due=day(1), same_as=1)]})
+    assert open_tasks(app) == [(TEST, day(3), None, ["new", "old"])]
+
+
+@pytest.mark.parametrize("status", ["done", "removed"])
+@pytest.mark.parametrize("sender", [GORILLA, HR])
+def test_a_reminder_does_not_bring_back_what_the_user_closed(app, browser, status, sender):
+    invite(app)
+    [task] = app.saved()
+    browser.patch(f"/tasks/{task['_id']}", json={"status": status})
+    claude = remind(app, sender=sender, due=day(3))
+    assert f"1. {TEST} (task, {day(3)} 20:00, over) | From: " in claude.compared[0]
+    assert open_tasks(app) == [] and [t["status"] for t in app.saved()] == [status]
+
+    remind(app, sender=sender, due=day(8), name="again", age_days=0.5)  # a new deadline is something new to do
+    assert open_tasks(app) == [("Finish the assessment", day(8), None, ["again"])]
+    assert app.saved()[0]["status"] == status
+
+
+def test_another_conversation_cannot_finish_a_task(app):
+    invite(app)
+    app.receive("fake", "Your test is complete.", thread="fake", sender=HR)
+    app.sync({"finished": [1], "items": [item("Your test is complete", what="Read the result", replaces=1)]})
+    assert [t[0] for t in open_tasks(app)] == [TEST, "Read the result"]
+
+
+@pytest.mark.parametrize(("sender", "left"), [(GORILLA, 0), (HR, 1)])
+def test_a_reminder_from_its_sender_can_finish_the_task_later(app, sender, left):
+    invite(app)
+    remind(app, sender=sender)
+    app.receive("thanks", "Thank you for taking the test.", age_days=0.5, thread="reminder", sender=sender)
+    app.sync({"finished": [1]})
+    assert len(open_tasks(app)) == left
+
+
+def test_a_task_is_deleted_with_the_last_of_its_emails(app, browser):
+    invite(app)
+    remind(app)
+    remind(app, sender=HR, name="hr", age_days=0.5)
+    for gone, left in (("reminder", ["invite", "hr"]), ("invite", ["hr"])):
+        del app.gmail._by_id[gone]
+        app.sync()
+        assert open_tasks(app) == [(TEST, day(3), "20:00", left)]
+    [task] = browser.get("/tasks").json()["tasks"]
+    assert (task["email_id"], task["sender"], task["quote"]) == ("hr", HR, "Your test is waiting")
+    del app.gmail._by_id["hr"]
+    app.sync()
+    assert app.saved() == []
+
+
+def test_a_reminder_keeps_a_task_without_a_date_longer(app):
+    invite(app, due=None, time=None)
+    remind(app, age_days=1)
+    [task] = app.saved()
+    assert abs(task["expires_at"].replace(tzinfo=UTC) - (NOW + timedelta(days=14))) < timedelta(seconds=2)
+
+
+def test_claude_gets_the_newest_open_items_of_this_user(app, monkeypatch):
+    monkeypatch.setattr(tasks, "SAVED_ELSEWHERE", 2)
+
+    def save(n: int, status: str = "open", kind: str = "task", owner: str = "alice"):
+        app.run(app.db["tasks"].insert_one({
+            "_id": str(n), "owner_session": owner, "thread_id": f"x{n}", "email_id": f"x{n}", "sender": DANA, "to": ME, "subject": "Hi", "quote": "q",
+            "kind": kind, "what": f"Item {n}", "due": None, "time": None, "status": status, "created_at": NOW + timedelta(seconds=n)}))
+
+    for n in (1, 2, 3):
+        save(n)
+    save(4, status="done")
+    save(5, kind="waiting")
+    save(6, owner="bob")
+    for n in range(1, 6):
+        app.receive(f"x{n}", "Checked.", age_days=9)
+    app.receive("m1", LEASE)
+    [prompt] = app.sync({"items": [item(LEASE)]}).compared
+    assert [n for n in range(1, 7) if f"Item {n} " in prompt] == [2, 3]
+
+
 # ── What it costs ─────────────────────────────────────────────────────────────
 
 
@@ -412,7 +608,7 @@ def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
                              "sender": f"Alice <{ME}>", "to": ["dana@mail.example", "omar@mail.example"], "days": 12}
 
     app.receive("answer", "Any time on Monday.", age_days=0.1, thread="old")
-    app.sync({"finished": [1]})
+    app.sync({}, {"finished": [1]})  # the first answer is for "ancient", which is downloaded again
     assert {t["email_id"] for t in browser.get("/tasks").json()["tasks"]} == {"late", "ancient"}
 
 
@@ -474,7 +670,6 @@ def test_the_setting_counts_from_the_moment_it_changes(app, browser, monkeypatch
 
 
 def test_turning_it_off_stops_a_check_that_is_running(app, monkeypatch):
-    monkeypatch.setattr(tasks, "CALLS_AT_ONCE", 1)
     for i in range(3):
         app.receive(f"m{i}", LEASE, thread=f"t{i}")
     parse = Claude.parse

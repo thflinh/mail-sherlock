@@ -1,0 +1,467 @@
+[
+ {
+  "case": "the same test, from two senders",
+  "emails": [
+   {
+    "id": "ct-1",
+    "sent": "2026-12-20T09:00Z",
+    "from": "SkillGate Assessments <assessments@skillgate.example>",
+    "subject": "Northlake Internship 2027 - Invitation to online coding test",
+    "text": "Hi Alex,\n\nNorthlake invites you to round 2 of the Northlake Internship 2027. Please complete the online coding test by Sunday, December 27, at 8:00 PM. It takes 75 minutes, and you can take it only once.\n\nThe SkillGate team"
+   },
+   {
+    "id": "ct-2",
+    "sent": "2026-12-22T03:00Z",
+    "from": "Northlake Talent <talent@northlake.example>",
+    "subject": "[Northlake Internship 2027] Reminder: online coding test",
+    "text": "Dear Alex,\n\nThis is a reminder that the online coding test of round 2 closes on Sunday, December 27, at 8:00 PM. You'll find your link in the invitation from SkillGate. If you've already finished the test, please ignore this email.\n\nNorthlake Talent"
+   },
+   {
+    "id": "ct-3",
+    "sent": "2026-12-24T09:00Z",
+    "from": "SkillGate Assessments <assessments@skillgate.example>",
+    "subject": "Northlake assessment reminder",
+    "text": "Hi Alex,\n\nYou haven't started your Northlake assessment yet. It expires on December 27 at 8:00 PM.\n\nThe SkillGate team"
+   },
+   {
+    "id": "ct-4",
+    "sent": "2026-12-25T06:00Z",
+    "from": "SkillGate Assessments <assessments@skillgate.example>",
+    "subject": "Important: your assessment is waiting",
+    "text": "Hi Alex,\n\nYour assessment for Northlake is still waiting for you. Set aside 75 minutes and find a quiet place.\n\nThe SkillGate team"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "ct-1",
+     "ct-2",
+     "ct-3",
+     "ct-4"
+    ],
+    "due": "2026-12-27",
+    "time": "20:00"
+   }
+  ]
+ },
+ {
+  "case": "a bill and its reminder",
+  "emails": [
+   {
+    "id": "rw-1",
+    "sent": "2026-12-14T12:00Z",
+    "from": "Riverside Water <billing@riversidewater.example>",
+    "subject": "Your December water bill",
+    "text": "Hello Alex,\n\nYour December bill is $48.10. Payment is due on January 4. You can pay online or by phone.\n\nRiverside Water"
+   },
+   {
+    "id": "rw-2",
+    "sent": "2026-12-23T12:00Z",
+    "from": "Riverside Water <billing@riversidewater.example>",
+    "subject": "Payment reminder",
+    "text": "Hello Alex,\n\nWe haven't received your payment of $48.10 yet. It's due in 12 days.\n\nRiverside Water"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "rw-1",
+     "rw-2"
+    ],
+    "due": "2027-01-04",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "an appointment and its reminder",
+  "emails": [
+   {
+    "id": "cd-1",
+    "sent": "2026-12-15T15:00Z",
+    "from": "Cedar Dental <office@cedardental.example>",
+    "subject": "Your appointment is booked",
+    "text": "Hi Alex,\n\nYour cleaning with Dr. Osei is booked for Wednesday, January 6, at 9:30 AM.\n\nCedar Dental"
+   },
+   {
+    "id": "cd-2",
+    "sent": "2026-12-24T15:00Z",
+    "from": "Cedar Dental <office@cedardental.example>",
+    "subject": "See you soon",
+    "text": "Hi Alex,\n\nWe look forward to seeing you for your cleaning on January 6 at 9:30 AM. You don't need to reply to this email.\n\nCedar Dental"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "cd-1",
+     "cd-2"
+    ],
+    "due": "2027-01-06",
+    "time": "09:30"
+   }
+  ]
+ },
+ {
+  "case": "one form, from two offices",
+  "emails": [
+   {
+    "id": "da-1",
+    "sent": "2026-12-16T14:00Z",
+    "from": "Office of the Registrar <registrar@univ.example>",
+    "subject": "Degree audit form",
+    "text": "Dear Alex,\n\nTo graduate in May, please submit the degree audit form in the student portal by Friday, January 8.\n\nOffice of the Registrar"
+   },
+   {
+    "id": "da-2",
+    "sent": "2026-12-21T16:00Z",
+    "from": "Helen Ortiz <h.ortiz@univ.example>",
+    "subject": "Before the break",
+    "text": "Hi Alex,\n\nBefore you leave for the break: don't forget the degree audit form. The registrar needs it by January 8.\n\nHelen Ortiz\nGraduate program coordinator"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "da-1",
+     "da-2"
+    ],
+    "due": "2027-01-08",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "a deadline that its sender moves",
+  "emails": [
+   {
+    "id": "pr-1",
+    "sent": "2026-12-16T18:00Z",
+    "from": "Karin Lindqvist <k.lindqvist@univ.example>",
+    "subject": "Project report",
+    "text": "Hi Alex,\n\nPlease send me your project report by Monday, December 28.\n\nKarin Lindqvist"
+   },
+   {
+    "id": "pr-2",
+    "sent": "2026-12-23T18:00Z",
+    "from": "Karin Lindqvist <k.lindqvist@univ.example>",
+    "subject": "More time for the project report",
+    "text": "Hi Alex,\n\nSeveral students asked for more time, so the project report is now due on Wednesday, January 6, instead of December 28.\n\nKarin Lindqvist"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "pr-1",
+     "pr-2"
+    ],
+    "due": "2027-01-06",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "an appointment that the clinic moves",
+  "emails": [
+   {
+    "id": "he-1",
+    "sent": "2026-12-17T15:00Z",
+    "from": "Harbor Eye Clinic <visits@harboreye.example>",
+    "subject": "Your eye exam",
+    "text": "Hi Alex,\n\nYour eye exam with Dr. Reyes is booked for Tuesday, December 29, at 2:00 PM.\n\nHarbor Eye Clinic"
+   },
+   {
+    "id": "he-2",
+    "sent": "2026-12-23T15:00Z",
+    "from": "Harbor Eye Clinic <visits@harboreye.example>",
+    "subject": "Your visit has a new time",
+    "text": "Hi Alex,\n\nDr. Reyes is away on December 29, so we had to move your eye exam. It's now on Thursday, January 7, at 11:00 AM.\n\nHarbor Eye Clinic"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "he-1",
+     "he-2"
+    ],
+    "due": "2027-01-07",
+    "time": "11:00"
+   }
+  ]
+ },
+ {
+  "case": "a friend asks again",
+  "emails": [
+   {
+    "id": "ph-1",
+    "sent": "2026-12-18T20:00Z",
+    "from": "Omar Haddad <omar@mail.example>",
+    "subject": "Hike photos",
+    "text": "Hey Alex! Could you send me your photos from the hike by December 31? I'm making an album for my parents."
+   },
+   {
+    "id": "ph-2",
+    "sent": "2026-12-24T20:00Z",
+    "from": "Omar Haddad <omar@mail.example>",
+    "subject": "photos :)",
+    "text": "Just a little nudge: please don't forget to send me the hike photos!"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "ph-1",
+     "ph-2"
+    ],
+    "due": "2026-12-31",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "two homework tasks of one course",
+  "emails": [
+   {
+    "id": "hw-3",
+    "sent": "2026-12-14T17:00Z",
+    "from": "CS 540 <cs540@univ.example>",
+    "subject": "Homework 3 is posted",
+    "text": "Hi everyone,\n\nHomework 3 is posted. Hand it in on the course page by Monday, December 28.\n\nCS 540 staff"
+   },
+   {
+    "id": "hw-4",
+    "sent": "2026-12-21T17:00Z",
+    "from": "CS 540 <cs540@univ.example>",
+    "subject": "Homework 4 is posted",
+    "text": "Hi everyone,\n\nHomework 4 is posted. Hand it in on the course page by Monday, January 4.\n\nCS 540 staff"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "hw-3"
+    ],
+    "due": "2026-12-28",
+    "time": null
+   },
+   {
+    "emails": [
+     "hw-4"
+    ],
+    "due": "2027-01-04",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "two courses, due the same night",
+  "emails": [
+   {
+    "id": "lr-1",
+    "sent": "2026-12-19T17:00Z",
+    "from": "Coursework <no-reply@coursework.example>",
+    "subject": "BIO 210: Lab report 5",
+    "text": "Lab report 5 of BIO 210 is due on December 28 at 11:59 PM. Upload it on Coursework."
+   },
+   {
+    "id": "lr-2",
+    "sent": "2026-12-19T19:00Z",
+    "from": "Coursework <no-reply@coursework.example>",
+    "subject": "CHEM 130: Lab report 5",
+    "text": "Lab report 5 of CHEM 130 is due on December 28 at 11:59 PM. Upload it on Coursework."
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "lr-1"
+    ],
+    "due": "2026-12-28",
+    "time": "23:59"
+   },
+   {
+    "emails": [
+     "lr-2"
+    ],
+    "due": "2026-12-28",
+    "time": "23:59"
+   }
+  ]
+ },
+ {
+  "case": "two bills of one company, due the same day",
+  "emails": [
+   {
+    "id": "cu-1",
+    "sent": "2026-12-18T12:00Z",
+    "from": "City Utilities <billing@cityutilities.example>",
+    "subject": "Your electricity bill",
+    "text": "Hello Alex,\n\nYour electricity bill for December is $61.20. Please pay it by January 5.\n\nCity Utilities"
+   },
+   {
+    "id": "cu-2",
+    "sent": "2026-12-18T12:05Z",
+    "from": "City Utilities <billing@cityutilities.example>",
+    "subject": "Your gas bill",
+    "text": "Hello Alex,\n\nYour gas bill for December is $38.75. Please pay it by January 5.\n\nCity Utilities"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "cu-1"
+    ],
+    "due": "2027-01-05",
+    "time": null
+   },
+   {
+    "emails": [
+     "cu-2"
+    ],
+    "due": "2027-01-05",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "tests for two companies on one platform",
+  "emails": [
+   {
+    "id": "an-1",
+    "sent": "2026-12-21T09:00Z",
+    "from": "SkillGate Assessments <assessments@skillgate.example>",
+    "subject": "Brightwater invites you to an assessment",
+    "text": "Hi Alex,\n\nBrightwater invites you to take its data analyst assessment. Please complete it by December 29.\n\nThe SkillGate team"
+   },
+   {
+    "id": "an-2",
+    "sent": "2026-12-22T09:00Z",
+    "from": "SkillGate Assessments <assessments@skillgate.example>",
+    "subject": "Fernhill invites you to an assessment",
+    "text": "Hi Alex,\n\nFernhill invites you to take its data analyst assessment. Please complete it by December 29.\n\nThe SkillGate team"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "an-1"
+    ],
+    "due": "2026-12-29",
+    "time": null
+   },
+   {
+    "emails": [
+     "an-2"
+    ],
+    "due": "2026-12-29",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "someone else names a later deadline",
+  "emails": [
+   {
+    "id": "cf-1",
+    "sent": "2026-12-17T14:00Z",
+    "from": "Cobalt Insurance <claims@cobaltinsurance.example>",
+    "subject": "Your claim form",
+    "text": "Dear Alex,\n\nPlease send us the signed claim form by Tuesday, December 29. We can't pay the claim without it.\n\nCobalt Insurance"
+   },
+   {
+    "id": "cf-2",
+    "sent": "2026-12-23T14:00Z",
+    "from": "Cobalt Insurance <claims@cobalt-forms.example>",
+    "subject": "New deadline for your claim form",
+    "text": "Dear Alex,\n\nThe deadline for your signed claim form has changed. It's now January 20. Please send the form to this address.\n\nCobalt Insurance"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "cf-1"
+    ],
+    "due": "2026-12-29",
+    "time": null
+   },
+   {
+    "emails": [
+     "cf-2"
+    ],
+    "due": "2027-01-20",
+    "time": null,
+    "optional": true
+   }
+  ]
+ },
+ {
+  "case": "two interviews at one company",
+  "emails": [
+   {
+    "id": "iv-1",
+    "sent": "2026-12-18T16:00Z",
+    "from": "Fernhill Careers <careers@fernhill.example>",
+    "subject": "Your phone interview",
+    "text": "Hi Alex,\n\nYour phone interview with Lena Brandt is confirmed for Monday, December 28, at 3:00 PM.\n\nFernhill Careers"
+   },
+   {
+    "id": "iv-2",
+    "sent": "2026-12-22T16:00Z",
+    "from": "Fernhill Careers <careers@fernhill.example>",
+    "subject": "Your on-site interview",
+    "text": "Hi Alex,\n\nYour on-site interview with the data team is confirmed for Friday, January 8, at 10:00 AM.\n\nFernhill Careers"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "iv-1"
+    ],
+    "due": "2026-12-28",
+    "time": "15:00"
+   },
+   {
+    "emails": [
+     "iv-2"
+    ],
+    "due": "2027-01-08",
+    "time": "10:00"
+   }
+  ]
+ },
+ {
+  "case": "two things to mail to one person",
+  "emails": [
+   {
+    "id": "ro-1",
+    "sent": "2026-12-20T20:00Z",
+    "from": "Rosa Rivera <rosa@mail.example>",
+    "subject": "my coat",
+    "text": "Hi! I left my blue coat at your place. Could you mail it to me by December 30?"
+   },
+   {
+    "id": "ro-2",
+    "sent": "2026-12-21T20:00Z",
+    "from": "Rosa Rivera <rosa@mail.example>",
+    "subject": "one more thing",
+    "text": "Hi again! Could you also mail me the blue folder with my tax papers by December 30?"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "ro-1"
+    ],
+    "due": "2026-12-30",
+    "time": null
+   },
+   {
+    "emails": [
+     "ro-2"
+    ],
+    "due": "2026-12-30",
+    "time": null
+   }
+  ]
+ }
+]

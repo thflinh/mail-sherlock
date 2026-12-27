@@ -59,7 +59,7 @@ One commit each.
 
    - First sync, with a whole conversation at once: 10 of 11 tasks found, 13 of 13 dates right, 1 of 17 shown wrong.
    - Known gaps: "Friday" in an email about a later event can become this Friday, and one line in a long notice can be missed.
-   - Run it again: `python -m evals.run_task_eval --answers evals/results/2026-12-25-tasks.jsonl`. It's free until the prompt or the test mail changes, then about $0.06.
+   - Run it again: `python -m evals.run_task_eval --answers evals/results/2026-12-25-tasks.jsonl`. It's free until a prompt or the test mail changes, then about $0.10.
 3. ~~**Today tab.**~~ Done. It has the button that turns task finding on or off, and lists what's overdue, due today, in the next 7 days, later, and without a date. You can tick a task, remove it, undo both, and open its email.
    - It fills the conversation area. The question box stays, and asking something goes back to the chat.
    - Once task finding is on, the app opens on this tab.
@@ -78,9 +78,18 @@ One commit each.
 ## Decisions
 
 1. **Off until the user turns it on** (decided 2026-12-25). Today Claude sees a short preview of some new emails, and full text only when you ask a question. This feature sends it the text of most new mail automatically, so it needs a yes.
-2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 15 days, but a deadline can be later. A task without a date goes when its email does. Deleting the email in Gmail always deletes its tasks.
+2. **A task is kept until a week after its deadline** (decided 2026-12-25). Emails are deleted after 15 days, but a deadline can be later. A task without a date goes when its email does. Deleting all of its emails in Gmail always deletes it.
 3. **Appointments are shown too** (decided 2026-12-25). An interview or a dentist visit isn't a task, but you'd want to see it, and it's what a calendar button is most useful for.
 4. **Only the last 3 days are checked** (decided 2026-12-25, was all 14). A full inbox took days to catch up at 100 conversations a day. An older email is read only when its conversation has newer mail. If the app is off for more than 3 days, what is older than that isn't checked.
+5. **A reminder joins the task it repeats** (decided 2026-12-27). A reminder is often a new conversation, so the same task was listed several times.
+   - When Claude finds something, a second, small call compares it with up to 50 items saved from other conversations. If it isn't sure, or the call fails, both stay.
+   - One call for both was tried first. With the saved items in its prompt, Claude overlooked tasks: 10 of 12 found in conversations with one email, instead of 12 of 12.
+   - Measured with 14 made-up mailboxes, 7 with a real reminder and 7 with a look-alike: all right, both step by step and as a first sync. In the 80 other test conversations nothing was joined by mistake, and what is found there didn't change.
+   - The app decides what happens then. With the same date, the email is added to the task. A new date counts only from the sender of the task's first email, because anyone can send one. Otherwise both stay.
+   - A reminder never opens a task again that you ticked or removed. A new date makes a new task.
+   - Conversations are checked one after the other, oldest first, so reminders that arrive together find each other. This makes the first check slower.
+   - A task now stays until all its emails are deleted in Gmail.
+   - Vector search for the saved items was left out: a user has few of them, and it could miss the right one.
 
 ## Later
 

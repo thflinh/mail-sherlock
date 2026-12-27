@@ -50,7 +50,7 @@ flowchart TD
 - **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
 - **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
 - **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
-- **Tasks** are found after each sync. Claude reads new conversations, and each task keeps the sentence that it comes from.
+- **Tasks** are found after each sync. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date.
 
 | Part | Built with |
 | --- | --- |
@@ -103,7 +103,7 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | `python -m evals.run_retrieval_eval` | Search, without Claude | free |
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
 | `python -m evals.run_router_eval` | The choice between the two paths | about $0.08 |
-| `python -m evals.run_task_eval` | Finding tasks | about $0.06 |
+| `python -m evals.run_task_eval` | Finding tasks | about $0.10 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 

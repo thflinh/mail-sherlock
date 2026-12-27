@@ -4,13 +4,16 @@ Run from backend/:
     python -m evals.run_task_eval --answers evals/results/<name>.jsonl --split dev
     python -m evals.run_task_eval --answers evals/results/<name>.jsonl
 
-This calls Claude with the key in backend/.env and costs money, about $0.06 for all of it. It sends
+This calls Claude with the key in backend/.env and costs money, about $0.10 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
 in there isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
 
 Each conversation goes through `tasks.check_new_mail` in two ways:
 - step by step: every email is checked when it arrives, so later ones have to finish or move tasks
-- first sync: all of its emails are checked together at TASK_NOW, if it has more than one
+- first sync: the whole mailbox is checked at TASK_NOW, one conversation after the other, so what is
+  found is also compared with the items of the others
+
+The mailboxes in reminders.json go through both ways too (--split reminders for only these).
 
 An item is matched to an answer in tasks.jsonl by its email and quote. It's wrong if it matches none
 that is open at that moment, repeats one, or stays open after an email that ends it.
@@ -39,6 +42,7 @@ from evals import harness
 
 PRICE = {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}  # dollars per token, claude-haiku-5-5
 SPLITS = ("dev", "heldout", "fresh")
+REMINDERS = "reminders"
 AT_ONCE = 5
 LONGEST_PROMPT = 8000  # characters
 SAME_WORDS = 0.5  # share of the shorter quote's words that the other one has too
@@ -136,7 +140,7 @@ class SavedAnswers:
 
 
 async def replay(main, emails: list[dict], *, step_by_step: bool) -> list[dict]:
-    """Check one conversation. Returns, for each check, which emails had arrived and the items then saved."""
+    """Check some conversations. Returns, for each check, which emails had arrived and the items then saved."""
     tasks = importlib.import_module("tasks")
     db = AsyncMongoMockClient()["task_eval"]
     address = emails[0]["account"]
@@ -248,6 +252,43 @@ def summarize(rows: list[dict]) -> dict:
     return out
 
 
+def reminder_problems(case: dict, saved: list[dict]) -> list[str]:
+    """What is wrong with the open items of a mailbox from reminders.json."""
+    shown = [{**i, "emails": {i["email_id"], *(e["email_id"] for e in i.get("other_emails", []))}}
+             for i in saved if i["status"] == "open" and i["kind"] != "waiting"]
+    problems = []
+    for right in case["items"]:
+        found = [i for i in shown if i["emails"] & set(right["emails"])]
+        name = " + ".join(right["emails"])
+        if any(not i["emails"] <= set(right["emails"]) for i in found):
+            problems.append(f"{name}: in one item with something else")
+        if right.get("optional"):
+            continue
+        if len(found) != 1:
+            problems.append(f"{name}: shown {len(found)} times")
+        elif (found[0]["due"], found[0]["time"]) != (right["due"], right["time"]):
+            problems.append(f"{name}: {found[0]['due']} {found[0]['time']}, not {right['due']} {right['time']}")
+    return problems
+
+
+async def run_reminders(main) -> list[dict]:
+    limit = asyncio.Semaphore(AT_ONCE)
+
+    async def run(case: dict, step_by_step: bool) -> dict:
+        async with limit:
+            checks = await replay(main, case["emails"], step_by_step=step_by_step)
+        return {"case": case["case"], "way": "step by step" if step_by_step else "first sync",
+                "problems": reminder_problems(case, checks[-1]["items"])}
+
+    with harness.mail_window(), _whole_window():
+        return await asyncio.gather(*(run(c, way) for way in (True, False) for c in harness.load_reminders()))
+
+
+def _whole_window():
+    """Check all the test mail, not only that of the last 3 days."""
+    return mock.patch.object(importlib.import_module("tasks"), "LOOK_BACK", timedelta(days=harness.WINDOW_DAYS))
+
+
 async def run_all(main, split: str | None) -> list[dict]:
     threads = defaultdict(list)
     for e in sorted(harness.load_task_emails(), key=lambda e: -e["age_days"]):
@@ -255,30 +296,39 @@ async def run_all(main, split: str | None) -> list[dict]:
             threads[e["thread"]].append(e)
     limit = asyncio.Semaphore(AT_ONCE)
 
-    async def run(answers: dict, step_by_step: bool) -> dict:
-        async with limit:
-            checks = await replay(main, threads[answers["thread"]], step_by_step=step_by_step)
-        return {"thread": answers["thread"], "split": answers["split"], "category": answers["category"],
-                "way": "step by step" if step_by_step else "first sync", **score(answers, checks)}
+    def row(answers: dict, way: str, checks: list[dict]) -> dict:
+        return {"thread": answers["thread"], "split": answers["split"], "category": answers["category"], "way": way, **score(answers, checks)}
 
-    wanted = [a for a in harness.load_tasks() if split in (None, a["split"])]
-    everything = mock.patch.object(importlib.import_module("tasks"), "LOOK_BACK", timedelta(days=harness.WINDOW_DAYS))
-    with harness.mail_window(), everything:
-        return await asyncio.gather(*(run(a, True) for a in wanted),
-                                    *(run(a, False) for a in wanted if len(threads[a["thread"]]) > 1))
+    async def step_by_step(answers: dict) -> list[dict]:
+        async with limit:
+            return [row(answers, "step by step", await replay(main, threads[answers["thread"]], step_by_step=True))]
+
+    async def first_sync(mailbox: list[dict]) -> list[dict]:
+        emails = sorted((e for a in mailbox for e in threads[a["thread"]]), key=lambda e: -e["age_days"])
+        [check] = await replay(main, emails, step_by_step=False)
+        return [row(a, "first sync", [{**check, "arrived": [e["id"] for e in threads[a["thread"]]],
+                                       "items": [i for i in check["items"] if i["thread_id"] == a["thread"]]}]) for a in mailbox]
+
+    wanted, mailboxes = [a for a in harness.load_tasks() if split in (None, a["split"])], defaultdict(list)
+    for a in wanted:
+        mailboxes[threads[a["thread"]][0]["account"]].append(a)
+    with harness.mail_window(), _whole_window():
+        parts = await asyncio.gather(*map(step_by_step, wanted), *map(first_sync, mailboxes.values()))
+    return [r for part in parts for r in part]
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
-    parser.add_argument("--split", choices=SPLITS, help="tune on dev only")
-    parser.add_argument("--max-cost", type=float, default=0.07, help="dollars, for one run")
+    parser.add_argument("--split", choices=(*SPLITS, REMINDERS), help="tune on dev only")
+    parser.add_argument("--max-cost", type=float, default=0.15, help="dollars, for one run")
     args = parser.parse_args()
 
     app = harness.import_main(live=True)
     tasks = importlib.import_module("tasks")
     tasks.client = claude = SavedAnswers(tasks.client, args.answers, args.max_cost)
-    rows = asyncio.run(run_all(app, args.split))
+    rows = [] if args.split == REMINDERS else asyncio.run(run_all(app, args.split))
+    reminders = asyncio.run(run_reminders(app)) if args.split in (None, REMINDERS) else []
 
     for r in rows:
         lines = [f"  missed   {a.get('what') or a['quotes'][0][1]}" for a in r["needed"] if not a["found"]]
@@ -297,6 +347,12 @@ def main() -> None:
                 print(f"\n{way}, {split}, {len(part)} conversations")
                 for name, (yes, of) in summarize(part).items():
                     print(f"  {name:<20} {yes}/{of}" + (f"  {yes / of:.0%}" if of else ""))
+    for way in ("step by step", "first sync"):
+        if cases := [r for r in reminders if r["way"] == way]:
+            print(f"\n{way}, reminders: {sum(not r['problems'] for r in cases)}/{len(cases)} mailboxes right")
+            for r in cases:
+                if r["problems"]:
+                    print(f"  {r['case']}", *(f"    {p}" for p in r["problems"]), sep="\n")
     used = {k: sum(u[k] for u in claude.used) for k in PRICE}
     price = sum(used[k] * PRICE[k] for k in PRICE)
     print(f"\n{len(claude.used)} answers, {used['input_tokens']} tokens in, {used['output_tokens']} out, "

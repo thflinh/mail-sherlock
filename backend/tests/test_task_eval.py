@@ -20,6 +20,8 @@ class Expert:
         self.mistake, self.messages = mistake, self
 
     async def parse(self, **call):
+        if call["output_format"] is tasks._Matches:
+            return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Matches(same=[]))
         seen = json.loads(call["messages"][0]["content"])
         here, new = seen["emails"], seen["new"]
         known = ANSWERS[THREADS[here[0]]]
@@ -43,7 +45,7 @@ class Expert:
 
 
 def evaluate(monkeypatch, mistake: str = "") -> dict:
-    def prompt(emails, still_open, _over, _name, _today):
+    def prompt(emails, still_open, *_):
         return json.dumps({"emails": [e["id"] for e in emails], "new": [e["id"] for e in emails if not e.get("tasks_checked")],
                            "saved": [s["what"] for s in still_open], "subject": emails[-1]["subject"]})
 
@@ -68,6 +70,42 @@ def test_the_right_answers_get_full_marks(monkeypatch):
 def test_each_mistake_is_counted(monkeypatch, mistake, measure, share):
     yes, of = evaluate(monkeypatch, mistake)["step by step"][measure]
     assert yes == 0 if share == 0 else yes / of >= share, (yes, of)
+
+
+def reminders(monkeypatch, same: bool) -> dict[str, list[str]]:
+    """A Claude that finds every item, and says for each whether it was saved before: rightly, or always."""
+    cases = {c["case"]: c for c in harness.load_reminders()}
+    right = {i: item for c in cases.values() for item in c["items"] for i in item["emails"]}
+    sent = {e["id"]: e for c in cases.values() for e in c["emails"]}
+
+    class Reader:
+        messages = property(lambda self: self)
+
+        async def parse(self, **call):
+            seen = json.loads(call["messages"][0]["content"])
+            if call["output_format"] is tasks._Matches:
+                known = [n for n, i in enumerate(seen["saved"], 1) if same or i in right[seen["new"]]["emails"]]
+                return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Matches(same=[{"new": 1, "saved": n} for n in known[-1:]]))
+            item = right[seen["id"]]
+            first = item["emails"][0] == seen["id"] and seen["id"] in ("pr-1", "he-1")  # before the date is moved
+            return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Answer(finished=[], items=[{
+                "kind": "task", "email": 1, "quote": sent[seen["id"]]["subject"], "what": "Do it", "why": None, "date_words": None,
+                "due": "2026-12-28" if first else item["due"], "time": item["time"], "replaces": None}]))
+
+    monkeypatch.setattr(tasks, "_prompt", lambda emails, *_: json.dumps({"id": emails[0]["id"]}))
+    monkeypatch.setattr(tasks, "_compare_prompt", lambda new, saved: json.dumps(
+        {"new": new[0]["email_id"], "saved": [s["email_id"] for s in saved]}))
+    monkeypatch.setattr(tasks, "client", Reader())
+    return {f"{r['case']}, {r['way']}": r["problems"] for r in asyncio.run(run_task_eval.run_reminders(main))}
+
+
+def test_reminders_are_scored(monkeypatch):
+    results = reminders(monkeypatch, same=False)
+    assert len(results) == 28 and not any(results.values()), results
+    mixed_up = reminders(monkeypatch, same=True)
+    assert mixed_up["two bills of one company, due the same day, first sync"] == [
+        "cu-1: in one item with something else", "cu-2: in one item with something else"]
+    assert mixed_up["someone else names a later deadline, first sync"] == []  # the app doesn't let them move it
 
 
 def test_saved_answers_are_not_paid_for_again(tmp_path):

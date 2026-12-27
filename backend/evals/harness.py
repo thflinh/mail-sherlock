@@ -20,6 +20,10 @@ tasks.jsonl       what the user has to do, one conversation per line: thread, sp
                   tasks, waiting (things the user asked for in a sent email). The split "fresh" was
                   written after the first heldout run, whose mistakes changed the prompt.
 
+reminders.json    small mailboxes in which two conversations are about the same thing, or only seem to be:
+                  case, emails (each one its own conversation), items: what has to be open at the end,
+                  with every email it comes from, due and time. `optional` as in tasks.jsonl.
+
 Each task has quotes, as [email id, exact text]. It starts with the first one's email, and any of
 them counts as its source. `due` lists the dates that count as right (null: no date is also right);
 without `due` it has none. `time` is the clock time as written. It's over once the `ended_by` email
@@ -109,12 +113,22 @@ def load_questions() -> list[dict]:
     return _load_lines("questions.jsonl")
 
 
+def _age_days(email: dict) -> float:
+    return (TASK_NOW - datetime.fromisoformat(email["sent"])) / timedelta(days=1)
+
+
 def load_task_emails() -> list[dict]:
     """The messages for the task test, with their age at TASK_NOW."""
     extra = json.loads((EVALS_DIR / "task_emails.json").read_text(encoding="utf-8"))
-    for e in extra:
-        e["age_days"] = (TASK_NOW - datetime.fromisoformat(e["sent"])) / timedelta(days=1)
-    return load_emails() + extra
+    return load_emails() + [{**e, "age_days": _age_days(e)} for e in extra]
+
+
+def load_reminders() -> list[dict]:
+    cases = json.loads((EVALS_DIR / "reminders.json").read_text(encoding="utf-8"))
+    for c in cases:
+        c["emails"] = [{**e, "thread": e["id"], "account": "alex.rivera@example.com", "labels": ["INBOX"], "age_days": _age_days(e)}
+                       for e in c["emails"]]
+    return cases
 
 
 def load_tasks() -> list[dict]:

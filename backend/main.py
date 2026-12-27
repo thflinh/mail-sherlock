@@ -40,7 +40,7 @@ from mail_agent import count_question
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
-from tasks import check_new_mail, count_unchecked, ensure_task_indexes, list_closed, list_open
+from tasks import check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_open
 
 logger = logging.getLogger(__name__)
 
@@ -307,9 +307,9 @@ async def _sync_window(db, account: dict) -> int:
             changed = [i for i, d in stored.items() if (i in unread) == is_unread and d.get("isUnread") != is_unread]
             await db["emails"].update_many({**mine, "id": {"$in": changed}}, {"$set": {"isUnread": is_unread}})
         # A task can outlive the 14 days its email is listed, so ask Gmail whether the email still exists.
-        for email_id in await db["tasks"].distinct("email_id", {"owner_session": session_id}):
+        for email_id in await emails_with_tasks(db, session_id):
             if email_id not in listed and await loop.run_in_executor(pool, is_deleted, email_id):
-                await db["tasks"].delete_many({"owner_session": session_id, "email_id": email_id})
+                await forget_email(db, session_id, email_id)
 
         # Mail stored before bodies were kept has nothing to index, so it counts as new.
         has_body = {i: d for i, d in stored.items() if i in listed and d.get("content_hash")}

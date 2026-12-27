@@ -39,6 +39,16 @@ def test_new_emails_are_complete_and_made_up():
         assert all(re.search(r"(^|\.)example(\.com|\.net)?$", a.rstrip(".")) for a in addresses), e["id"]
 
 
+def test_reminders_are_made_up_and_complete():
+    cases = harness.load_reminders()
+    ids = [e["id"] for c in cases for e in c["emails"]]
+    assert len(ids) == len(set(ids)) and not set(ids) & set(EMAILS)
+    for c in cases:
+        assert sorted(i for item in c["items"] for i in item["emails"]) == sorted(e["id"] for e in c["emails"]), c["case"]
+        assert [e["age_days"] for e in c["emails"]] == sorted((e["age_days"] for e in c["emails"]), reverse=True)
+        assert all(re.search(r"@[\w.-]+\.example>$", e["from"]) for e in c["emails"])
+
+
 def test_answers_use_known_fields():
     task = {"what", "kind", "quotes", "due", "time", "ended_by", "maybe_ended_by", "optional"}
     for a in ANSWERS.values():

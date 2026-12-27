@@ -88,6 +88,7 @@ const SECTIONS: Section[] = [
           <li>Tick a task when it's done. If a new email shows that it's done, Sherlock removes it for you.</li>
           <li>Remove a wrong one with the ×. <strong>Undo</strong> brings it back until you leave the Today view.</li>
           <li>Click a task to open its email.</li>
+          <li>A reminder doesn't add a task again. But if someone else's email names another day, you see both, so check who sent it.</li>
           <li>Under <strong>Waiting for a reply</strong> you find people who haven't answered you for 3 days or more.</li>
         </ul>
         <p>Sherlock checks up to 100 conversations a day, the newest first. You can turn task finding off again in the settings.</p>
