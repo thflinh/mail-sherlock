@@ -21,10 +21,10 @@ function Stop({ id, stamp, title, children, picture }: { id: string; stamp: stri
 }
 
 const MAIL_FACTS = [
-  ["Reads", "Your last 14 days of Gmail. Google only gives Sherlock read access, so it can't send, change, or delete anything there."],
+  ["Reads", "Your last 14 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, you allow that separately."],
   ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received."],
   ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
-  ["Never", "We don't sell your data, and we don't use your mail for ads."],
+  ["Never", "Sherlock never sends, changes, or deletes your mail. We don't sell your data, and we don't use your mail for ads."],
   ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Gmail."],
 ];
 
@@ -60,7 +60,7 @@ export default function Landing() {
               <GoogleButton />
               <a className="ls-link" href="#/home/try">Try it without signing in</a>
             </div>
-            <small>Sherlock can only read. It can't send, change, or delete your mail.</small>
+            <small>Signing in only lets Sherlock read. It never sends, changes, or deletes your mail.</small>
           </div>
           <div className="ls-stamp" aria-hidden="true">
             <div><div>

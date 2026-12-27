@@ -17,6 +17,7 @@ from googleapiclient.discovery import build
 logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
+DRAFTS_SCOPE = "https://www.googleapis.com/auth/gmail.compose"  # only asked for when the user wants a draft in Gmail
 RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 
@@ -47,25 +48,27 @@ async def credentials_from_row(row: dict) -> Optional[Credentials]:
     tj = row.get("token_json")
     if not tj:
         return None
-    return Credentials.from_authorized_user_info(json.loads(tj), SCOPES)
+    return Credentials.from_authorized_user_info(json.loads(tj))  # with the permissions it was saved with
 
 
 async def persist_refreshed_credentials(db, email: str, creds: Credentials) -> None:
     await db["gmail_accounts"].update_one({"email": email.strip()}, {"$set": {"token_json": creds.to_json()}})
 
 
-async def open_mailbox(db, account: dict) -> Callable:
-    """A function that returns Gmail's `messages()` for this account, for use in worker threads.
-
-    Raises a RefreshError if the app has no access to it anymore.
-    """
+async def fresh_credentials(db, account: dict) -> Credentials:
+    """Raises a RefreshError if the app has no access to this account anymore."""
     creds = await credentials_from_row(account)
     if not creds:
         raise RefreshError(f"No saved Google access for {account['email']}")
     if not creds.valid:
         await asyncio.to_thread(creds.refresh, GoogleRequest())
         await persist_refreshed_credentials(db, account["email"], creds)
+    return creds
 
+
+async def open_mailbox(db, account: dict) -> Callable:
+    """A function that returns Gmail's `messages()` for this account, for use in worker threads. Raises like fresh_credentials."""
+    creds = await fresh_credentials(db, account)
     # Gmail's client can't be shared between threads, so each worker thread builds one and reuses it.
     thread = threading.local()
 

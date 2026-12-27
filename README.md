@@ -21,10 +21,10 @@
 - **Answers questions about your mail.** Facts, lists, counts, summaries, and follow-ups like "when is the second one due?". A button next to the answer opens the email it comes from.
 - **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
-- **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft to copy. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
+- **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft, and a click saves it in the conversation in Gmail. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
 - **Can write like you.** If you want, Sherlock learns how you write from emails you sent. It puts that in a short note, you read and change it, and new drafts follow it.
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
-- **Can only read.** The Gmail permission is `gmail.readonly`, so it can't send, change, or delete your mail.
+- **Only reads, unless you want drafts in Gmail.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it.
 
 It covers the last 14 days of one Gmail account per user. Only learning your style looks further back, and only when you click. There is no public version at the moment.
 
@@ -37,7 +37,7 @@ flowchart TD
     Router -->|"list, count, summary,<br>several emails,<br>draft, proposal"| Agent["Claude looks things up<br>with 5 read-only tools"]
     Search --> Reply(["Reply, with a button for each email it uses"])
     Agent --> Reply
-    Agent -->|"only if you ask for it"| Prepared(["A draft to copy,<br>or a proposal with a button"])
+    Agent -->|"only if you ask for it"| Prepared(["A draft or a proposal,<br>each with a button"])
 
     Gmail["Gmail, read only"] -->|"every 10 minutes"| Index["Clean the text, split it into chunks,<br>turn them into vectors on the server"]
     Index --> DB[("MongoDB:<br>the last 14 days")]
@@ -121,6 +121,7 @@ backend/
   chunk_index.py      chunks and vectors
   tasks.py, daily.py  the Today view and the daily message
   style.py            the note about how the user writes, for drafts
+  gmail_draft.py      saves a draft in Gmail when the user clicks
   reader.py           shows an email as clean text
   evals/, tests/      answer tests and unit tests
 web/src/
@@ -138,7 +139,7 @@ web/src/
 - `GET /ready` says that the server is up. `GET /health` also checks the database.
 - Keep the Docker image private. It can contain your keys.
 
-While the Google project is in **Testing**, only the accounts under **Test users** can sign in. To open it to everyone, Google has to [verify the app](https://support.google.com/cloud/answer/9110914), because reading Gmail is a restricted permission.
+While the Google project is in **Testing**, only the accounts under **Test users** can sign in. To open it to everyone, Google has to [verify the app](https://support.google.com/cloud/answer/9110914), because reading Gmail and saving drafts are restricted permissions.
 
 ## Privacy and security
 

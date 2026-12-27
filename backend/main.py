@@ -31,6 +31,7 @@ from email_parser import parse_message
 from email_scope import MAIL_TTL, WINDOW
 from embeddings import warmup
 import gmail
+import gmail_draft
 import search
 import style
 from chat import ChatRequest, chat_stream
@@ -130,11 +131,12 @@ def _load_credentials_config() -> dict:
 
 async def _connect_gmail_account(db, email: str, creds: Credentials) -> str:
     """Save the connection and return its owner ID, which is new the first time this address signs in."""
+    token = json.dumps({**json.loads(creds.to_json()), "scopes": creds.granted_scopes})
 
     async def save() -> dict:
         return await db["gmail_accounts"].find_one_and_update(
             {"email": email},
-            {"$set": {"token_json": creds.to_json()}, "$setOnInsert": {"owner_session": _random_id()}},
+            {"$set": {"token_json": token}, "$setOnInsert": {"owner_session": _random_id()}},
             upsert=True,
             return_document=ReturnDocument.AFTER,
         )
@@ -592,21 +594,23 @@ async def delete_account(request: Request, response: Response):
 
 
 @app.get("/auth/login")
-async def auth_login():
-    """Redirects the user to Google's OAuth consent screen."""
+async def auth_login(request: Request, drafts: bool = False):
+    """Redirects the user to Google's OAuth consent screen. With `drafts` it also asks to save drafts in Gmail."""
     try:
         config = _load_credentials_config()
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
     flow = Flow.from_client_config(
         config,
-        scopes=gmail.SCOPES,
+        scopes=[*gmail.SCOPES, gmail.DRAFTS_SCOPE] if drafts else gmail.SCOPES,
         redirect_uri=BACKEND_URL + "/auth/callback",
     )
-    # select_account: the Google account picked here decides whose data opens, so always ask.
+    rows = await gmail.get_account_rows(get_db(), session_id=await _resolve_session_optional(request)) if drafts else []
+    # select_account: the Google account picked here decides whose data opens, so ask, unless it is only about more access.
     auth_url, state = flow.authorization_url(
-        prompt="select_account consent",
+        **({"prompt": "consent", "login_hint": rows[0]["email"]} if rows else {"prompt": "select_account consent"}),
         access_type="offline",
+        include_granted_scopes="true",  # a later sign-in keeps the access to drafts
     )
     # Persist code_verifier so PKCE token exchange works after flow reconstruction.
     code_verifier = getattr(flow, "code_verifier", None)
@@ -632,6 +636,8 @@ async def auth_callback(
     state: Optional[str] = None,
 ):
     """Google redirects here with ?code=...&state=... after the user grants access."""
+    if not code and await _resolve_session_optional(request):
+        return RedirectResponse("/#/dashboard")  # they pressed Cancel, and are still signed in
     if not code or not state:
         return _oauth_error_html(
             "Google didn't give us access to your Gmail. If you pressed Cancel, nothing was saved. "
@@ -644,7 +650,7 @@ async def auth_callback(
         )
     flow = Flow.from_client_config(
         saved["client_config"],
-        scopes=gmail.SCOPES,
+        scopes=None,  # Google can give more or less than the app asked for, and the library would refuse that
         redirect_uri=saved["redirect_uri"],
     )
     if saved.get("code_verifier"):
@@ -661,6 +667,8 @@ async def auth_callback(
         return _oauth_error_html("Google didn't finish the sign-in. Please try again.")
     try:
         creds = flow.credentials
+        if not set(gmail.SCOPES) <= set(creds.granted_scopes):
+            return _oauth_error_html("Without read access, Sherlock can't answer questions about your mail. Please try again and allow it.")
         service = build("gmail", "v1", credentials=creds)
         profile = service.users().getProfile(userId="me").execute()
         addr = (profile.get("emailAddress") or "").strip()
@@ -1030,6 +1038,35 @@ async def learn_style_note(request: Request):
         return {"note": None, "problem": "few"}
     note = await style.learn(emails)
     return {"note": note, "problem": None if note else "claude"}
+
+
+class GmailDraft(BaseModel):
+    id: str  # of the draft in the chat
+    account: str  # the Gmail address that has the email
+    email_id: str
+    text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+
+
+@app.post("/drafts")
+async def save_gmail_draft(req: GmailDraft, request: Request):
+    """Save a reply from the chat as a draft in the user's Gmail. The address comes from the email, not from the page."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    account = next((r for r in await gmail.get_account_rows(db, session_id=session_id) if r["email"] == req.account), None)
+    if not account:
+        return {"problem": "reconnect"}
+    if not gmail_draft.is_allowed(account):
+        return {"problem": "permission"}
+    try:
+        await gmail_draft.save(db, account, req.email_id, req.text)
+    except Exception as exc:
+        logger.warning("Could not save a draft in the Gmail of %s: %r", account["email"], exc)
+        if isinstance(exc, GmailHttpError) and exc.resp.status == 404:
+            return {"problem": "gone"}
+        return {"problem": "reconnect" if _sync_problem(exc) == "reconnect" else "gmail"}
+    await db["chat_messages"].update_one(
+        {"owner_session": session_id, "message.prepared.id": req.id}, {"$set": {"message.prepared.$.in_gmail": True}})
+    return {"problem": None}
 
 
 @app.get("/health")

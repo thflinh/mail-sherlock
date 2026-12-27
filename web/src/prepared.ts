@@ -5,8 +5,9 @@ import { toLocalDateStr } from "./dates";
 
 // What Sherlock prepared under a reply, as the server sent it. A saved message never changes, so nothing in it says what
 // became of a proposal. The page works that out from the user's calendar and tasks, on every device and after every reload.
+// Only a draft that the user saved in Gmail gets a mark, because the page can't look that up.
 
-/** A reply that the user can copy. Sherlock never sends it, so nothing becomes of it. */
+/** A reply that the user can save as a draft in Gmail, or copy. Sherlock never sends it. */
 export interface DraftItem {
   kind: "draft";
   id: string;
@@ -17,6 +18,7 @@ export interface DraftItem {
   emails: { id: string; from: string | null }[]; // what it is based on. No `from`: the user wrote it
   account: string; // the user's Gmail address that has the conversation
   thread_id: string;
+  in_gmail?: boolean; // the user saved it there
 }
 
 export interface EventProposal extends Dated {
@@ -51,6 +53,8 @@ export interface Saved {
   tasks: Record<string, TaskStatus> | null;
   reload: () => Promise<unknown>;
   openForm: (proposal: NewEvent) => void;
+  inGmail: string[]; // the drafts that were saved there since the page loaded
+  addInGmail: (id: string) => void;
   openStyle: (() => void) | null; // to the style note in the settings. Null if there is one
 }
 

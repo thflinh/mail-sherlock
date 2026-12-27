@@ -359,7 +359,7 @@ Instead of going through Google's 1–4 week OAuth verification process, keep th
    - **App name**: `Mail Sherlock`
    - **User support email**: your Gmail
    - **Developer contact email**: your Gmail
-3. Save and continue through all steps
+3. Save and continue through all steps. Under **Data access** (or **Scopes**), add `gmail.readonly` and `gmail.compose`
 4. Make sure **Publishing status** is set to **Testing** (not "In production")
 
 ### Step 3: Add Test Users

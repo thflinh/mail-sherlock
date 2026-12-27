@@ -47,12 +47,13 @@ const SECTIONS: Section[] = [
       <>
         <p>Sherlock can also prepare something for you. It shows you what it prepared, and you decide.</p>
         <Table head={["You want", "Write for example", "What you get"]} rows={[
-          ["To answer an email", "Tell Dana that Thursday works", <>A draft, with the address it is for. Choose <strong>Copy</strong>, then <strong>Open in Gmail</strong>, and send it there.</>],
+          ["To answer an email", "Tell Dana that Thursday works", <>A draft, with the address it is for. Choose <strong>Create draft in Gmail</strong>. It then waits in the conversation, and you send it there.</>],
           ["Something in your calendar", "Add my flight to my calendar", <>A proposal with the day and time. Choose <strong>Add to calendar</strong>, or <strong>Change</strong> to correct it first.</>],
           ["To mark a task as done", "I paid the electric bill", <>A proposal with that task. Choose <strong>Mark as done</strong>. <strong>Undo</strong> brings it back.</>],
         ]} />
         <ul>
           <li>Sherlock never sends a draft. Only you can do that, in Gmail.</li>
+          <li>Before your first draft in Gmail, Google asks if Mail Sherlock may manage drafts and send emails. Google has no permission for drafts alone. If you don't want that, click the copy icon at the top right of the draft, and paste the text into your reply in Gmail.</li>
           <li>For a proposal, it isn't enough to type “yes”. Only a click on its button changes something.</li>
           <li>Read a draft before you send it. Words in [brackets] are a gap that you have to fill in.</li>
           <li>To get a different draft, say what you want, like “make it shorter”. The new one comes below, and the old one stays.</li>

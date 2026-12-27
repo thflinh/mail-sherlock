@@ -4,6 +4,7 @@ import secrets
 import zlib
 from types import SimpleNamespace
 
+import gmail
 import numpy as np
 import pytest
 from evals import harness
@@ -54,7 +55,7 @@ class FakeFlow:
         return f"https://accounts.google.com/?state={state}", state
 
     def fetch_token(self, code):
-        self.credentials = SimpleNamespace(account=code, to_json=lambda: json.dumps({"refresh_token": f"{code}-token"}))
+        self.credentials = SimpleNamespace(account=code, granted_scopes=gmail.SCOPES, to_json=lambda: json.dumps({"refresh_token": f"{code}-token"}))
 
 
 class FakeProfile:

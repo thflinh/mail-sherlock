@@ -6,7 +6,8 @@ const SECTIONS: Section[] = [
     id: "access", title: "What Sherlock can do in your Gmail",
     body: (
       <>
-        <p>It can only read. You sign in on Google's own page, so we never see your password. Google then gives us an access token that only allows reading. We keep it on our server and never send it to your browser.</p>
+        <p>After you sign in, it can only read. You sign in on Google's own page, so we never see your password. Google then gives us an access token that only allows reading. We keep it on our server and never send it to your browser.</p>
+        <p>If you want to save drafts in your Gmail, you allow that separately, the first time you choose <strong>Create draft in Gmail</strong>. Google has no permission for drafts alone, so this one would also allow sending. Sherlock never does that: it saves a draft when you click, and you send it yourself in Gmail. Claude can't save or send anything there.</p>
         <p>Learning your writing style needs no other access. It reads emails you sent, and only when you click.</p>
         <p>You can end this access at any time, in the app or in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>.</p>
       </>
@@ -98,7 +99,7 @@ const SECTIONS: Section[] = [
 export default function Security() {
   return (
     <Document path="security" title="Security" date="December 27, 2026" sections={SECTIONS} short={[
-      "Sherlock can only read your Gmail, and we never see your password.",
+      "Signing in only lets Sherlock read your Gmail, and we never see your password.",
       "In the chat, Sherlock can only prepare a change. It is made when you click.",
       "We store as little as possible, and each email is deleted after 15 days.",
       "Emails are shown without scripts, and without loading images.",

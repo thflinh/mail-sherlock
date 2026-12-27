@@ -11,6 +11,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>When you connect your Gmail, Google asks if you allow Mail Sherlock to read it. The permission is called <code>https://www.googleapis.com/auth/gmail.readonly</code>. With it, we can read your emails, but we can't send, change, or delete them.</p>
+        <p>Google asks for a second permission only if you want to save a draft in your Gmail. It is called <code>https://www.googleapis.com/auth/gmail.compose</code>, and it covers managing drafts and sending emails, because Google has none for drafts alone. We use it for one thing: saving a draft when you choose <strong>Create draft in Gmail</strong>. We never send an email with it.</p>
         <p>While you're signed in, we check your Gmail every 10 minutes. This is what we keep in our database:</p>
         <Table head={["What", "What is in it", "How long"]} rows={[
           ["Your emails", "The last 14 days: sender, recipients, subject, date, text, whether you have read them, labels, and the names of attached files. Also a search index made from the text. We don't store the attached files.", "Until 15 days after the email was sent or received. If you delete it in Gmail, until the next check."],
@@ -30,7 +31,7 @@ const SECTIONS: Section[] = [
     id: "use", title: "What we use it for",
     body: (
       <>
-        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, writing drafts for you, in your own style if you want that, finding your tasks, telling you once a day what is due, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
+        <p>We use data from your Gmail only for what you see in the app: answering your questions, showing your emails, writing drafts for you, in your own style if you want that, saving them in your Gmail when you click, finding your tasks, telling you once a day what is due, and filling your calendar. We also use technical logs to keep the service running and safe.</p>
         <p>We don't use your data for ads, and we don't sell it.</p>
       </>
     ),
@@ -92,9 +93,9 @@ const SECTIONS: Section[] = [
       <>
         <p>Most of it is deleted automatically, as shown under <a href="#/privacy/store">What we store</a>. You can also do it yourself, in the settings of the app:</p>
         <ul>
-          <li><strong>Disconnect and delete my data</strong> deletes everything we store about you right away, ends our access to your Gmail, and signs you out everywhere. Your emails in Gmail stay as they are. Technical logs, and what Anthropic already got, are deleted later, as described above.</li>
+          <li><strong>Disconnect and delete my data</strong> deletes everything we store about you right away, ends our access to your Gmail, and signs you out everywhere. Your emails and drafts in Gmail stay as they are. Technical logs, and what Anthropic already got, are deleted later, as described above.</li>
           <li><strong>Delete note</strong> deletes your style note. New drafts are then written without it.</li>
-          <li><strong>Clear chat</strong> deletes all messages of your chat, with their drafts and proposals, on all your devices. Events that you added to your calendar and tasks that you marked as done stay.</li>
+          <li><strong>Clear chat</strong> deletes all messages of your chat, with their drafts and proposals, on all your devices. Events that you added to your calendar, tasks that you marked as done, and drafts that you saved in Gmail stay.</li>
         </ul>
         <p>The settings are in the account menu, behind your stamp in the top right corner. <strong>Sign out</strong>, in the same menu, only ends your session in that browser. Your Gmail stays connected, and we keep what is stored. When you're signed out everywhere, we stop checking for new mail.</p>
         <p>You can also remove Mail Sherlock in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>. We then can't read your Gmail anymore, but this doesn't delete what is already stored. If you can't sign in, write to <MailLink />, and we delete it for you.</p>
@@ -132,7 +133,7 @@ const SECTIONS: Section[] = [
 export default function Privacy() {
   return (
     <Document path="privacy" title="Privacy policy" date="December 27, 2026" sections={SECTIONS} short={[
-      "Mail Sherlock can read your Gmail, but it can't send, change, or delete anything there.",
+      "Mail Sherlock reads your Gmail. It never sends, changes, or deletes your mail, and it saves a draft there only when you click.",
       "We store your last 14 days of mail so that you can search it. Older mail is deleted automatically.",
       "Claude, an AI by Anthropic, gets the parts of your mail that it needs to answer you.",
       "We don't sell your data, and we don't use it for ads.",

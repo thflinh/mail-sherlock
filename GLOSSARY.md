@@ -33,7 +33,7 @@ The one message a day that Sherlock writes first in the chat: the tasks and appo
 _Avoid_: Reminder, notification, digest, morning brief
 
 **Draft**:
-A reply to an email in the user's mailbox that Sherlock wrote for the user to copy. Sherlock never sends it, and it isn't saved in Gmail.
+A reply to an email in the user's mailbox that Sherlock wrote. The user can save it as a draft in Gmail or copy it. Sherlock never sends it.
 _Avoid_: Suggested reply, Gmail draft
 
 **Proposal**:

@@ -489,7 +489,11 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-slip-buttons > * { font-size: 13.5px; font-weight: 600; line-height: 1.5; }
 .db-slip .notes { white-space: pre-line; }
 .db-slip .to { overflow-wrap: anywhere; color: var(--muted); }
-.db-slip .text { margin-top: 8px; padding: 12px 14px; border-radius: 10px; background: #fff; font-size: 15px; line-height: 1.6; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.db-slip-email { position: relative; }
+.db-slip-email .copy { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border: none; border-radius: 8px; background: transparent; color: var(--muted); }
+.db-slip-email .copy:hover { background: var(--primary-soft); color: var(--ink); }
+.db-slip-email .copy svg { width: 18px; height: 18px; margin: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.db-slip .text { margin-top: 8px; padding: 12px 44px 12px 14px; border-radius: 10px; background: #fff; font-size: 15px; line-height: 1.6; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .db-slip-buttons :is(button, a) { padding: 4px 0; border: none; background: transparent; color: var(--ink); text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-slip-buttons :is(button:enabled, a):hover { text-decoration-color: currentColor; }
 .db-slip-buttons .main { padding: 6px 16px; border-radius: 999px; background: var(--ink); color: #fff; text-decoration: none; transition: background 0.2s, transform 0.35s var(--spring); }
@@ -501,6 +505,8 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-slip .style { margin-top: 6px; padding: 4px 0; border: none; background: transparent; color: var(--muted); font-size: 13px; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-slip .style:hover { color: var(--ink); }
 .db-slip .problem { margin-top: 6px; color: #a32d2d; font-weight: 600; }
+.db-slip .ask { margin-top: 6px; }
+.db-slip :is(.problem, .ask) a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 
 .db-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .db-filters button { padding: 4px 12px; border: none; border-radius: 999px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--border2); color: var(--ink); font-size: 13px; font-weight: 600; transition: background 0.2s, color 0.2s; }

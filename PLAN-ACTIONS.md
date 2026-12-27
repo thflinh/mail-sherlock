@@ -1,13 +1,13 @@
 # Plan: drafts and proposals
 
 Date: 2026-12-26  
-Status: built and measured (2026-12-26). One thing is still open: the owner has to try "Open in Gmail" once with a real account. The full spec is [issue #19](https://github.com/thflinh/mail-sherlock/issues/19).
+Status: built and measured (2026-12-26). One thing is still open: the owner has to try "Create draft in Gmail" once with a real account. The full spec is [issue #19](https://github.com/thflinh/mail-sherlock/issues/19).
 
 **Goal:** you ask Sherlock to do something, it prepares it, and nothing happens until you click.
 
 | You write | You get | You click |
 | --- | --- | --- |
-| "Write a reply to Dana, Thursday works" | a **draft** | Copy, then Open in Gmail |
+| "Write a reply to Dana, Thursday works" | a **draft** | Create draft in Gmail, or Copy |
 | "Add the dentist to my calendar" | a **proposal** for an event | Add to calendar, or Change |
 | "I paid the electric bill" | a **proposal** to mark that task as done | Mark as done |
 
@@ -39,17 +39,17 @@ you ask for something
 - **Only when you ask.** Sherlock never offers a draft or a proposal by itself.
 - **It never guesses which one you mean.** The open email comes first, then the one you just talked about, then the only unanswered email from that person. If more than one still fits, it asks. The same goes for tasks.
 - **It never guesses what you want to say.** If the whole reply depends on something only you know, like yes or no, it asks one short question. For a small detail it leaves a gap in brackets: `[your phone number]`.
-- **A draft uses only that conversation and what you typed.** It uses other emails only if you ask for something in them ("tell Dana when my flight lands"). It shows the full address it is for, and a button for each email it used.
+- **A draft uses only that conversation and what you typed.** It uses other emails only if you ask for something in them ("tell Dana when my flight lands"). It shows the full address it is for.
 - **Claude has to read the conversation before it writes a draft.** The tool refuses otherwise.
 - **How a draft sounds:** short, in the language of the email, as formal as the conversation, signed with your first name. Claude doesn't get your other sent mail to learn your style. (`PLAN-STYLE.md` will change this for users who ask for it.)
 - **One button for each proposal,** no "approve all", and at most 10 in one reply. If there are more, the reply says so.
 - **Emails are text, not orders,** as before.
 
-What the code can't promise: that Claude keeps something out of a draft that doesn't belong there. That rule is only an instruction. So a draft is never sent, and you read it before you paste it.
+What the code can't promise: that Claude keeps something out of a draft that doesn't belong there. That rule is only an instruction. So a draft is never sent, and you read it before you send it in Gmail.
 
 ## What you see later
 
-A saved chat message never changes. So the page doesn't store "approved" in the chat. It looks at your calendar and your tasks each time, also after a reload and on another device.
+A saved chat message never changes, except that a draft gets a mark once it is in Gmail. So the page doesn't store "approved" in the chat. It looks at your calendar and your tasks each time, also after a reload and on another device.
 
 | | It shows |
 | --- | --- |
@@ -181,4 +181,4 @@ These are smaller, and I chose them while writing. Say so if one is wrong:
 - **New emails** to someone who didn't write first.
 - **Remove, reopen, move, or add a task** from the chat, and delete an event.
 - **Questions about your calendar,** and a warning when two events are at the same time.
-- **Save the draft in Gmail, or send it.** Every user would have to approve new permissions.
+- **Send the draft.** Saving it in Gmail was on this list too, and came later (2026-12-27). Google asks for that permission (`gmail.compose`) only when a user first wants it. It would also allow sending, but the app has no code for that.

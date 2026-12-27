@@ -154,6 +154,7 @@ def test_an_owner_id_is_not_a_way_in(db, sign_in):
     ("DELETE", "/auth/account", None),
     ("PUT", "/style", {"note": "Short."}),
     ("POST", "/style/learn", None),
+    ("POST", "/drafts", {"id": "1", "account": ALICE, "email_id": "1", "text": "x"}),
 ])
 def test_signed_out_browsers_get_401_and_no_session(db, method, path, body):
     response = TestClient(main.app).request(method, path, json=body)

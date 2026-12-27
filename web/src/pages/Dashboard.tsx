@@ -52,6 +52,7 @@ export default function Dashboard() {
   const [taskStates, setTaskStates] = useState<Saved["tasks"]>(null);
   const [showAddEventModal, setShowAddEventModal] = useState(false);
   const [proposedEvent, setProposedEvent] = useState<NewEvent | null>(null); // open in the form, from the chat
+  const [inGmail, setInGmail] = useState<string[]>([]); // drafts from the chat
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
   function openView(view: View, style = false) {
@@ -172,6 +173,8 @@ export default function Dashboard() {
     tasks: taskStates,
     reload: () => Promise.all([loadTaskStates(), loadCalendarEvents()]),
     openForm: setProposedEvent,
+    inGmail,
+    addInGmail: (id) => setInGmail((ids) => [...ids, id]),
     openStyle: settings && !settings.styleNote ? () => openView("settings", true) : null,
   };
   const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true), saved });

@@ -27,7 +27,7 @@ def _by_user(email: dict, accounts: list[str]) -> bool:
     return any(address.lower() in map(str.lower, accounts) for _, address in _people(email["sender"]))
 
 
-def _recipient(email: dict, accounts: list[str]) -> str | None:
+def recipient(email: dict, accounts: list[str]) -> str | None:
     """Who a reply to this email goes to. The app looks it up, so no email can make Claude write to someone else."""
     if not _by_user(email, accounts):
         return email["sender"]
@@ -76,7 +76,7 @@ class ActionTools(MailTools):
                 return found
             if found not in used:
                 used.append(found)
-        to = _recipient(answered, accounts)
+        to = recipient(answered, accounts)
         if not to:
             return "The user wrote this email to nobody else, so there is no one to reply to."
         draft = {"id": str(uuid.uuid4()), "kind": "draft", "email_id": answered["id"], "stored": True, "to": to,

@@ -1,6 +1,7 @@
 """The one-time migration gives stored data to the right Google account, and never to someone else."""
 
 import asyncio
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -121,7 +122,7 @@ def test_people_who_signed_in_before_the_migration_keep_both(db, sign_in):
     assert asyncio.run(db["emails"].count_documents({"owner_session": owner})) == 4
     # The connection from signing in is newer than the one in the old document.
     account = asyncio.run(db["gmail_accounts"].find_one({"email": ALICE}))
-    assert account["token_json"] == '{"refresh_token": "alice@example.com-token"}'
+    assert json.loads(account["token_json"])["refresh_token"] == "alice@example.com-token"
 
 
 def test_connections_carry_over_without_signing_in(db):
