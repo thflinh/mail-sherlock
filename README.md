@@ -10,9 +10,9 @@
 ![Python 3.11+](https://img.shields.io/badge/python-3.11+-3d2a5c)
 ![Node 20+](https://img.shields.io/badge/node-20+-3d2a5c)
 
-<a href=".github/media/demo.mp4"><img src=".github/media/demo.webp" width="860" alt="Demo: the daily message, a question about bills with its answer, the email behind the answer, the Today view, and the calendar"></a>
+<a href=".github/media/demo.mp4"><img src=".github/media/demo.webp" width="860" alt="Demo: the daily message, a question about bills with its answer, the email behind the answer, the Today view, a draft in the user's own style that is saved in Gmail, a calendar proposal, and a message that an expected email has arrived"></a>
 
-<sub>A made-up mailbox with prepared replies. <a href=".github/media/demo.mp4">Full HD video (MP4, 33 seconds)</a></sub>
+<sub>A made-up mailbox with prepared replies. <a href=".github/media/demo.mp4">Full HD video (MP4, 54 seconds)</a></sub>
 
 </div>
 
