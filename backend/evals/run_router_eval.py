@@ -6,7 +6,7 @@ Run from backend/:
     python -m evals.run_router_eval ... --before evals/results/<older name>.json
 
 Only the first call of the chat runs, where Claude says what kind of question it is. No email is sent.
-It uses the key in backend/.env and costs about $0.08 for all 233 questions. Every answer is added to the
+It uses the key in backend/.env and costs about $0.09 for all 233 questions. Every answer is added to the
 --answers file, and a question that is already in there isn't asked again. It stops at --max-cost.
 With --before, it also lists the questions that Claude understood differently in that older run.
 

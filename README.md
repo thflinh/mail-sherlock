@@ -22,6 +22,7 @@
 - **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
 - **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft, and a click saves it in the conversation in Gmail. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
+- **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab.
 - **Can write like you.** If you want, Sherlock learns how you write from emails you sent. It puts that in a short note, you read and change it, and new drafts follow it.
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
 - **Only reads, unless you want drafts in Gmail.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it.
@@ -46,11 +47,12 @@ flowchart TD
 ```
 
 - **Two paths.** A question about one fact needs one search, which is fast and cheap. Other questions go to an agent that can list, search, and read emails, read a whole conversation, and get your tasks, in up to 8 rounds.
-- **Only a click changes data.** For a draft or a proposal, the agent gets 3 more tools. They save nothing: the page shows what they prepared, and the button saves it. [Why it works like this](docs/adr/0001-only-a-click-changes-data.md).
+- **Only a click changes data.** For a draft or a proposal, the agent gets 6 more tools. They save nothing: the page shows what they prepared, and the button saves it. [Why it works like this](docs/adr/0001-only-a-click-changes-data.md).
 - **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
 - **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
 - **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
 - **Tasks** are found after each sync. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date.
+- **Emails you're waiting for** are looked for after each sync too. Claude compares the start of each new email with what you described, and the app writes the message. This runs only while you're waiting for something.
 
 | Part | Built with |
 | --- | --- |
@@ -59,7 +61,7 @@ flowchart TD
 | Database | MongoDB 7 |
 | Web page | React 18, TypeScript, Vite, plain CSS |
 
-[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), [PLAN-ACTIONS.md](PLAN-ACTIONS.md), and [PLAN-STYLE.md](PLAN-STYLE.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
+[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), [PLAN-ACTIONS.md](PLAN-ACTIONS.md), [PLAN-STYLE.md](PLAN-STYLE.md), and [PLAN-WATCH.md](PLAN-WATCH.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
 
 ## How good are the answers?
 
@@ -69,16 +71,19 @@ Tested in December 2026 with real Claude calls on a made-up mailbox:
 | --- | --- |
 | Everyday questions: lists, counts, summaries, several emails | 48 of 52 right |
 | Questions about a fact or a topic, and follow-ups | 156 of 161 right |
-| Drafts and proposals | 17 of 20 right |
+| Drafts and proposals | 19 of 20 right |
 | Drafts with a style note that sound more like the user, picked blind by a person | 6 of 7 |
 | Tasks found | 52 of 52 |
 | Appointments found | 20 of 22 |
 | Dates of tasks and appointments | 69 of 72 right |
 | Tasks and appointments shown by mistake | 2 of 75 |
+| Emails the user waits for that were noticed | 25 of 25 |
+| Other emails that caused a message about it | 2 of 69 |
+| Asking Sherlock to watch for an email, and when it offers that | 32 of 32 right |
 
-These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails. For drafts and proposals it is stricter: in two of the three misses, the draft was right. In the third, Sherlock picked a task where it should have asked which one.
+These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails. The one miss in drafts and proposals is a draft in Spanish, the language of the request, to someone who writes in English.
 
-The 213 questions cost $0.24 together, about $0.001 each. A draft or a proposal costs about $0.003. Finding tasks costs around $0.10 per user per month for 500 emails.
+The 213 questions cost $0.24 together, about $0.001 each. A draft or a proposal costs about $0.003. Finding tasks costs around $0.10 per user per month for 500 emails, and looking for an email you're waiting for about $0.06.
 
 ## Development
 
@@ -102,12 +107,13 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | --- | --- | --- |
 | `python -m evals.run_retrieval_eval` | Search, without Claude | free |
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
-| `python -m evals.run_router_eval` | The choice between the two paths | about $0.08 |
+| `python -m evals.run_router_eval` | The choice between the two paths | about $0.09 |
 | `python -m evals.run_task_eval` | Finding tasks | about $0.10 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
+| `python -m evals.run_watch_eval mail chat` | Emails you're waiting for | about $0.08 |
 
-The last five also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
+The last six also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
 
 ### Where things are
 
@@ -120,6 +126,7 @@ backend/
   search.py           search, with the ranking in retrieval.py
   chunk_index.py      chunks and vectors
   tasks.py, daily.py  the Today view and the daily message
+  watches.py          the emails a user is waiting for; watch_mail.py looks for them in new mail
   style.py            the note about how the user writes, for drafts
   gmail_draft.py      saves a draft in Gmail when the user clicks
   reader.py           shows an email as clean text
@@ -144,7 +151,7 @@ While the Google project is in **Testing**, only the accounts under **Test users
 ## Privacy and security
 
 - **What is stored:** a copy of the last 14 days of mail, without attached files. MongoDB deletes each email 15 days after it was sent or received, and each chat message after 14 days.
-- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
+- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. While you're waiting for an email, the start of each new one. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
 - **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
 - **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can save or send anything. If you ask for a draft or a proposal, you see it before you use it. The page shows emails as plain text, without scripts or remote images.
 - **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.

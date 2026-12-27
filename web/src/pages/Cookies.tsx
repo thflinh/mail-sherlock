@@ -11,6 +11,7 @@ const SECTIONS: Section[] = [
           [<code>ms_login_state</code>, "Makes sure that a sign-in is finished in the browser where it was started.", "10 minutes"],
           [<code>mailSherlockSignedInAs</code>, "Your Gmail address, in local storage. When you sign out in one tab, the other tabs notice it here.", "Until you sign out"],
           [<code>mailSherlockHideOnboard</code>, "Remembers that you don't want to see the “Getting started” window again, in local storage.", "Until you clear your browser's data"],
+          [<code>mailSherlockWatchTold</code>, "The time of the last news about an email you're waiting for, in local storage. It stops several tabs from showing the same notification.", "Until you clear your browser's data"],
         ]} />
       </>
     ),

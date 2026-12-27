@@ -65,6 +65,7 @@ export default function ChatPanel({ chat, showMessages, onSettings, openEmailId,
   // A reply about one email can be continued. With an email open, the buttons for it are at the question box.
   function followUps(m: Message) {
     if (m.daily) return m === newest && !startsFresh && examples;
+    if (m.watch) return null; // it has buttons of its own
     const emails = [...new Set((m.citations ?? []).map((c) => c.id))];
     const email = m.results?.find((r) => r.id === emails[0]);
     if (m !== newest || typing || openEmailId || emails.length !== 1 || !email) return null;
@@ -86,8 +87,8 @@ export default function ChatPanel({ chat, showMessages, onSettings, openEmailId,
               <Fragment key={m.id}>
                 {(i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
                 {m.role === "user" ? <p className="db-question">{m.content}</p> : (
-                  <div>
-                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+                  <div id={m.id}>
+                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} onAsk={sendMessage} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
                     {followUps(m)}
                   </div>
                 )}

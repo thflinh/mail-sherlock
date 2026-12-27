@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentMode, Citation, EmailResult } from "./types";
 import { apiFetch } from "./api/http";
 import { toLocalDateStr } from "./dates";
-import { asSeen, type Prepared, type Saved } from "./prepared";
+import { asSeen, type Prepared, type Saved, type WatchMessage } from "./prepared";
 
 // A look-up of the server: what it is doing, and how to say that afterwards.
 type Step = { text: string; done: string };
@@ -21,6 +21,7 @@ export type Message = {
   // Which emails this reply was about. The server's own format: the page only sends it back.
   context?: unknown;
   daily?: boolean; // the daily message, which Sherlock writes without a question
+  watch?: WatchMessage; // and a message about a watch, which it writes after a sync
   at: string;
   live?: boolean; // it came while the page was open, so it can be animated
   savedAt?: number; // when the server confirmed that it has it
@@ -29,8 +30,9 @@ export type Message = {
 // What Claude remembers of the chat: 3 questions and their replies. With 10 messages, more answers were wrong.
 const REMEMBERED = 6;
 
-// Claude needs a question before each reply, so it gets this one before the daily message. The chat doesn't show it.
+// Claude needs a question before each reply, so it gets one before a message that Sherlock wrote by itself. The chat doesn't show it.
 const DAILY_QUESTION = "What do I have to do?";
+const WATCH_QUESTION = "Has anything come that I'm waiting for?";
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -94,7 +96,7 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
   const [typing, setTyping] = useState(false);
   const [repliesEnded, setRepliesEnded] = useState(0);
   const [repliesSaved, setRepliesSaved] = useState(0); // or tried to
-  const [needsRefresh, setNeedsRefresh] = useState(false);
+  const [needsRefresh, setNeedsRefresh] = useState<false | "chat" | "daily">(false);
   const chatRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const loadRef = useRef<AbortController | null>(null);
@@ -107,7 +109,12 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
     loadRef.current = request;
     return apiFetch("/chat/history", { signal: request.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d: { messages: Message[] }) =>
+      .then((d: { messages: Message[] }) => {
+        // Show a new message about a watch, but not while the user reads something older.
+        const area = chatRef.current;
+        const newest = d.messages[d.messages.length - 1];
+        const atEnd = area && area.scrollHeight - area.scrollTop - area.clientHeight < 80;
+        if (loaded && atEnd && newest?.watch && !messages.some((m) => m.id === newest.id)) scrollToReply();
         setMessages((prev) => {
           const saved = new Set(d.messages.map((m) => m.id));
           return [
@@ -116,8 +123,8 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
             // The server didn't know these when it answered.
             ...prev.filter((m) => !saved.has(m.id) && !(m.savedAt && m.savedAt < started)),
           ];
-        }),
-      )
+        });
+      })
       .catch(() => {})
       .finally(() => {
         if (loadRef.current === request) setLoaded(true);
@@ -143,6 +150,10 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
   useEffect(() => {
     if (!needsRefresh || busy) return;
     setNeedsRefresh(false);
+    if (needsRefresh === "chat") {
+      load();
+      return;
+    }
     apiFetch("/chat/daily", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -183,7 +194,7 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
     const earlier = remembered(messages);
     const historyForApi = [
       ...earlier.flatMap((m) => [
-        ...(m.daily ? [{ role: "user" as const, content: DAILY_QUESTION }] : []),
+        ...(m.daily || m.watch ? [{ role: "user" as const, content: m.daily ? DAILY_QUESTION : WATCH_QUESTION }] : []),
         {
           role: m.role === "user" ? ("user" as const) : ("assistant" as const),
           content: m.role === "user" ? m.content : stripForApi(m.daily ? numbered(m.content) : m.content),
@@ -342,5 +353,10 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
     }
   }
 
-  return { messages, loaded, typing, chatRef, refresh: () => setNeedsRefresh(true), send, stop, clearChat };
+  return {
+    messages, loaded, typing, chatRef, send, stop, clearChat,
+    refresh: () => setNeedsRefresh("daily"),
+    // Only what is new. The daily message waits until the user is here, because this also runs in the background.
+    refreshMessages: () => setNeedsRefresh((now) => now || "chat"),
+  };
 }

@@ -58,7 +58,7 @@ kind: what the answer needs. Judge by what has to be looked up, not by how long 
 - "summary": what happened in a day or a longer time, or all the news on one subject ("What's new with my visa?").
 - "to_do": an open question about the user's own plans that doesn't say what it is about: what they have to do, what is due or planned in some time, or who still has to answer whom.
 - "several": everything of one kind, when each one comes in its own email, like orders, bills, or trips ("Which of my trips are paid?"), or something that has to be found first to look up the rest.
-- "action": not a question. The user tells Sherlock to write or change a reply to an email, to put something in their calendar, or that something on their list is over: they did it, or someone answered them ("Tell Dana I'll come", "Add my flight to my calendar", "I paid the rent", "Marcus called me back"). It stays an action if it isn't clear which email or task they mean. Also if they go on with something like that: they say yes to what Sherlock has just prepared, want it different, or answer what Sherlock asked about it ("yes, do it", "make it shorter", "the second one"). A question about these things has one of the kinds above ("Did I answer Dana?").
+- "action": not a question. The user tells Sherlock to write or change a reply to an email, to put something in their calendar, or that something on their list is over: they did it, or someone answered them ("Tell Dana I'll come", "Add my flight to my calendar", "I paid the rent", "Marcus called me back"). It stays an action if it isn't clear which email or task they mean. Also if they go on with something like that: they say yes to what Sherlock has just prepared, want it different, or answer what Sherlock asked about it ("yes, do it", "make it shorter", "the second one"). A question about these things has one of the kinds above ("Did I answer Dana?"). It is also an action if they want to be told when an email comes ("Tell me when Dana writes", "Tell me every time the bank emails me"), or if it is about what Sherlock is watching for ("What are you watching for?", "Stop watching for Amazon").
 - "unsure": it could be more than one of these.
 
 needs_clarification: true only when there is nothing to search for ("find that email", "what did they say?" with no conversation before it). Then write one short clarifying_question. Never ask because several emails could match or because there may be no such email: searching shows that.
@@ -124,6 +124,46 @@ async def understand_query_async(
     except Exception as exc:
         logger.warning("Claude understand_query_async failed (%s) — raw query fallback.", exc)
         return _fallback(user_query)
+
+
+_EXPECTED_SYSTEM = """A user asked Sherlock, their email assistant, a question, and nothing in their mail answers it. Say which email they seem to be waiting for, if a new email from someone else could still bring the answer.
+
+expected: that email in a few words, if they ask whether something has come, been sent to them, been decided, been answered, or is ready, or if they want to be told when it does: "Has Amazon invited me to an interview?" -> "interview invitation from Amazon", "Is my car ready?" -> "my car is ready", "Tell me when Dana sends the photos" -> "photos from Dana". Take it only from the question, in its language.
+
+null for everything else:
+- what the user did or wrote themselves ("Did I send the form back?")
+- what they look up in mail they should already have ("When does my lease end?", "Find the gym invoice")
+- things of the past that no new email will tell them ("Who came to the dinner last year?")"""
+
+
+class _Expected(BaseModel):
+    expected: str | None
+
+
+async def expected_email(question: str, watching: list[str]) -> str | None:
+    """The email that the user seems to be waiting for. `watching` is what their running watches are for, and if it is
+    one of those, this is its number, like W1.
+
+    It has a call of its own, only for an answer that found nothing. As one more field of Intent, it changed how Claude
+    understood other questions.
+    """
+    if not _client:
+        return None
+    system = _EXPECTED_SYSTEM
+    if watching:
+        system += ("\n\nSherlock is already watching for these emails. If the question is about one of them, expected is only its number, like W1.\n"
+                   + "\n".join(f"W{n}: {what}" for n, what in enumerate(watching, 1)))
+    try:
+        return parsed(await _client.messages.parse(
+            **SETTINGS,
+            max_tokens=1024,
+            system=system,
+            messages=[{"role": "user", "content": question}],
+            output_format=_Expected,
+        )).expected
+    except Exception as exc:
+        logger.warning("Claude expected_email failed (%s) — no offer.", exc)
+        return None
 
 
 async def rerank_async(user_query: str, candidates: list[dict], top_k: int = 5) -> list[dict]:

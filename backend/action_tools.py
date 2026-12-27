@@ -11,6 +11,7 @@ from datetime import UTC, date, datetime
 from email.utils import getaddresses
 
 import gmail
+import watches
 from mail_tools import MailTools
 from search import fetch_email_doc
 
@@ -42,6 +43,9 @@ class ActionTools(MailTools):
         super().__init__(*args, **kwargs)
         self.tasks: list[dict] = []  # the task with the number T1 is tasks[0]
         self.prepared: list[dict] = []
+        self.stops = False  # whether Claude has picked a watch to stop
+        self.watches: list[dict] = []  # the running watch with the number W1 is watches[0]
+        self.since = datetime.now(UTC)  # an email that comes during the look-ups is new for a watch
 
     def _task_number(self, item: dict) -> str:
         known = [t["id"] for t in self.tasks]
@@ -139,6 +143,60 @@ class ActionTools(MailTools):
                               "notes": (notes or "").strip() or None, **source},
                              "Add to calendar", f"{title}, {day:%a} {day} {time or ''}".rstrip())
 
+    async def get_watches(self, show: bool = False) -> str:
+        """Get what you are watching for: emails the user expects. The app looks for them in all new mail, and tells the user in the chat when one comes.
+
+        Args:
+            show: put them on the page, each with a button to stop it. Set it if the user asks what you are watching for
+        """
+        self.watches = await watches.running(self.db, self.session_id)
+        if not self.watches:
+            return "You aren't watching for anything."
+        if show and not self.stops:
+            for watch in self.watches:
+                self._add(watches.stop_item(watch))
+        note = ["The page shows them, each with the button \"Stop watching\". Write one sentence about them, and don't repeat what is in the list."] if show else []
+        return "\n".join([self._watch_lines(), *note])
+
+    async def propose_watch(self, what: str, every: bool = False) -> str:
+        """Prepare to watch for an email that the user expects. The page shows the user a button for it. After their click, the app looks for it in all new mail for up to 30 days, and tells them in the chat.
+
+        Args:
+            what: that email in 8 words at most, with who it is from and what it is about, as far as the user said it, like "interview invitation from Amazon" or "email from Dana"
+            every: the user wants to hear about every such email, not only the first
+        """
+        what = watches.described(what)
+        if not what:
+            return "Say in a few words which email the user expects."
+        if not every and not self.looked:
+            return "Look for it in the mail first. If it is already there, show it to the user, and don't prepare this."
+        if not self.watches:
+            self.watches = await watches.running(self.db, self.session_id)
+            if self.watches:
+                return (f"Not prepared yet, because you are already watching for these:\n{self._watch_lines()}\n"
+                        "If the user means one of them, tell them that it is already running. If not, call propose_watch again.")
+        if len(self.watches) >= watches.MOST:
+            return f"Not prepared: you are already watching for {watches.MOST} things, and that is the most. Tell the user to stop one of them first."
+        return self._propose(watches.start_item(what, every, self.since), "Tell me every time" if every else "Tell me when it arrives", what)
+
+    async def propose_stop(self, watch: str) -> str:
+        """Prepare to stop watching for something. The page shows the user a button for it.
+
+        Args:
+            watch: its number from get_watches, like W1
+        """
+        found = next((w for n, w in enumerate(self.watches, 1) if watch.strip().upper() == f"W{n}"), None)
+        if not found:
+            return "Give the number of a watch from get_watches, like W1."
+        if not self.stops:  # the user means this one, so the page doesn't need the others that get_watches put there
+            self.prepared = [p for p in self.prepared if p["kind"] != "stop"]
+        self.stops = True
+        return self._propose(watches.stop_item(found), "Stop watching", found["what"])
+
+    def _watch_lines(self) -> str:
+        return "\n".join(f"- W{n}: {w['what']}{' (every time)' if w['every'] else ''}, until {w['ends_at']:%a} {w['ends_at']:%Y-%m-%d}"
+                         for n, w in enumerate(self.watches, 1))
+
     async def _read_before(self, number: int) -> dict | str:
         """The email with this number, or why Claude can't use it: it has to have read it for this question."""
         if not self._is_known(number):
@@ -156,9 +214,16 @@ class ActionTools(MailTools):
         accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
         return bool(await fetch_email_doc(self.db, self.session_id, email_id, accounts))
 
+    def _add(self, proposal: dict) -> bool:
+        """Put it under the reply, unless it is there already. False if there is no room."""
+        if any(all(p.get(k) == v for k, v in proposal.items() if k not in ("id", "notes")) for p in self.prepared):
+            return True
+        if sum(p["kind"] != "draft" for p in self.prepared) >= PROPOSALS:
+            return False
+        self.prepared.append({"id": str(uuid.uuid4()), **proposal})
+        return True
+
     def _propose(self, proposal: dict, button: str, name: str) -> str:
-        if not any(all(p.get(k) == v for k, v in proposal.items() if k != "notes") for p in self.prepared):
-            if sum(p["kind"] != "draft" for p in self.prepared) >= PROPOSALS:
-                return f"Not prepared: there can be only {PROPOSALS} in one reply. Tell the user that there are more, and that they can ask for them next."
-            self.prepared.append({"id": str(uuid.uuid4()), **proposal})
+        if not self._add(proposal):
+            return f"Not prepared: there can be only {PROPOSALS} in one reply. Tell the user that there are more, and that they can ask for them next."
         return f"Prepared: {name}. The page shows it with the button \"{button}\". Nothing has changed until the user clicks it."

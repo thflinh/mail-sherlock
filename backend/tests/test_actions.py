@@ -37,15 +37,21 @@ class Chat(App):
         self.patch, self.folder, self.asked = monkeypatch, folder, 0
 
     def ask(self, browser, question: str, *script: list[dict], kind: str = "action", mode: str = "answer", stop_reason: str = "end_turn",
-            earlier=(), **request) -> dict:
+            earlier=(), expected: str | None = None, **request) -> dict:
         """What the page gets, and the fake Claude. `earlier` are the messages before, as the page sends them."""
         async def understand(asked, history=None, today=None):
             self.understood = history
             return {**agent_search._fallback(asked), "mode": mode, "kind": kind}
 
+        async def expect(asked, watching):
+            self.watching = watching
+            return expected
+
+        self.watching = None  # until the chat asks which email the user expects
         self.asked += 1
         claude = FakeClaude(*script, stop_reason=stop_reason)
         self.patch.setattr("chat.understand_query_async", understand)
+        self.patch.setattr("chat.expected_email", expect)
         self.patch.setattr(mail_agent, "_client", SavedAnswers(claude, self.folder / f"{self.asked}.jsonl", max_cost=1))
         response = browser.post("/chat", json={"messages": [*earlier, {"role": "user", "content": question}],
                                                "utc_offset": NEW_YORK, **request})

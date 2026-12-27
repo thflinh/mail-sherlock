@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal, Optional
 import html
@@ -20,6 +20,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError as GmailHttpError
 import asyncio
 import concurrent.futures
+import functools
 import logging
 import time
 from datetime import datetime, timedelta, timezone
@@ -34,6 +35,7 @@ import gmail
 import gmail_draft
 import search
 import style
+import watches
 from chat import ChatRequest, chat_stream
 from daily import write_message
 from mail_agent import count_question
@@ -41,6 +43,7 @@ from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from tasks import check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_open
+from watch_mail import compare_new_mail
 
 logger = logging.getLogger(__name__)
 
@@ -248,7 +251,9 @@ async def _store_emails(db, session_id: str, emails: list[dict]) -> None:
     """Save emails and their chunks."""
     if not emails:
         return
-    ops = [UpdateOne({"id": e["id"], "owner_session": session_id}, {"$set": e}, upsert=True) for e in emails]
+    # Watches look only at mail that came after them, so each email keeps the time when the app first had it.
+    first = {"$setOnInsert": {"stored_at": datetime.now(timezone.utc)}}
+    ops = [UpdateOne({"id": e["id"], "owner_session": session_id}, {"$set": e, **first}, upsert=True) for e in emails]
     await db["emails"].bulk_write(ops, ordered=False)
     await rebuild_chunks_for_emails(db, emails)
     # Last, so the next sync indexes these again if anything above fails or the server stops.
@@ -345,7 +350,7 @@ async def _sync_window(db, account: dict) -> int:
 
     for start in range(0, len(outdated), SYNC_BATCH):
         ids = outdated[start : start + SYNC_BATCH]
-        docs = await db["emails"].find({**mine, "id": {"$in": ids}}, {"_id": 0}).to_list(length=None)
+        docs = await db["emails"].find({**mine, "id": {"$in": ids}}, {"_id": 0, "stored_at": 0}).to_list(length=None)
         await _store_emails(db, session_id, docs)
 
     logger.info("Synced %s: %d new, %d failed, %d removed, %d indexed again",
@@ -363,6 +368,11 @@ async def sync_account(db, email: str, session_id: str) -> None:
         failed = await _sync_window(db, account)
         result = {"last_sync_at": int(time.time()), "sync_failed": failed, "sync_problem": None}
         account = await db["gmail_accounts"].find_one(mine)  # the user can turn this on or off during the sync
+        if account:
+            try:
+                await compare_new_mail(db, account, functools.partial(_add_to_chat, db, session_id))
+            except Exception as exc:  # the next sync compares the same mail again
+                logger.warning("Watches failed for %s: %r", email, exc)
         if account and account.get("tasks_on"):
             await check_new_mail(db, account)
     except Exception as exc:
@@ -370,6 +380,7 @@ async def sync_account(db, email: str, session_id: str) -> None:
         result = {"sync_problem": _sync_problem(exc)}
     if not (await db["gmail_accounts"].update_one(mine, {"$set": result})).matched_count:
         await _delete_mail(db, session_id)  # the user deleted their data during this sync
+        await db["chat_messages"].delete_many({"owner_session": session_id})  # a message about a watch
 
 
 # The running sync of each user, by owner ID. Two at once would download and index the same mail twice.
@@ -484,6 +495,7 @@ async def lifespan(app: FastAPI):
     await _start_mail_retention(db)
     await _ensure_email_index(db)
     await ensure_task_indexes(db)
+    await watches.ensure_watch_indexes(db)
     asyncio.get_event_loop().run_in_executor(None, warmup)  # warm up embedding model
     task = asyncio.create_task(_background_sync_loop())
     yield
@@ -544,6 +556,8 @@ async def app_status(request: Request, response: Response):
         "tasksOn": account.get("tasks_on", False),
         "dailyMessage": account.get("daily_message", DAILY_SETTING),
         "styleNote": account.get("style_note", ""),
+        "watching": bool(await watches.running(db, session_id)) if account else False,
+        "watchNews": account.get("watch_news"),
     }
 
 
@@ -583,6 +597,7 @@ async def delete_account(request: Request, response: Response):
         await asyncio.get_running_loop().run_in_executor(None, _revoke_google_access, row)
     await _delete_mail(db, session_id)
     await db["events"].delete_many({"owner_session": session_id})
+    await db["watches"].delete_many({"owner_session": session_id})
     await db["chat_messages"].delete_many({"owner_session": session_id})
     await db["chat_history"].delete_one({"_id": session_id})  # chats from before there was only one
     await db["settings"].delete_one({"_id": f"active_account:{session_id}"})
@@ -1005,6 +1020,47 @@ async def get_daily_message(req: DailyRequest, request: Request):
         return nothing
     await _add_to_chat(db, session_id, [message])
     return {"wait": False, "message": message}
+
+
+class WatchCreate(BaseModel):
+    """The proposal from the chat, as the user approved it."""
+
+    proposal_id: Annotated[str, StringConstraints(min_length=1, max_length=100)]
+    what: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=watches.WHAT_CHARS)]
+    every: bool = False
+    since: AwareDatetime
+
+
+class WatchChange(BaseModel):
+    running: bool
+
+
+@app.get("/watches")
+async def get_watches(request: Request):
+    """What the user is waiting for. The chat needs the ended ones too, because its buttons show how things are now."""
+    session_id = await _resolve_session(request)
+    return {"watches": await watches.list_all(get_db(), session_id)}
+
+
+@app.post("/watches")
+async def start_watch(watch: WatchCreate, request: Request):
+    session_id = await _resolve_session(request)
+    started = await watches.start(get_db(), session_id, watch.proposal_id, watches.described(watch.what), watch.every, watch.since)
+    return {"problem": None if started else "limit"}
+
+
+@app.patch("/watches/{watch_id}")
+async def change_watch(watch_id: str, change: WatchChange, request: Request):
+    """Stop a watch, or let one that has ended go on."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    watch = await db["watches"].find_one({"_id": watch_id, "owner_session": session_id})
+    if not watch:
+        raise HTTPException(status_code=404, detail="This watch no longer exists.")
+    if change.running:
+        return {"problem": None if await watches.go_on(db, session_id, watch) else "limit"}
+    await watches.end(db, watch, "stopped")
+    return {"problem": None}
 
 
 class StyleNote(BaseModel):

@@ -2,7 +2,7 @@
 
 Sherlock can prepare a calendar event or mark a task as done, but Claude has no tool that saves anything. Its tools only describe the change, the page shows it as a proposal, and the user's click sends it to the same addresses that the Today view uses. Anyone can send the user an email with orders for an AI, so a tool that writes would let a stranger try to change the user's data.
 
-This is about the chat. Task finding, which the user turns on, still saves and closes tasks by itself after a sync.
+This is about the chat. Task finding, which the user turns on, still saves and closes tasks by itself after a sync. A watch, which the user also starts, ends by itself after a sync in the same way. An email could trick it into ending, so the message about it is always shown and has a button to go on.
 
 ## Considered options
 

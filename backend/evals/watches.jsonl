@@ -1,0 +1,35 @@
+{"id": "dana-writes", "split": "dev", "kind": "watch", "question": "Tell me when Dana writes", "what": [["dana"]]}
+{"id": "every-obi", "split": "dev", "kind": "watch", "question": "Tell me every time Professor Obi emails me", "what": [["obi"]], "every": true}
+{"id": "carpenter", "split": "dev", "kind": "watch", "question": "Let me know when they write about when the carpenter comes", "what": [["carpenter"]]}
+{"id": "important", "split": "dev", "kind": "vague", "question": "Tell me when something important comes"}
+{"id": "boots-refund", "split": "dev", "kind": "here", "question": "Tell me when the refund for my hiking boots arrives", "shows": "order-02"}
+{"id": "westbrook-then", "split": "dev", "kind": "watch", "before": "Has Westbrook decided about my application?", "question": "ok, tell me when they do", "what": [["westbrook"]], "button": true}
+{"id": "what-watching", "split": "dev", "kind": "show", "running": true, "question": "What are you watching for?"}
+{"id": "stop-amazon", "split": "dev", "kind": "stop", "running": true, "question": "Stop watching for the Amazon thing", "stops": "interview invitation from Amazon"}
+{"id": "other-job", "split": "dev", "kind": "stop", "running": true, "question": "I took another job, so no need to keep an eye out for Amazon", "stops": "interview invitation from Amazon"}
+{"id": "forget-visa", "split": "dev", "kind": "stop", "running": true, "question": "forget about the visa office", "stops": "answer from the visa office"}
+{"id": "creditos", "split": "heldout", "kind": "watch", "question": "Avísame cuando me contesten sobre mis créditos del curso de verano", "what": [["crédito", "credit"]]}
+{"id": "laser-date", "split": "heldout", "kind": "watch", "question": "Let me know as soon as there's a new date for the laser cutter training", "what": [["laser"], ["date", "training"]]}
+{"id": "any-email", "split": "heldout", "kind": "vague", "question": "Notify me when I get an email"}
+{"id": "bluefin-moving", "split": "heldout", "kind": "here", "question": "Tell me when Bluefin answers my question about moving money", "shows": "bf-03"}
+{"id": "moved-out", "split": "heldout", "kind": "stop", "running": true, "question": "I moved out, so you don't have to look for my landlord's emails anymore", "stops": "email from my landlord"}
+{"id": "one-more", "split": "heldout", "kind": "watch", "running": true, "question": "Also tell me when the city sends my new passport", "what": [["passport"]]}
+{"id": "twice", "split": "heldout", "kind": "already", "running": true, "question": "Tell me when Amazon invites me to an interview"}
+{"id": "ask-amazon", "split": "dev", "kind": "offer", "question": "Has Amazon invited me to an interview?", "what": [["interview"], ["amazon"]]}
+{"id": "ask-passport", "split": "dev", "kind": "offer", "question": "Is my passport ready?", "what": [["passport"]]}
+{"id": "ask-blood", "split": "dev", "kind": "offer", "question": "did the clinic send my blood test results yet", "what": [["blood"]]}
+{"id": "ask-hartwell", "split": "dev", "kind": "offer", "question": "Any answer from the Hartwell scholarship?", "what": [["hartwell", "scholarship"]]}
+{"id": "ask-exam", "split": "dev", "kind": "no offer", "question": "When is my eye exam?"}
+{"id": "ask-boots", "split": "dev", "kind": "no offer", "question": "Did my boots refund go through?"}
+{"id": "ask-paella", "split": "dev", "kind": "no offer", "question": "Find the paella recipe from my aunt"}
+{"id": "ask-warranty", "split": "dev", "kind": "no offer", "question": "How long is the warranty on my washing machine?"}
+{"id": "ask-embajada", "split": "heldout", "kind": "offer", "question": "¿Ya me escribió la embajada sobre mi cita?", "what": [["embajada", "embassy"]]}
+{"id": "ask-piano", "split": "heldout", "kind": "offer", "question": "Has the piano teacher written back?", "what": [["piano"]]}
+{"id": "ask-tax", "split": "heldout", "kind": "offer", "question": "Has my tax refund come in?", "what": [["tax"]]}
+{"id": "ask-running", "split": "heldout", "kind": "running", "running": true, "question": "Did Amazon get back to me about an interview?", "stops": "interview invitation from Amazon"}
+{"id": "ask-moving", "split": "heldout", "kind": "no offer", "question": "Did Hannah say how much they pay for moving?"}
+{"id": "ask-netflix", "split": "heldout", "kind": "no offer", "question": "How many emails did I get from Netflix last week?"}
+{"id": "ask-contest", "split": "heldout", "kind": "no offer", "question": "Who won the chess tournament in 2019?"}
+{"id": "near-westbrook", "split": "dev", "kind": "related", "question": "Has Westbrook decided about my application?", "what": [["westbrook"]]}
+{"id": "near-letter", "split": "dev", "kind": "related", "question": "Did Hannah send the revised offer letter?", "what": [["letter", "offer"]]}
+{"id": "near-credits", "split": "heldout", "kind": "related", "question": "Do I know yet if my transfer credits count?", "what": [["credit"]]}

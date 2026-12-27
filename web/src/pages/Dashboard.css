@@ -485,7 +485,8 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-slip { margin-top: 12px; padding: 12px 14px; border: 1.5px solid var(--accent); border-radius: 16px; background: var(--bg); font-family: "Plus Jakarta Sans", system-ui, sans-serif; font-size: 14px; line-height: 1.5; color: var(--text2); }
 .db-slip-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 14px; }
 .db-slip-top strong { flex: 1 1 200px; min-width: 0; font-size: 15.5px; line-height: 1.4; }
-.db-slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; min-height: 32px; }
+.db-slip-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 10px; min-height: 32px; font-family: "Plus Jakarta Sans", system-ui, sans-serif; }
+.db-slip.watch strong::first-letter { text-transform: uppercase; }
 .db-slip-buttons > * { font-size: 13.5px; font-weight: 600; line-height: 1.5; }
 .db-slip .notes { white-space: pre-line; }
 .db-slip .to { overflow-wrap: anywhere; color: var(--muted); }
@@ -504,7 +505,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-slip.approved .state { color: var(--ink); }
 .db-slip .style { margin-top: 6px; padding: 4px 0; border: none; background: transparent; color: var(--muted); font-size: 13px; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-slip .style:hover { color: var(--ink); }
-.db-slip .problem { margin-top: 6px; color: #a32d2d; font-weight: 600; }
+:is(.db-slip, .db-slip-buttons) .problem { margin-top: 6px; color: #a32d2d; font-weight: 600; }
 .db-slip .ask { margin-top: 6px; }
 .db-slip :is(.problem, .ask) a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 

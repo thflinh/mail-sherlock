@@ -4,6 +4,7 @@ import { deleteEvent, getEvents, type CalendarEvent, type NewEvent } from "../ap
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
 import { getTasks } from "../api/tasks";
+import { getWatches, type Watch } from "../api/watches";
 import ChatPanel from "../components/ChatPanel";
 import EmailPanel from "../components/EmailPanel";
 import EventForm from "../components/EventForm";
@@ -13,6 +14,7 @@ import SettingsPanel, { type Settings } from "../components/SettingsPanel";
 import TodayPanel from "../components/TodayPanel";
 import ViewButtons, { type View } from "../components/ViewButtons";
 import { parseLocalDate } from "../dates";
+import { notify, type WatchNews } from "../notify";
 import type { Saved } from "../prepared";
 import { initials, useChat } from "../useChat";
 
@@ -50,6 +52,10 @@ export default function Dashboard() {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [taskStates, setTaskStates] = useState<Saved["tasks"]>(null);
+  const [watches, setWatches] = useState<Watch[] | null>(null);
+  const [isWatching, setIsWatching] = useState(false); // the server says that one is running, maybe from another device
+  const newsAtRef = useRef<string | null | undefined>(undefined); // of the last message about a watch. Undefined until the first answer
+  const [jumpTo, setJumpTo] = useState<string | null>(null); // a message, after a click on the notification about it
   const [showAddEventModal, setShowAddEventModal] = useState(false);
   const [proposedEvent, setProposedEvent] = useState<NewEvent | null>(null); // open in the form, from the chat
   const [inGmail, setInGmail] = useState<string[]>([]); // drafts from the chat
@@ -74,6 +80,8 @@ export default function Dashboard() {
     tasksOn: boolean;
     dailyMessage: Settings["daily"];
     styleNote: string;
+    watching: boolean;
+    watchNews: WatchNews | null;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -94,6 +102,15 @@ export default function Dashboard() {
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
     setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote });
+    setIsWatching(d.watching);
+    const newsAt = d.watchNews?.at ?? null;
+    if (d.watchNews && newsAtRef.current !== undefined && newsAtRef.current !== newsAt) {
+      const { id } = d.watchNews;
+      chat.refreshMessages();
+      loadWatches();
+      notify(d.watchNews, () => { openView("chat"); setJumpTo(id); });
+    }
+    newsAtRef.current = newsAt;
     return true;
   }
 
@@ -167,11 +184,20 @@ export default function Dashboard() {
     }
   }
 
+  async function loadWatches() {
+    try {
+      setWatches(await getWatches());
+    } catch {
+      // What the page knows can still be right.
+    }
+  }
+
   const primaryEmail = gmailEmail;
   const saved: Saved = {
     events: calendarEvents,
     tasks: taskStates,
-    reload: () => Promise.all([loadTaskStates(), loadCalendarEvents()]),
+    watches,
+    reload: () => Promise.all([loadTaskStates(), loadCalendarEvents(), loadWatches()]),
     openForm: setProposedEvent,
     inGmail,
     addInGmail: (id) => setInGmail((ids) => [...ids, id]),
@@ -180,7 +206,7 @@ export default function Dashboard() {
   const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true), saved });
 
   // The proposals in the chat show how things are now. That can change in the Today view, on another device, and in a sync.
-  const hasProposals = chat.messages.some((m) => m.prepared?.some((p) => p.kind !== "draft"));
+  const hasProposals = chat.messages.some((m) => m.watch || m.prepared?.some((p) => p.kind !== "draft"));
   useEffect(() => {
     if (!hasProposals || chat.typing || mainView !== "chat") return;
     const reload = () => { if (document.visibilityState === "visible") saved.reload(); };
@@ -188,6 +214,21 @@ export default function Dashboard() {
     document.addEventListener("visibilitychange", reload);
     return () => document.removeEventListener("visibilitychange", reload);
   }, [hasProposals, chat.typing, mainView, lastSyncedAt?.getTime()]);
+
+  // While Sherlock is watching for an email, the page asks about once a minute if it has come, also in the background.
+  const watching = isWatching || !!watches?.some((w) => w.status === "running");
+  useEffect(() => {
+    if (!watching) return;
+    const timer = setInterval(loadStatus, 60_000);
+    return () => clearInterval(timer);
+  }, [watching]);
+
+  useEffect(() => {
+    const message = jumpTo && mainView === "chat" && document.getElementById(jumpTo);
+    if (!message) return;
+    message.scrollIntoView({ block: "start" });
+    setJumpTo(null);
+  }, [jumpTo, mainView, chat.messages]);
 
   // If the daily message was turned on in the settings, today's is there when the user goes back to the chat.
   useEffect(() => {
@@ -223,14 +264,14 @@ export default function Dashboard() {
   }
 
   async function handleClearChat() {
-    if (!window.confirm("Delete all messages in this chat, on all your devices?\n\nYour emails and tasks stay. This can't be undone.")) return;
+    if (!window.confirm("Delete all messages in this chat, on all your devices?\n\nYour emails and tasks stay, and Sherlock goes on watching for the emails you're waiting for. This can't be undone.")) return;
     await chat.clearChat().then(() => openView("chat"), () => window.alert("Couldn't clear the chat. Please try again."));
   }
 
   async function handleDeleteMyData() {
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
-      "This deletes your synced emails, tasks, chat, calendar events, and style note from Mail Sherlock, and signs you out everywhere. " +
+      "This deletes your synced emails, tasks, chat, calendar events, style note, and the emails you're waiting for from Mail Sherlock, and signs you out everywhere. " +
       "Your emails in Gmail are not affected. This can't be undone.";
     if (!window.confirm(question)) return;
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));

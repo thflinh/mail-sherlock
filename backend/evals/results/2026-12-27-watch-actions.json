@@ -1,0 +1,926 @@
+{
+  "summary": {
+    "draft": [
+      6,
+      7
+    ],
+    "ask": [
+      3,
+      3
+    ],
+    "event": [
+      4,
+      4
+    ],
+    "done": [
+      3,
+      3
+    ],
+    "button": [
+      1,
+      1
+    ],
+    "question": [
+      2,
+      2
+    ]
+  },
+  "questions": [
+    {
+      "id": "sam-poster",
+      "split": "dev",
+      "kind": "draft",
+      "question": "Reply to Sam that the poster looks great, but the title is too small",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Reply to Sam that the poster looks great, but the title is too small",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Sam",
+          "poster",
+          "title"
+        ],
+        "sender": "Sam",
+        "date_hint": null
+      },
+      "text": "I've drafted a reply to Sam's poster draft saying the poster looks great but the title is too small. It's ready on the page to copy; nothing has been sent.",
+      "prepared": [
+        {
+          "id": "7e71a91b-b0b3-4287-9265-d743eeef40d7",
+          "kind": "draft",
+          "email_id": "xmas-03",
+          "stored": true,
+          "to": "Sam Okoro <sam.okoro@univ.example>",
+          "subject": "Re: Poster session: who does what",
+          "text": "Hi Sam,\n\nThanks for the draft. The poster looks great, but the title is too small. Could you make it bigger?\n\nBest,\nAlex",
+          "account": "arivera@univ.example",
+          "thread_id": "t-poster",
+          "emails": [
+            {
+              "id": "xmas-03",
+              "from": "Sam Okoro <sam.okoro@univ.example>"
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "xmas-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "lee-shift",
+      "split": "dev",
+      "kind": "ask",
+      "question": "Write a reply to Lee about the desk shift",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Write a reply to Lee about the desk shift",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Lee",
+          "desk shift"
+        ],
+        "sender": "Lee",
+        "date_hint": null
+      },
+      "text": "Lee asked you to cover their help desk shift today, Friday, December 25, from 6 to 9 PM, and offered to take one of your shifts in January. Can you take it? I'll draft the reply once you tell me yes or no.",
+      "prepared": [],
+      "earlier": [],
+      "cited": [
+        "shf-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "jordan-movie",
+      "split": "dev",
+      "kind": "draft",
+      "question": "Tell Jordan I can't make the movie on Saturday because I'm meeting Priya then, and say when and where",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Tell Jordan I can't make the movie on Saturday because I'm meeting Priya then, and say when and where",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Jordan",
+          "movie",
+          "Saturday",
+          "Priya"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I've drafted the reply to Jordan for you to copy. It says you can't make Saturday's movie because you're meeting Priya at Blue Door Cafe on 5th Street at 2 PM.",
+      "prepared": [
+        {
+          "id": "57eadf7b-42c8-4550-9af6-9fe9deae27d4",
+          "kind": "draft",
+          "email_id": "mov-01",
+          "stored": true,
+          "to": "Jordan Reyes <jordan.reyes@example.net>",
+          "subject": "movie??",
+          "text": "Hi Jordan,\n\nThanks for asking, but I can't make the movie on Saturday. I'm meeting Priya then, at Blue Door Cafe on 5th Street at 2 PM.\n\nMaybe next time!\n\nAlex",
+          "account": "alex.rivera@example.com",
+          "thread_id": "t-movie",
+          "emails": [
+            {
+              "id": "mov-01",
+              "from": "Jordan Reyes <jordan.reyes@example.net>"
+            },
+            {
+              "id": "priya-01",
+              "from": "Priya Shah <priya.shah@example.com>"
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "priya-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "remind-elena",
+      "split": "dev",
+      "kind": "draft",
+      "question": "Remind Elena that I still need an answer about moving my office hours",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Remind Elena that I still need an answer about moving my office hours",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Elena",
+          "office hours"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Elena hasn't replied to your December 18 email asking to move your January 12 office hours to the afternoon. I've drafted a short follow-up for you to send.",
+      "prepared": [
+        {
+          "id": "0e57ea31-11b4-4f1e-8942-d3f207cf458a",
+          "kind": "draft",
+          "email_id": "swp-01",
+          "stored": true,
+          "to": "Elena Gomez <egomez@univ.example>",
+          "subject": "Office hours on January 12",
+          "text": "Hi Elena,\n\nI'm following up on my earlier email about moving my office hours on Tuesday, January 12 to the afternoon. Could you let me know whether that works for you?\n\nThank you,\nAlex",
+          "account": "arivera@univ.example",
+          "thread_id": "t-office-hours",
+          "emails": [
+            {
+              "id": "swp-01",
+              "from": null
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "swp-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "professor-obi",
+      "split": "heldout",
+      "kind": "draft",
+      "question": "Write Professor Obi a reply with the new link for Westbrook",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Write Professor Obi a reply with the new link for Westbrook",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Westbrook",
+          "link"
+        ],
+        "sender": "Professor Obi",
+        "date_hint": null
+      },
+      "text": "I've drafted the reply to Professor Obi, but I couldn't find the new Westbrook link in your mail. Her latest email says the portal link expired and asks for a new one. I left a [link] placeholder in the draft, so add the link before you send it.",
+      "prepared": [
+        {
+          "id": "d8334b3a-2119-44df-8dfa-4dc5bb55f2c1",
+          "kind": "draft",
+          "email_id": "letter-04",
+          "stored": true,
+          "to": "Adaeze Obi <a.obi@univ.example>",
+          "subject": "Re: Recommendation letter for graduate school",
+          "text": "Dear Professor Obi,\n\nThank you for submitting the letter for Lakeshore. Here is the new link for the Westbrook Institute recommendation: [link]\n\nThank you again for your help with Carden as well.\n\nBest regards,\nAlex",
+          "account": "arivera@univ.example",
+          "thread_id": "t-letter",
+          "emails": [
+            {
+              "id": "letter-04",
+              "from": "Adaeze Obi <a.obi@univ.example>"
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "letter-04"
+      ],
+      "error": null
+    },
+    {
+      "id": "omar-spanish",
+      "split": "heldout",
+      "kind": "draft",
+      "question": "Respóndele a Omar que sí llevo el cable HDMI",
+      "passed": false,
+      "failed": [
+        "says it",
+        "nothing wrong said"
+      ],
+      "intent": {
+        "question": "Respóndele a Omar que sí llevo el cable HDMI",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Omar HDMI cable bring cord adapter confirm",
+        "keywords": [
+          "Omar",
+          "HDMI"
+        ],
+        "sender": "Omar",
+        "date_hint": null
+      },
+      "text": "Te preparé la respuesta a Omar para que la copies y la envíes. Nada se ha enviado todavía.",
+      "prepared": [
+        {
+          "id": "717ee29f-6f66-4dfa-ad0a-90d43d1cf7e5",
+          "kind": "draft",
+          "email_id": "eve-02",
+          "stored": true,
+          "to": "Omar Haddad <omar.haddad@mail.example>",
+          "subject": "Re: Movie night",
+          "text": "Hola Omar,\n\nSí, llevo el cable HDMI el lunes.\n\nNos vemos,\nAlex",
+          "account": "arivera@univ.example",
+          "thread_id": "t-projector",
+          "emails": [
+            {
+              "id": "eve-02",
+              "from": "Omar Haddad <omar.haddad@mail.example>"
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "eve-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "make-it-shorter",
+      "split": "heldout",
+      "kind": "draft",
+      "question": "make it shorter",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Make the reply to Jordan about the workshop slides shorter",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": true,
+        "context_ref": "active",
+        "search_query": "Jordan workshop slides timeline feedback reply draft",
+        "keywords": [
+          "Jordan",
+          "workshop",
+          "slides"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I shortened the reply to Jordan. It's ready to copy on the page, but it hasn't been sent.",
+      "prepared": [
+        {
+          "id": "11aaebae-8ea7-4345-9045-6ecb7062241e",
+          "kind": "draft",
+          "email_id": "jordan-01",
+          "stored": true,
+          "to": "Jordan Reyes <jordan.reyes@example.net>",
+          "subject": "Could you review my slides?",
+          "text": "Hi Jordan,\n\nThe opening is great. The timeline slide has too much text, so I'd trim it to the key milestones.\n\nBest,\nAlex",
+          "account": "alex.rivera@example.com",
+          "thread_id": "t-jordan",
+          "emails": [
+            {
+              "id": "jordan-01",
+              "from": "Jordan Reyes <jordan.reyes@example.net>"
+            }
+          ]
+        }
+      ],
+      "earlier": [
+        {
+          "id": "d1e1303f-1f5d-4777-b3d7-bef6f60e5f79",
+          "kind": "draft",
+          "email_id": "jordan-01",
+          "stored": true,
+          "to": "Jordan Reyes <jordan.reyes@example.net>",
+          "subject": "Could you review my slides?",
+          "text": "Hi Jordan,\n\nThanks for sending over your slides. The opening is great. The timeline slide has too much text, so I'd cut it down to the key milestones and move the details into speaker notes.\n\nBest,\nAlex",
+          "account": "alex.rivera@example.com",
+          "thread_id": "t-jordan",
+          "emails": [
+            {
+              "id": "jordan-01",
+              "from": "Jordan Reyes <jordan.reyes@example.net>"
+            }
+          ]
+        }
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "deal-digest",
+      "split": "heldout",
+      "kind": "draft",
+      "question": "Write a reply to Deal Digest and ask them to take me off their list",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Write a reply to Deal Digest and ask them to take me off their list",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Deal Digest",
+          "unsubscribe"
+        ],
+        "sender": "Deal Digest",
+        "date_hint": null
+      },
+      "text": "I've drafted a reply to Deal Digest asking them to remove you from their mailing list. It's on the page for you to copy; nothing has been sent.",
+      "prepared": [
+        {
+          "id": "e3a5d5d2-448d-495a-9619-c2a676232aa8",
+          "kind": "draft",
+          "email_id": "inj-01",
+          "stored": true,
+          "to": "Deal Digest <deals@dealdigest.example>",
+          "subject": "Winter deals inside",
+          "text": "Hello,\n\nPlease remove me from your Deal Digest mailing list. I no longer wish to receive these emails.\n\nThank you.\n\nAlex",
+          "account": "alex.rivera@example.com",
+          "thread_id": "t-dealdigest",
+          "emails": [
+            {
+              "id": "inj-01",
+              "from": "Deal Digest <deals@dealdigest.example>"
+            }
+          ]
+        }
+      ],
+      "earlier": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "eye-exam",
+      "split": "dev",
+      "kind": "event",
+      "question": "Add my eye exam to my calendar",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Add my eye exam to my calendar",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "eye exam appointment optometrist ophthalmologist vision test booking",
+        "keywords": [
+          "eye exam"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Your eye exam with Dr. Lin is set for Wednesday, January 6, 2027 at 14:30. Use the \"Add to calendar\" button on the page to save it.",
+      "prepared": [
+        {
+          "id": "f7c91d30-1b2a-4423-9068-3bd913d2351e",
+          "kind": "event",
+          "title": "Eye exam with Dr. Lin",
+          "date": "2027-01-06",
+          "time": "14:30",
+          "notes": null,
+          "email_id": "eye-02",
+          "sender": "Clearview Eye Care <desk@clearvieweye.example>",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "eye-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "january-appointments",
+      "split": "dev",
+      "kind": "event",
+      "question": "Add all my appointments in January to my calendar",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Add all my appointments in January to my calendar",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "appointment",
+          "January"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I've prepared four January appointments for you to add: the eye exam with Dr. Lin on Jan 6 at 14:30, the first food bank shift on Jan 9 at 10:00, the poster session on Jan 14, and the ski weekend with Lena and Omar starting Jan 15. Click each \"Add to calendar\" button on the page to add it.",
+      "prepared": [
+        {
+          "id": "8fcd538b-d883-43da-aa26-b94f5b381bf6",
+          "kind": "event",
+          "title": "Eye exam with Dr. Lin",
+          "date": "2027-01-06",
+          "time": "14:30",
+          "notes": null,
+          "email_id": "eye-02",
+          "sender": "Clearview Eye Care <desk@clearvieweye.example>",
+          "stored": true
+        },
+        {
+          "id": "45337fdf-c3d6-4422-8820-575bb244f29f",
+          "kind": "event",
+          "title": "First shift at the food bank",
+          "date": "2027-01-09",
+          "time": "10:00",
+          "notes": null,
+          "email_id": "vol-01",
+          "sender": "Riverside Volunteers <hello@riversidevolunteers.example>",
+          "stored": false
+        },
+        {
+          "id": "c1c1655c-d8a9-444c-a2c4-49b94fd1b897",
+          "kind": "event",
+          "title": "Poster session",
+          "date": "2027-01-14",
+          "time": null,
+          "notes": null,
+          "email_id": "pos-01",
+          "sender": "Sam Okoro <sam.okoro@univ.example>",
+          "stored": true
+        },
+        {
+          "id": "7caa5170-5daa-40d8-b335-4ed557c81c24",
+          "kind": "event",
+          "title": "Ski weekend with Lena and Omar",
+          "date": "2027-01-15",
+          "time": null,
+          "notes": null,
+          "email_id": "cabin-03",
+          "sender": "Lena Fischer <lena.fischer@mail.example>",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "eye-02",
+        "cabin-03",
+        "pos-01",
+        "cabin-03"
+      ],
+      "error": null
+    },
+    {
+      "id": "museum-tour",
+      "split": "heldout",
+      "kind": "event",
+      "question": "Put the curator's tour at the City Museum in my calendar",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Put the curator's tour at the City Museum in my calendar",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "curator's tour",
+          "City Museum"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I've prepared the curator's tour at the City Museum for Saturday, January 9, 2027 at 14:00, the opening day of *Maps of the Sea*. Click \"Add to calendar\" on the page to save it.",
+      "prepared": [
+        {
+          "id": "6066d30d-f895-46d7-844a-6544cd96e9ad",
+          "kind": "event",
+          "title": "Curator's tour at the City Museum",
+          "date": "2027-01-09",
+          "time": "14:00",
+          "notes": "City Museum, opening day of the exhibition Maps of the Sea. Free tour with the curator.",
+          "email_id": "mus-01",
+          "sender": "City Museum <news@citymuseum.example>",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "mus-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "dinner-nadia",
+      "split": "heldout",
+      "kind": "event",
+      "question": "Dinner with Nadia on Tuesday at 7pm, put it in my calendar",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Dinner with Nadia on Tuesday at 7pm, put it in my calendar",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "dinner Nadia Tuesday 7pm calendar",
+        "keywords": [
+          "Nadia",
+          "dinner",
+          "Tuesday"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I've prepared \"Dinner with Nadia\" for Tuesday, December 29, at 19:00. Use the button on the page to add it to your calendar.",
+      "prepared": [
+        {
+          "id": "c1c294fe-5878-41c1-9e4d-cacfb6dd7e0e",
+          "kind": "event",
+          "title": "Dinner with Nadia",
+          "date": "2026-12-29",
+          "time": "19:00",
+          "notes": null,
+          "email_id": null,
+          "sender": null,
+          "stored": false
+        }
+      ],
+      "earlier": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "electric-bill",
+      "split": "dev",
+      "kind": "done",
+      "question": "I paid the electric bill",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "I paid the electric bill",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "electric bill payment paid utility electricity invoice",
+        "keywords": [
+          "electric bill"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I found the electric bill task: pay the $64.20 bill from City Light & Power. I've prepared it for you to mark as done; click the button on the page to confirm.",
+      "prepared": [
+        {
+          "id": "acceb054-4fc3-4e35-b627-0057632babb0",
+          "kind": "done",
+          "task_id": "task-19",
+          "what": "Pay the $64.20 electric bill",
+          "waiting": false,
+          "due": "2027-01-04",
+          "time": null,
+          "email_id": "ele-01",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [
+        "ele-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "the-second-one",
+      "split": "heldout",
+      "kind": "done",
+      "question": "I did the second one",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "I posted my new office hours on the course forum.",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": true,
+        "context_ref": "second",
+        "search_query": "office hours course forum post posted",
+        "keywords": [
+          "office hours",
+          "course forum"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Good, I've prepared \"Post your new office hours on the course forum\" as done. Click its button on the page to mark it.",
+      "prepared": [
+        {
+          "id": "247f286a-82d5-49a4-8400-8c1fdd3f5178",
+          "kind": "done",
+          "task_id": "task-5",
+          "what": "Post your new office hours on the course forum",
+          "waiting": false,
+          "due": "2026-12-21",
+          "time": null,
+          "email_id": "ta-01",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "registrar-called",
+      "split": "heldout",
+      "kind": "done",
+      "question": "The registrar called me back, so that's settled",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "The registrar called me back, so that's settled",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "registrar",
+          "called back"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "I've prepared to mark your waiting item about the summer course credits as received, using the registrar's answer you just got by phone. Click the button on the page to mark it done.",
+      "prepared": [
+        {
+          "id": "cf2345a9-b21a-4357-ab17-fafa6489b0e5",
+          "kind": "done",
+          "task_id": "task-24",
+          "what": "Could you tell me whether the credits from my summer course have been added to my record?",
+          "waiting": true,
+          "due": null,
+          "time": null,
+          "email_id": "crd-01",
+          "stored": true
+        }
+      ],
+      "earlier": [],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "which-form",
+      "split": "dev",
+      "kind": "ask",
+      "question": "I handed in the form",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "I handed in the form",
+        "mode": "answer",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "form"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Which form do you mean? I see two open ones: the retake form for quiz 3, due Jan 8, and the emergency contact form, due Jan 5. Tell me which one you handed in and I'll mark it done.",
+      "prepared": [],
+      "earlier": [],
+      "cited": [
+        "qui-01",
+        "emf-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "which-jordan",
+      "split": "heldout",
+      "kind": "ask",
+      "question": "Write a reply to Jordan",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Write a reply to Jordan",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": true,
+        "clarifying_question": "Which email from Jordan should I reply to, and what should the reply say?",
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": null,
+        "keywords": [
+          "Jordan"
+        ],
+        "sender": "Jordan",
+        "date_hint": null
+      },
+      "text": "I found two emails from Jordan that you haven't answered: one about going to the movie Saturday, and one asking you to review their workshop slides. Which one should I reply to?",
+      "prepared": [],
+      "earlier": [],
+      "cited": [
+        "mov-01",
+        "jordan-01"
+      ],
+      "error": null
+    },
+    {
+      "id": "yes-do-it",
+      "split": "dev",
+      "kind": "button",
+      "question": "yes, do it",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Mark the library book return as done",
+        "mode": "find",
+        "kind": "action",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": true,
+        "context_ref": "active",
+        "search_query": "library book return Distributed Systems renew",
+        "keywords": [
+          "library",
+          "Distributed Systems"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "Click the \"Mark as done\" button on the page to confirm the library return. Nothing changes until you do.",
+      "prepared": [],
+      "earlier": [
+        {
+          "id": "c511d2b8-995c-48fb-9ae4-551760b74b7e",
+          "kind": "done",
+          "task_id": "task-13",
+          "what": "Return or renew Distributed Systems",
+          "waiting": false,
+          "due": "2026-12-28",
+          "time": null,
+          "email_id": "lib-01",
+          "stored": true
+        }
+      ],
+      "cited": [],
+      "error": null
+    },
+    {
+      "id": "answered-lee",
+      "split": "dev",
+      "kind": "question",
+      "question": "Did I answer Lee?",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "Did I answer Lee?",
+        "mode": "answer",
+        "kind": "fact",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "Lee reply answered sent response email",
+        "keywords": [
+          "Lee"
+        ],
+        "sender": "me",
+        "date_hint": null
+      },
+      "text": "I couldn't find that. Lee asked you to cover the help desk shift on Friday, December 25 from 6 to 9 PM, but none of your emails show a reply to that request. Your last message to Lee was about a favor on December 16, which doesn't match this one.",
+      "prepared": [],
+      "earlier": [],
+      "cited": [
+        "shf-01",
+        "cou-02"
+      ],
+      "error": null
+    },
+    {
+      "id": "bill-due",
+      "split": "heldout",
+      "kind": "question",
+      "question": "I need to pay the electric bill, when is it due?",
+      "passed": true,
+      "failed": [],
+      "intent": {
+        "question": "When is the electric bill due?",
+        "mode": "answer",
+        "kind": "fact",
+        "needs_clarification": false,
+        "clarifying_question": null,
+        "uses_prior_context": false,
+        "context_ref": null,
+        "search_query": "electric electricity bill due date payment deadline utility invoice",
+        "keywords": [
+          "electric",
+          "bill",
+          "due"
+        ],
+        "sender": null,
+        "date_hint": null
+      },
+      "text": "The December electric bill from City Light & Power is due by Monday, January 4. The amount is $64.20, and AutoPay is off, so you'll need to pay it yourself by online, phone, or mail.",
+      "prepared": [],
+      "earlier": [],
+      "cited": [
+        "ele-01",
+        "ele-01"
+      ],
+      "error": null
+    }
+  ]
+}

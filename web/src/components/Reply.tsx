@@ -9,6 +9,7 @@ import Draft from "./Draft";
 import Postmark from "./Postmark";
 import Proposal from "./Proposal";
 import Sherlock from "./Sherlock";
+import WatchCard, { WatchButtons } from "./WatchButtons";
 
 const FIRST_ROWS = 5;
 
@@ -115,7 +116,7 @@ function stampOf({ at }: Message): string[] {
 }
 
 /** A reply: first the steps Sherlock takes, then a letter with the answer. */
-export default function Reply({ message, writing, onSettings, saved, openEmailId, setOpenEmailId }: { message: Message; writing: boolean; onSettings?: () => void; saved?: Saved } & OpenEmail) {
+export default function Reply({ message, writing, onSettings, onAsk, saved, openEmailId, setOpenEmailId }: { message: Message; writing: boolean; onSettings?: () => void; onAsk?: (question: string, emailId: string) => void; saved?: Saved } & OpenEmail) {
   const [showSteps, setShowSteps] = useState(false);
   const { steps = [], results = [], citations = [], mode } = message;
   const reply = message.content || !writing ? readReply(message.content, !writing) : null;
@@ -139,6 +140,7 @@ export default function Reply({ message, writing, onSettings, saved, openEmailId
   const isAnswer = mode === "answer" || mode === "extract";
   const sources = isAnswer ? results.filter((r) => citations.some((c) => c.id === r.id) && !byItems.has(r.id)) : mode === "summarize" ? results : [];
   const { title } = reply;
+  const watch = message.watch;
 
   return (
     <div className="db-reply">
@@ -168,9 +170,18 @@ export default function Reply({ message, writing, onSettings, saved, openEmailId
                 ))}
             {!writing && mode === "find" && results.length > 0 && <EmailList emails={results} total={message.total} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
             {/* A fake email can carry any name and create a fake task, so the daily message shows the address. */}
-            {!writing && sources.length > 0 && <Sources emails={sources} showAddress={message.daily} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
+            {!writing && !watch && sources.length > 0 && <Sources emails={sources} showAddress={message.daily} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
+            {watch && results.length > 0 && <p className="db-letter-note address">From {[...new Set(results.map((r) => addressOf(r.from)))].join(", ")}</p>}
+            {watch && saved && (
+              <div className="db-slip-buttons">
+                {results.length === 1 && <button type="button" className="main" aria-pressed={openEmailId === results[0].id} onClick={() => setOpenEmailId(openEmailId === results[0].id ? null : results[0].id)}>Open the email</button>}
+                {results.length === 1 && onAsk && <button type="button" onClick={() => onAsk("What are the action items in this email?", results[0].id)}>What to do</button>}
+                <WatchButtons item={watch} news={watch.fit} saved={saved} />
+              </div>
+            )}
             {!writing && saved && message.prepared?.map((p, _, all) => p.kind === "draft"
               ? <Draft key={p.id} item={p} saved={saved} />
+              : p.kind === "watch" || p.kind === "stop" ? <WatchCard key={p.id} item={p} saved={saved} />
               : <Proposal key={p.id} item={p} all={all} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />)}
           </div>
           {message.daily && <footer>Daily message · <button type="button" className="link" onClick={onSettings} aria-label="Change the daily message">Change</button></footer>}

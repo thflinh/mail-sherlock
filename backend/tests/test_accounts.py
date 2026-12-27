@@ -33,6 +33,7 @@ def db(monkeypatch):
 def add_data(browser):
     browser.post("/events", json={"title": "Doctor visit", "date": "2026-12-24"})
     browser.post("/chat/history", json=CHAT)
+    assert browser.post("/watches", json={"proposal_id": "1", "what": "x", "since": "2026-12-24T10:00:00Z"}).status_code == 200
 
 
 def visible(browser) -> tuple[list, list, list]:
@@ -155,6 +156,9 @@ def test_an_owner_id_is_not_a_way_in(db, sign_in):
     ("PUT", "/style", {"note": "Short."}),
     ("POST", "/style/learn", None),
     ("POST", "/drafts", {"id": "1", "account": ALICE, "email_id": "1", "text": "x"}),
+    ("GET", "/watches", None),
+    ("POST", "/watches", {"proposal_id": "1", "what": "x", "since": "2026-12-24T10:00:00Z"}),
+    ("PATCH", "/watches/1", {"running": False}),
 ])
 def test_signed_out_browsers_get_401_and_no_session(db, method, path, body):
     response = TestClient(main.app).request(method, path, json=body)

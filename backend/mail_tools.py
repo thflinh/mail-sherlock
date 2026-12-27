@@ -39,6 +39,7 @@ class MailTools:
         self.texts: dict[str, str] = {}  # the longest text Claude got of each email
         self.shown: list[dict] = []  # the lists the user asked to see, as database queries
         self.read: set[str] = set()  # the emails Claude has read, not only seen in a list
+        self.looked = False  # whether Claude has looked for any email
 
     async def list_emails(
         self,
@@ -63,6 +64,7 @@ class MailTools:
             sent: the emails the user wrote, instead of the ones they got
             show: put this whole list on the page. Set it if the user asks to see emails or which ones there are ("show me", "which emails", "what did I get"), not for a count, a summary, or a look around
         """
+        self.looked = True
         accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
         if account and account not in accounts:  # "0 emails" would be a wrong answer to a typing mistake
             return f"{account} isn't an account of the user. Their accounts: {', '.join(accounts)}"
@@ -92,6 +94,7 @@ class MailTools:
             words: what the email says, in a few words
             sender: the person or company who wrote it, if you know. "me" is the user
         """
+        self.looked = True
         # The question is the one Claude has now. The user's can be about something that is already found.
         # It sees all 10 with their text, so another call to put them in order isn't worth its price.
         found = await semantic_search(self.db, words, self.session_id, top_k=FOUND, rerank=False,

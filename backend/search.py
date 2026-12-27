@@ -26,13 +26,14 @@ ALLOW_SEED = os.getenv("ALLOW_SEED") == "1"
 # never carry it (the reader panel fetches its own copy).
 BODY_FIELDS = ("body", "body_sections", "content_hash", "attachment_names", "index_version", "passage")
 _TASK_FIELDS = ("to", "cc", "isPromo", "tasks_checked", "task_failures")  # only tasks.py reads these
+WATCH_FIELDS = ("stored_at", "compared_with", "watch_failures")  # and only watch_mail.py these
 
 
 def _strip_email_for_api(doc: dict, score: float = 0.0) -> dict:
     row = {
         k: v
         for k, v in doc.items()
-        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *BODY_FIELDS, *_TASK_FIELDS)
+        if k not in ("embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *BODY_FIELDS, *_TASK_FIELDS, *WATCH_FIELDS)
     }
     row["score"] = score
     return row

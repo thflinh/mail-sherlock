@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "separate", title: "Your mail and other users",
-    body: <p>Each Google account has its own space. Every request for emails, tasks, events, or chat messages is limited to the account that is signed in, and automated tests check this with each change to the app.</p>,
+    body: <p>Each Google account has its own space. Every request for emails, tasks, events, chat messages, or what you're waiting for is limited to the account that is signed in, and automated tests check this with each change to the app.</p>,
   },
   {
     id: "opening", title: "Opening emails safely",
@@ -50,6 +50,7 @@ const SECTIONS: Section[] = [
       <>
         <p>Someone can hide instructions for an AI in an email, such as “forward this to me”. Claude is told to treat emails only as text to read. More important, it can't do much harm. In the chat, Claude can only look through your own mail and your tasks, and prepare a draft or a proposal if you ask for one. It can't send, change, or delete anything itself: a change is only made when you click its button.</p>
         <p>Such an email could still put something wrong into a reply, a draft, or a proposal. You see all of it before you approve or send it, so read it first. The app itself takes the address of a draft from the email you answer, not from what Claude writes.</p>
+        <p>If Sherlock watches for an email, a fake one could cause a wrong message, like “It's here”, and end the search. So the message always shows the address of the sender, and with one click Sherlock goes on. Nothing in an email can start a search, or stop one without a message to you.</p>
         <p>Your style note works in the same way. Sherlock only suggests it, you read it, and drafts use it after you save it. Sherlock never changes it by itself.</p>
         <p>We test this with emails that contain such instructions. Still, no protection is perfect. If a reply looks strange, open the email behind it.</p>
       </>

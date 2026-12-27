@@ -25,9 +25,10 @@ const SECTIONS: Section[] = [
           ["A number", "How many emails did I get from the library?"],
           ["To know if someone answered", "Has anyone replied about the refund?"],
           ["More about the last reply", "When is the second one due?"],
+          ["To be told when an email comes", "Tell me when Dana writes"],
         ]} />
         <p>For a follow-up question, Sherlock remembers your last 3 questions of the day and their replies. For something from earlier, or from yesterday, name it again.</p>
-        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too, and so does learning your writing style. Questions about a single email still work after that.</p>
+        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too, and so do learning your writing style and asking Sherlock to watch for an email. Questions about a single email still work after that.</p>
       </>
     ),
   },
@@ -74,6 +75,34 @@ const SECTIONS: Section[] = [
           <li>You can also write the note yourself. Then Sherlock doesn't read any older emails.</li>
           <li>What you ask for in the chat comes first, like “make it formal”. A draft also stays in the language of the email, and as formal as the conversation.</li>
           <li>Sherlock never changes the note by itself. You can learn it again at any time, and <strong>Delete note</strong> brings back drafts without it.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "watch", title: "Tell me when it arrives",
+    body: (
+      <>
+        <p>Are you waiting for an email? Sherlock can look for it in your new mail and tell you when it comes.</p>
+        <Table head={["You want", "Do this"]} rows={[
+          ["To hear about an email that hasn't come yet", <>Ask for it, like “Has Amazon invited me to an interview?”. If there is nothing yet, choose <strong>Tell me when it arrives</strong> below the answer.</>],
+          ["To ask for it directly", <>Write “Tell me when Dana writes”, and click the button.</>],
+          ["To hear about every one", <>Write “Tell me every time my landlord writes”, and click the button.</>],
+          ["To see what is running, or to stop it", <>Ask “What are you watching for?”. Each one has a button to stop it.</>],
+        ]} />
+        <p>When it comes, you get a message in the chat. It starts in one of three ways:</p>
+        <ul>
+          <li><strong>It's here:</strong> Sherlock is sure, and stops watching. If it's wrong, choose <strong>Not it, keep watching</strong>.</li>
+          <li><strong>This could be it:</strong> Sherlock isn't sure, and goes on. If it's the right one, choose <strong>That's it, stop watching</strong>.</li>
+          <li><strong>Not what you're waiting for, but about the same thing:</strong> for example a rejection. Sherlock goes on.</li>
+        </ul>
+        <p>Good to know:</p>
+        <ul>
+          <li>Sherlock only watches while you're signed in on some browser. The app can be closed. It checks for new mail about every 10 minutes.</li>
+          <li>At your first click, your browser asks if it may show notifications. You get one if the email comes while Mail Sherlock is open in a tab in the background. With the app closed, the message waits in the chat.</li>
+          <li>A notification shows only what you're waiting for, and nothing from the email.</li>
+          <li>Sherlock looks for up to 10 emails at a time, each for 30 days. After that it tells you that it stopped, with a button to go on.</li>
+          <li>AI can overlook an email or name a wrong one. Check who sent it before you act on it.</li>
         </ul>
       </>
     ),
@@ -145,6 +174,7 @@ const SECTIONS: Section[] = [
         ["“Try again” at the top", "The last check for new mail failed. Click it. If it fails again, wait a few minutes."],
         ["Sherlock can't find an email", "Is it older than 14 days, or in spam or trash? Then Sherlock doesn't have it. If not, name the sender or the subject in your question."],
         ["An answer is wrong", "Open the email to check, and ask again with more details. If it stays wrong, please tell us."],
+        ["You get no notification", "Mail Sherlock has to be open in a tab, and your browser has to allow notifications from it. You find that in the browser's settings for this website. The message is in the chat either way."],
         ["Task finding found nothing", "It only looks at your mail from the last 3 days and at new mail, and leaves out promotions and social mail."],
       ]} />
     ),
@@ -161,6 +191,7 @@ export default function Help() {
       "Ask about your mail in your own words.",
       "Open the email behind an answer to check it.",
       "Sherlock can prepare a reply or a calendar event. It never sends anything, and you decide with a click.",
+      "Waiting for an email? Sherlock tells you when it arrives.",
       "Turn on Today to get a list of what you have to do.",
       "Sherlock answers from your last 14 days of mail, and nothing older.",
     ]} />

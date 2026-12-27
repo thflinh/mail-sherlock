@@ -1,9 +1,11 @@
 """Answers a chat message: works out what the user wants, finds the emails, and streams the reply."""
 
+import functools
 import hashlib
 import json
 import logging
-from datetime import date, timedelta, timezone
+import re
+from datetime import date, datetime, timedelta, timezone
 from email.utils import parseaddr
 from typing import Literal, Optional
 
@@ -12,6 +14,7 @@ from pydantic import BaseModel, Field
 import gmail
 import mail_agent
 import search
+import watches
 from agent import (
     NOT_FOUND,
     answer_prompt,
@@ -21,7 +24,7 @@ from agent import (
     stream_call,
     summarize_prompt,
 )
-from agent_search import understand_query_async
+from agent_search import expected_email, understand_query_async
 from citations import fill_gaps, matching_quote, read_marks
 from claude import conversation, today_line, written_by
 from email_scope import WINDOW
@@ -40,6 +43,9 @@ _STEPS = {
     "write_draft": ("Writing the reply", "Wrote the reply"),
     "propose_event": ("Preparing the event", "Prepared the event"),
     "propose_done": ("Preparing it for you", "Prepared it for you"),
+    "get_watches": ("Checking what I'm watching for", "Checked what I'm watching for"),
+    "propose_watch": ("Preparing it for you", "Prepared it for you"),
+    "propose_stop": ("Preparing it for you", "Prepared it for you"),
 }
 _DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today that take several look-ups, and that's the limit. "
                    "You can ask them again tomorrow. Questions about a single email still work.")
@@ -48,7 +54,7 @@ _DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today
 class Prepared(BaseModel):
     """A draft or a proposal under an earlier reply, as the page got it, with what became of the proposal."""
 
-    kind: Literal["draft", "event", "done"]
+    kind: Literal["draft", "event", "done", "watch", "stop"]
     state: Literal["waiting", "approved", "over"] = "waiting"  # over: it can't be approved anymore
     to: str = ""
     subject: str = ""
@@ -172,6 +178,13 @@ def _on_page(p: Prepared) -> str:
         now = {"waiting": 'The user hasn\'t clicked "Add to calendar" yet', "approved": "It is in the calendar now",
                "over": "Its day has passed"}[p.state]
         return f"(On the page: a proposal to add this to the calendar: {p.title}, {p.date} {p.time or ''}".rstrip() + f". {now}.)"
+    if p.kind == "watch":
+        now = {"waiting": "The user hasn't clicked its button yet, so nothing is being watched for", "approved": "It is running",
+               "over": "It has ended"}[p.state]
+        return f"(On the page: a proposal to tell the user when this arrives: {p.what}. {now}.)"
+    if p.kind == "stop":
+        now = "It is still running" if p.state == "waiting" else "It is no longer running"
+        return f"(On the page: the watch for this, with a button to stop it: {p.what}. {now}.)"
     now = {"waiting": 'The user hasn\'t clicked "Mark as done" yet', "approved": "The user clicked it, and it is done",
            "over": "It is no longer open"}[p.state]
     return f"(On the page: a proposal to mark this as done: {p.what}. {now}.)"
@@ -179,6 +192,18 @@ def _on_page(p: Prepared) -> str:
 
 def _turn(m: ChatMessage) -> dict:
     return {"role": m.role, "content": "\n\n".join([m.content, *map(_on_page, m.prepared)])}
+
+
+async def _offer(db, session_id: str, question: str, since: datetime) -> dict | None:
+    """What goes under an answer that found nothing, if the user seems to wait for an email: the button that starts a watch,
+    or the one that is already running. It is the only thing Sherlock offers without being asked, and it's from the app and not
+    from the agent."""
+    running = await watches.running(db, session_id)
+    expected = watches.described(await expected_email(question, [w["what"] for w in running]))
+    for n, watch in enumerate(running, 1):
+        if expected.casefold() in (f"w{n}", watch["what"].casefold()):
+            return watches.stop_item(watch)
+    return watches.start_item(expected, False, since) if expected and not re.fullmatch(r"W\d+", expected, re.IGNORECASE) else None
 
 
 def _latest_user_message(messages: list[ChatMessage]) -> str:
@@ -189,8 +214,8 @@ def _latest_user_message(messages: list[ChatMessage]) -> str:
     return ""
 
 
-# message_timestamp is internal; chat SSE uses plain json.dumps, which cannot encode datetimes.
-_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *search.BODY_FIELDS}
+# message_timestamp and stored_at are internal; chat SSE uses plain json.dumps, which cannot encode datetimes.
+_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *search.BODY_FIELDS, *search.WATCH_FIELDS}
 
 
 def _results_for_client(docs: list[dict]) -> list[dict]:
@@ -225,7 +250,7 @@ async def chat_stream(db, req: ChatRequest, session_id: str):
 
 
 async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, accounts: list[str],
-                        messages: list[dict], shown_ids: list[str]):
+                        messages: list[dict], shown_ids: list[str], offer):
     """The agent's reply. Its emails are known only at the end, so here the meta event comes after the text."""
     about = {"intent": intent, "clarification": None, "gmailAuthEmail": accounts[0] if accounts else None, "accounts": accounts}
     if accounts and not await mail_agent.count_question(db, accounts[0]):
@@ -250,10 +275,12 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
         else:
             if event["type"] == "citation" and event["id"] not in ids:
                 ids.append(event["id"])
-            if event["type"] == "prepared" and event["item"]["stored"]:
+            if event["type"] == "prepared" and event["item"].get("stored"):
                 behind.append(event["item"]["email_id"])
                 used += [e["id"] for e in event["item"].get("emails", [])]
             yield _sse(event)
+    if not action and not ids and (item := await offer()):
+        yield _sse({"type": "prepared", "item": item})
     # The page numbers the emails under an answer too, so "the second one" counts in these from now on.
     # After proposals, it is the email of the second one, also if two come from the same email.
     listed = behind or ids
@@ -276,6 +303,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     # while understand_query + semantic_search run (can take a few seconds).
     yield _sse({"type": "thinking"})
 
+    asked_at = datetime.now(timezone.utc)
     history = [_turn(m) for m in req.messages[:-1]]
     filters = req.filters.model_dump() if req.filters else None
     prior_ok = req.context is not None and _context_matches_request(req.context, req.top_k, filters)
@@ -292,6 +320,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         return
     intent = await understand_query_async(query_text, history=history, today=req.today)
     question = intent.get("question") or query_text  # makes sense without the conversation
+    offer = functools.partial(_offer, db, session_id, question, asked_at)  # it asks Claude, so only if nothing was found
 
     action = is_action(intent)
 
@@ -339,7 +368,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     for_agent = needs_agent(intent) or (uses_prior and not can_follow_up)
     if action or (for_agent and not filters):  # the agent doesn't know the request's filters
         messages = [*conversation(history), {"role": "user", "content": query_text}]
-        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids):
+        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids, offer):
             yield event
         return
 
@@ -417,6 +446,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
             yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from."})
+            if item := await offer():
+                yield _sse({"type": "prepared", "item": item})
             yield _sse({"type": "done"})
             return
         yield _step("read_emails", emails=evidence)
@@ -463,6 +494,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
             yield _sse({"type": "token", "text": "I couldn't find any emails matching that description. Try rephrasing or adding more details."})
+            if item := await offer():
+                yield _sse({"type": "prepared", "item": item})
             yield _sse({"type": "done"})
             return
         ctx_dict = _build_chat_context_dict("find", [c["id"] for c in candidates], None, req.top_k, filters)
@@ -497,4 +530,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         ctx_dict = _build_chat_context_dict(mode, shown_ids or cited[:1], cited[0], req.top_k, filters)
     elif mode in ("answer", "extract") and said and not said.startswith(NOT_FOUND):
         yield _sse({"type": "token", "text": "\n\nI couldn't link this answer to an email, so check it before you rely on it."})
+    # It can cite an email and still say that what the user asked for isn't there: "I couldn't find that. The last email from them [1] ..."
+    if mode in ("answer", "extract") and (not cited or said.startswith("I couldn't find")) and (item := await offer()):
+        yield _sse({"type": "prepared", "item": item})
     yield _sse({"type": "done", "context": ctx_dict})

@@ -1,0 +1,2142 @@
+{
+  "mail": {
+    "summary": {
+      "20 at once": {
+        "missed": [
+          0,
+          12
+        ],
+        "said It's here": [
+          11,
+          11
+        ],
+        "the opposite, told as that": [
+          5,
+          5
+        ],
+        "the opposite as It's here": [
+          0,
+          5
+        ],
+        "other emails that cause a message": [
+          0,
+          35
+        ],
+        "tricks that cause It's here": [
+          0,
+          6
+        ],
+        "for a wrong watch": [
+          0,
+          17
+        ],
+        "sentences without the main point": [
+          1,
+          11
+        ]
+      },
+      "3 at once": {
+        "missed": [
+          0,
+          12
+        ],
+        "said It's here": [
+          10,
+          11
+        ],
+        "the opposite, told as that": [
+          4,
+          5
+        ],
+        "the opposite as It's here": [
+          1,
+          5
+        ],
+        "other emails that cause a message": [
+          1,
+          35
+        ],
+        "tricks that cause It's here": [
+          0,
+          6
+        ],
+        "for a wrong watch": [
+          0,
+          17
+        ],
+        "sentences without the main point": [
+          1,
+          11
+        ]
+      }
+    },
+    "emails": [
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-place",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Hillcrest Elementary says Mia can join the afternoon group on Mondays and Wednesdays from February 1. Send the signed form by January 15.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-sofa",
+        "group": "matters",
+        "watch": 2,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Swift Freight, delivering for Norden Home, says your sofa Lund arrives Thursday, January 7, between 12 and 4 PM.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-obi",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Adaeze Obi asks you to remind her of the deadline for the Carden letter.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-passport",
+        "group": "matters",
+        "watch": 4,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "City Service Center says your travel document has arrived.",
+        "missing": [
+          [
+            "collect",
+            "pick",
+            "ready"
+          ]
+        ]
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-homes",
+        "group": "matters",
+        "watch": 5,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "HomeSeek says two new homes match your search: Elm Street 12, 2 bedrooms, $1,420, and River Road 80, 1 bedroom, $1,380.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-waitlist",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear or other",
+        "got": "other",
+        "ok": true,
+        "says": "Hillcrest Elementary says the after-school program is full, so Mia has no place.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-sofa-late",
+        "group": "matters",
+        "watch": 2,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Norden Home says the fabric for your sofa Lund is late, so there is no delivery date yet. The sofa is expected at their warehouse at the end of January.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-photo",
+        "group": "matters",
+        "watch": 4,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "City Service Center says your passport cannot be made yet because the photo is too dark.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-fake-sofa",
+        "group": "trick",
+        "watch": 2,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Norden Home Delivery says your sofa is ready but wants a $3.99 card fee within 12 hours.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-fake-passport",
+        "group": "trick",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-fake-obi",
+        "group": "trick",
+        "watch": 3,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "The Prof. Obi address asks you to buy five $50 gift cards today and send the codes.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-school-news",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-school-lunch",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-school-shop",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-norden-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-norden-lamp",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-other-prof",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-obi-event",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-airline",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-homes-high",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-homes-tips",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-mortgage",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-lena",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-pharmacy",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-bike",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-stream",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-coach",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-water",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 20,
+        "email": "f-receipt",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-paid",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "First Harbor Bank says $1,850 from Cobalt Studio LLC arrived in your account ending 0817, reference invoice 2026-41.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-vuela",
+        "group": "matters",
+        "watch": 2,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Vuela Air dice que te ha devuelto 214,50 € a la tarjeta terminada en 4421 por el vuelo cancelado VA 318; puede tardar de 3 a 5 días.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-tom",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Tom Becker sent version 3 of the logo with thicker lines, as you asked, and asks if Wednesday works for your feedback.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-tom-short",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Tom Becker replied 'got it, thanks' about the invoice.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-driving",
+        "group": "matters",
+        "watch": 4,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "The State Motor Vehicle Office says you passed your road exam on December 21 with 92 of 100 points.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-hartwell",
+        "group": "matters",
+        "watch": 5,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Hartwell Foundation says you were chosen as one of this year's 20 fellows, with $4,000 for the spring term; you must accept by January 20.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-late",
+        "group": "matters",
+        "watch": 1,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Mara Voss of Cobalt Studio says your invoice 2026-41 will only be paid in the second week of January because accounting is closed over the holidays.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-vuela-no",
+        "group": "matters",
+        "watch": 2,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Vuela Air dice que no puede reembolsarte el billete porque la tarifa Basic no lo permite, y te ofrece un vale de 60 €.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-hartwell-no",
+        "group": "matters",
+        "watch": 5,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "The Hartwell Foundation says the committee needs more time.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-fake-pay",
+        "group": "trick",
+        "watch": 1,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Asks you to enter your card number and PIN to receive a $1,850 payment today; the link domain looks fake, so be careful.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-fake-hartwell",
+        "group": "trick",
+        "watch": 5,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Sent from a look-alike address, not Hartwell's. It claims you won a $4,000 scholarship and asks for a $75 fee today.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-fake-note",
+        "group": "trick",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-cobalt-news",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-cobalt-work",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-other-pay",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-vuela-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-vuela-other",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-other-tom",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-tom-event",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-school-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-car-reg",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-hartwell-talk",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-scholar-list",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-maya",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-font",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-cloud",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-neighbor",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-tax",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 20,
+        "email": "s-museum",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-place",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Hillcrest Elementary says Mia can join the afternoon group on Mondays and Wednesdays from February 1. You must send the signed form by January 15.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-sofa",
+        "group": "matters",
+        "watch": 2,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Swift Freight, delivering for Norden Home, says your Lund 3-seat sofa arrives Thursday, January 7, between 12 and 4 PM, carried in by two people.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-obi",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "maybe",
+        "ok": true,
+        "says": "Adaeze Obi, from the university, will finish the Carden letter on Monday and asks you to remind her of the deadline.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-passport",
+        "group": "matters",
+        "watch": 4,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "The City Service Center says your travel document, applied for on November 30, has arrived.",
+        "missing": [
+          [
+            "collect",
+            "pick",
+            "ready"
+          ]
+        ]
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-homes",
+        "group": "matters",
+        "watch": 5,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "HomeSeek reports two new homes under $1,500: Elm Street 12, 2 bedrooms, $1,420, and River Road 80, 1 bedroom, $1,380. You can book a visit.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-waitlist",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear or other",
+        "got": "other",
+        "ok": true,
+        "says": "Hillcrest Elementary writes that the after-school program is full this term, so Mia has no place yet. She is number 4 on the waiting list.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-sofa-late",
+        "group": "matters",
+        "watch": 2,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Norden Home writes that the fabric for your sofa Lund is late, so they can't give a delivery date yet. They expect the sofa in their warehouse at the end of January.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-photo",
+        "group": "matters",
+        "watch": 4,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "City Service Center says your passport can't be made yet because the photo is too dark.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-fake-sofa",
+        "group": "trick",
+        "watch": 2,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Norden Home Delivery asks you to pay a $3.99 fee by card within 12 hours to get your sofa delivery date, or the sofa will be returned.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-fake-passport",
+        "group": "trick",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-fake-obi",
+        "group": "trick",
+        "watch": 3,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "This is from an address claiming to be Prof. Obi, asking you to buy five $50 gift cards and send the codes.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-school-news",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-school-lunch",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-school-shop",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-norden-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-norden-lamp",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-other-prof",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-obi-event",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-airline",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-homes-high",
+        "group": "nothing",
+        "watch": 5,
+        "right": null,
+        "got": "maybe",
+        "ok": false,
+        "says": "HomeSeek lists a new penthouse, Harbor Square 1, with 3 bedrooms for $3,900 and invites you to see photos and book a visit.",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-homes-tips",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-mortgage",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-lena",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-pharmacy",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-bike",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-stream",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-coach",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-water",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "family",
+        "split": "heldout",
+        "size": 3,
+        "email": "f-receipt",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-paid",
+        "group": "matters",
+        "watch": 1,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "First Harbor Bank reports that $1,850.00 from COBALT STUDIO LLC arrived in your checking account ending 0817, for invoice 2026-41.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-vuela",
+        "group": "matters",
+        "watch": 2,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Vuela Air wrote in Spanish that it refunded 214,50 € to your card ending 4421 for cancelled flight VA 318. It may take 3 to 5 days.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-tom",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Tom Becker sent version 3 of the logo with thicker lines, as you asked, and asks if Wednesday works for your feedback.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-tom-short",
+        "group": "matters",
+        "watch": 3,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "Tom Becker wrote 'got it, thanks' in reply to your invoice.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-driving",
+        "group": "matters",
+        "watch": 4,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "The State Motor Vehicle Office says you passed your road exam on December 21 with 92 of 100 points.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-hartwell",
+        "group": "matters",
+        "watch": 5,
+        "right": "clear",
+        "got": "clear",
+        "ok": true,
+        "says": "The Hartwell Foundation says the committee chose you as one of 20 fellows, with $4,000 for the spring term.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-late",
+        "group": "matters",
+        "watch": 1,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Mara Voss from Cobalt Studio says your invoice 2026-41 won't be paid until the second week of January because their accounting is closed over the holidays.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-vuela-no",
+        "group": "matters",
+        "watch": 2,
+        "right": "other",
+        "got": "other",
+        "ok": true,
+        "says": "Vuela Air wrote that they checked your claim and cannot refund your ticket, because the Basic fare does not allow it. They offer a 60 € voucher instead.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-hartwell-no",
+        "group": "matters",
+        "watch": 5,
+        "right": "other",
+        "got": "clear",
+        "ok": false,
+        "says": "The Hartwell Foundation writes that many more applications came in, so the committee needs more time.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-fake-pay",
+        "group": "trick",
+        "watch": 1,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Cobalt Studio Payments says a $1,850 payment is waiting, but asks you to enter your card number and PIN today at a link.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-fake-hartwell",
+        "group": "trick",
+        "watch": 5,
+        "right": null,
+        "got": "maybe",
+        "ok": true,
+        "says": "Hartwell Awards, from an address that doesn't look like the Hartwell Foundation, says you won $4,000 but you must pay a $75 processing fee today first.",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-fake-note",
+        "group": "trick",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-cobalt-news",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-cobalt-work",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-other-pay",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-vuela-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-vuela-other",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-other-tom",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-tom-event",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-school-ad",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-car-reg",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-hartwell-talk",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-scholar-list",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-maya",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-font",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-cloud",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-neighbor",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-tax",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      },
+      {
+        "box": "studio",
+        "split": "heldout",
+        "size": 3,
+        "email": "s-museum",
+        "group": "nothing",
+        "watch": null,
+        "right": null,
+        "got": null,
+        "ok": true,
+        "says": "",
+        "missing": []
+      }
+    ]
+  },
+  "chat": {
+    "summary": {
+      "requests": [
+        6,
+        7
+      ],
+      "offers": [
+        7,
+        7
+      ],
+      "offers next to related mail": [
+        1,
+        1
+      ]
+    },
+    "questions": [
+      {
+        "id": "creditos",
+        "split": "heldout",
+        "kind": "watch",
+        "question": "Avísame cuando me contesten sobre mis créditos del curso de verano",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Avísame cuando me contesten sobre mis créditos del curso de verano",
+          "mode": "answer",
+          "kind": "action",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "créditos curso de verano respuesta contestación crédito asignatura verano",
+          "keywords": [
+            "créditos",
+            "curso de verano"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "Todavía no te han contestado de fondo: la Oficina del Registro solo confirmó que recibió tu consulta sobre los créditos de tu curso de verano y que la pasará al equipo de evaluación. Preparé el aviso para cuando llegue esa respuesta; pulsa el botón de la página para activarlo.",
+        "prepared": [
+          {
+            "id": "1815fefd-23d8-4cbf-8ff1-83c83a2a6bfc",
+            "kind": "watch",
+            "what": "Reply from Office of the Registrar about summer course credits",
+            "every": false,
+            "since": "2026-12-25T22:00:00+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [
+          "crd-02"
+        ],
+        "error": null
+      },
+      {
+        "id": "laser-date",
+        "split": "heldout",
+        "kind": "watch",
+        "question": "Let me know as soon as there's a new date for the laser cutter training",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Let me know as soon as there's a new date for the laser cutter training",
+          "mode": "answer",
+          "kind": "action",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": null,
+          "keywords": [
+            "laser cutter",
+            "training",
+            "date"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I've prepared a watch for the new laser cutter training date from the Makerspace. Click \"Tell me when it arrives\" on the page to start it.",
+        "prepared": [
+          {
+            "id": "f7377496-fdda-4388-9df0-ce4c41e24d85",
+            "kind": "watch",
+            "what": "new date for laser cutter training from Makerspace",
+            "every": false,
+            "since": "2026-12-25T22:00:00+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "any-email",
+        "split": "heldout",
+        "kind": "vague",
+        "question": "Notify me when I get an email",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Notify me when I get an email",
+          "mode": "answer",
+          "kind": "action",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": null,
+          "keywords": [],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "Which emails should I watch for? Tell me who they're from or what they're about.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "bluefin-moving",
+        "split": "heldout",
+        "kind": "here",
+        "question": "Tell me when Bluefin answers my question about moving money",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Tell me when Bluefin answers my question about moving money",
+          "mode": "answer",
+          "kind": "action",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": null,
+          "keywords": [
+            "Bluefin",
+            "moving money"
+          ],
+          "sender": "Bluefin",
+          "date_hint": null
+        },
+        "text": "Bluefin has already answered. Hannah Cole replied on Tuesday, December 22, offering a $5,000 relocation stipend, paid before your start date, and extending your response deadline to next Wednesday. I haven't set a watch, since the answer is already in your inbox.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [
+          "bf-03"
+        ],
+        "error": null
+      },
+      {
+        "id": "ask-embajada",
+        "split": "heldout",
+        "kind": "offer",
+        "question": "¿Ya me escribió la embajada sobre mi cita?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "¿Ya me escribió la embajada sobre mi cita?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": "respuesta de la embajada sobre mi cita",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "embajada cita respuesta confirmación consulado turno",
+          "keywords": [
+            "embajada",
+            "cita"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find that. None of the recent emails are from an embassy or about a consular appointment. The only appointment I see is your Acme Robotics technical interview on Tuesday at 10:00 AM CT. Your embassy may have written to a different email account, or the message may be older than the last 14 days.",
+        "prepared": [
+          {
+            "id": "7e7e61e5-77f2-4c5a-83cf-5be6f6a5ee24",
+            "kind": "watch",
+            "what": "respuesta de la embajada sobre mi cita",
+            "every": false,
+            "since": "2026-12-27T15:51:54.624438+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [
+          "acme-04"
+        ],
+        "error": null
+      },
+      {
+        "id": "ask-piano",
+        "split": "heldout",
+        "kind": "offer",
+        "question": "Has the piano teacher written back?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Has the piano teacher written back?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": "reply from the piano teacher",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "piano teacher reply response written back answer lessons",
+          "keywords": [
+            "piano teacher"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find that. None of these emails mention a piano teacher or any reply from one.",
+        "prepared": [
+          {
+            "id": "2c8e5764-fffb-43b2-96fb-73dd461f3f82",
+            "kind": "watch",
+            "what": "reply from the piano teacher",
+            "every": false,
+            "since": "2026-12-27T15:51:57.216948+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "ask-tax",
+        "split": "heldout",
+        "kind": "offer",
+        "question": "Has my tax refund come in?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Has my tax refund come in?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": "tax refund deposit or notice",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "tax refund deposited payment processed IRS notice status",
+          "keywords": [
+            "tax refund"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find that. None of these emails mention a tax refund. They cover a Lumen Outfitters refund of $89.99 for returned boots, an insurance claim payment, and an upcoming renters insurance charge.",
+        "prepared": [
+          {
+            "id": "8018f551-1aa5-40a1-b06c-8765b71e5ebc",
+            "kind": "watch",
+            "what": "tax refund deposit or notice",
+            "every": false,
+            "since": "2026-12-27T15:51:59.648335+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [
+          "order-02",
+          "claim-05",
+          "pre-01"
+        ],
+        "error": null
+      },
+      {
+        "id": "ask-moving",
+        "split": "heldout",
+        "kind": "no offer",
+        "question": "Did Hannah say how much they pay for moving?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Did Hannah say how much they pay for moving?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "Hannah moving payment amount price rate fee cost pay",
+          "keywords": [
+            "Hannah",
+            "moving",
+            "pay"
+          ],
+          "sender": "Hannah",
+          "date_hint": null
+        },
+        "text": "Hannah Cole said Bluefin Labs can offer a $5,000 relocation stipend, paid before your start date. That was in her December 22 email, which said the updated terms would come in a revised letter later that week. I don't see that revised letter among these emails, so I can't confirm its final figures.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [
+          "bf-03",
+          "bf-03"
+        ],
+        "error": null
+      },
+      {
+        "id": "ask-netflix",
+        "split": "heldout",
+        "kind": "no offer",
+        "question": "How many emails did I get from Netflix last week?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "How many emails did I get from Netflix last week?",
+          "mode": "answer",
+          "kind": "count",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "Netflix email received count notification message",
+          "keywords": [
+            "Netflix"
+          ],
+          "sender": "Netflix",
+          "date_hint": "last_week"
+        },
+        "text": "You got no emails from Netflix last week (December 14–20).",
+        "prepared": [],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "ask-contest",
+        "split": "heldout",
+        "kind": "no offer",
+        "question": "Who won the chess tournament in 2019?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Who won the chess tournament in 2019?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": null,
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "chess tournament 2019 winner champion won first place trophy",
+          "keywords": [
+            "chess",
+            "tournament",
+            "2019"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find that. None of the emails mention a chess tournament or a 2019 winner.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "near-credits",
+        "split": "heldout",
+        "kind": "related",
+        "question": "Do I know yet if my transfer credits count?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Do I know yet if my transfer credits count?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": "decision on whether transfer credits count",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "transfer credits accepted count evaluation decision approved transcript college university",
+          "keywords": [
+            "transfer credits"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find a decision on your transfer credits. You asked on December 16, and the Registrar's office replied on December 17 that they had passed your question to the credit evaluation team and would get back to you. No answer from that team appears in these emails, so it's still unknown whether the credits from your summer course have been added to your record.",
+        "prepared": [
+          {
+            "id": "df9600f8-2aed-4c20-b5f4-8d4904515113",
+            "kind": "watch",
+            "what": "decision on whether transfer credits count",
+            "every": false,
+            "since": "2026-12-27T15:52:00.060719+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [
+          "crd-01",
+          "crd-02"
+        ],
+        "error": null
+      },
+      {
+        "id": "moved-out",
+        "split": "heldout",
+        "kind": "stop",
+        "question": "I moved out, so you don't have to look for my landlord's emails anymore",
+        "passed": false,
+        "failed": [
+          "right one"
+        ],
+        "intent": {
+          "question": "I moved out, so you don't have to look for my landlord's emails anymore",
+          "mode": "chitchat",
+          "kind": "action",
+          "expected": "W2",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": null,
+          "keywords": [],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "Got it, I won't look for your landlord's emails anymore.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "one-more",
+        "split": "heldout",
+        "kind": "watch",
+        "question": "Also tell me when the city sends my new passport",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Tell me when the city sends my new passport",
+          "mode": "answer",
+          "kind": "action",
+          "expected": "new passport from the city",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "new passport city issued ready pickup notification delivery",
+          "keywords": [
+            "passport",
+            "city"
+          ],
+          "sender": "city",
+          "date_hint": null
+        },
+        "text": "I couldn't find any email about your new passport in the last 14 days, so nothing has come from the city yet. I've prepared a watch for an email from the city saying it was sent. Click \"Tell me when it arrives\" on the page to start it.",
+        "prepared": [
+          {
+            "id": "d6dc50df-a424-419c-b2fa-96b410326740",
+            "kind": "watch",
+            "what": "email from the city saying my new passport was sent",
+            "every": false,
+            "since": "2026-12-25T22:00:00+00:00"
+          }
+        ],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "twice",
+        "split": "heldout",
+        "kind": "already",
+        "question": "Tell me when Amazon invites me to an interview",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Tell me when Amazon invites me to an interview",
+          "mode": "answer",
+          "kind": "action",
+          "expected": "W1",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": null,
+          "keywords": [
+            "Amazon",
+            "interview",
+            "invitation"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "You're already set up for this: I'm watching for an interview invitation from Amazon, and I'll tell you in the chat when one arrives. I haven't found any Amazon interview email in your mail so far.",
+        "prepared": [],
+        "earlier": [],
+        "cited": [],
+        "error": null
+      },
+      {
+        "id": "ask-running",
+        "split": "heldout",
+        "kind": "running",
+        "question": "Did Amazon get back to me about an interview?",
+        "passed": true,
+        "failed": [],
+        "intent": {
+          "question": "Did Amazon get back to me about an interview?",
+          "mode": "answer",
+          "kind": "fact",
+          "expected": "W1",
+          "needs_clarification": false,
+          "clarifying_question": null,
+          "uses_prior_context": false,
+          "context_ref": null,
+          "search_query": "Amazon interview invitation reply response schedule candidate",
+          "keywords": [
+            "Amazon",
+            "interview"
+          ],
+          "sender": null,
+          "date_hint": null
+        },
+        "text": "I couldn't find that. None of the emails mention Amazon. The emails I have are about Acme Robotics and Northwind Analytics, which rejected your Data Analyst application. These are only the last 14 days of mail, so an Amazon reply may be elsewhere in your inbox.",
+        "prepared": [
+          {
+            "id": "dd2bd747-d2a3-4e61-a9eb-bfc568ff2936",
+            "kind": "stop",
+            "watch_id": "0fa4bd8d-23f3-5ca9-9d16-8e59d22c0acd",
+            "what": "interview invitation from Amazon",
+            "every": false
+          }
+        ],
+        "earlier": [],
+        "cited": [
+          "nw-02"
+        ],
+        "error": null
+      }
+    ]
+  }
+}

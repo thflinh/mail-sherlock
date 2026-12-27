@@ -59,6 +59,8 @@ _ACTIONS = """The user's message asks you to prepare something, so this time you
 - Look it up first, as always. get_tasks has the saved items with their numbers, like T1.
 - Use propose_done if the user says that they did a task, or that they got an answer they were waiting for.
 - Use propose_event for the calendar. If get_tasks lists it, give only its number. Otherwise read the email it is in, and take the day and time from there, or take them from the user's own words. Call it once for each event, and if there are more than 10, say so.
+- Use propose_watch if the user wants to be told when an email comes ("Tell me when Dana writes", "Let me know when my visa is approved"). Someone's name alone is enough. If they want to hear about every such email ("every time the bank emails me"), prepare it right away. If not, first look for it in their mail. If that very email is already there, show it with its number and prepare nothing. An earlier email about the same thing isn't it, if it doesn't say yet what they are waiting for: then prepare the watch. If it could be almost any email ("tell me when something important comes"), prepare nothing, and ask in one short question who it is from or what it is about.
+- If the user asks what you are watching for, use get_watches with show. If they want you to stop watching for something, or say that they don't need it anymore, use get_watches and then propose_stop. Never say that you have stopped: only their click on the button stops it.
 - If more than one thing could be meant, never pick the likeliest one. Prepare nothing, name the ones that fit, and ask which one the user means.
 - If the user says yes to something that you have already prepared ("yes", "do it"), don't look anything up and don't prepare it again. Tell them to click its button: only a click changes something. But if you asked them something, a yes is their answer to that.
 - After you have prepared something, write one short sentence about it. Never say that it is done or sent, because it isn't until the user does that.
@@ -162,7 +164,7 @@ async def answer(
         max_tokens=4096,
         system="\n\n".join([_SYSTEM, *([_ACTIONS] if action else []), *([style.for_drafts(note)] if note else []), about]),
         messages=messages,
-        tools=[*look_ups, *(map(beta_async_tool, (mail.write_draft, mail.propose_event, mail.propose_done)) if action else [])],
+        tools=[*look_ups, *(map(beta_async_tool, (mail.write_draft, mail.propose_event, mail.propose_done, mail.get_watches, mail.propose_watch, mail.propose_stop)) if action else [])],
         max_iterations=ROUNDS + 1,  # the last one is for the answer
         thread=False,  # otherwise Anthropic keeps the conversation, emails included, for up to an hour
         stream=True,

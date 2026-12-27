@@ -136,6 +136,7 @@ async def ask(db, q: dict) -> dict:
             "text": "".join(e["text"] for e in events if e["type"] == "token"),
             "prepared": [e["item"] for e in events if e["type"] == "prepared"],
             "earlier": reply["prepared"],
+            "cited": [e["id"] for e in events if e["type"] == "citation"],
             "error": next((e["detail"] for e in events if e["type"] == "error"), None),
         }
         messages.append({"role": "assistant", "content": reply["text"],

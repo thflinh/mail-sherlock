@@ -16,6 +16,10 @@ _Avoid_: Event, meeting
 Something the user asked for in an email they sent, and nobody has answered yet.
 _Avoid_: Missing reply, follow-up, pending
 
+**Watch**:
+An email the user expects, described in plain words, which Sherlock looks for in new mail. The user does not have to have written to anyone. It ends with the first email that clearly fits, unless the user wants to hear about every one, or after 30 days.
+_Avoid_: Alert, monitor, reminder, watchlist entry
+
 **Task finding**:
 Looking for tasks, appointments, and questions waiting for a reply in the user's new mail. It is off until the user turns it on.
 _Avoid_: Task extraction, scanning
@@ -37,7 +41,7 @@ A reply to an email in the user's mailbox that Sherlock wrote. The user can save
 _Avoid_: Suggested reply, Gmail draft
 
 **Proposal**:
-A change that Sherlock prepared because the user asked for it: a new calendar event, or a task or a "waiting for a reply" marked as done. Nothing changes until the user approves it with a click.
+A change that Sherlock prepared because the user asked for it: a new calendar event, a task or a "waiting for a reply" marked as done, or a watch that starts or stops. Nothing changes until the user approves it with a click. Sherlock offers only one kind without being asked: a new watch, when the user asked about an email that has not come yet.
 _Avoid_: Suggestion, action, pending change
 
 **Style note**:
