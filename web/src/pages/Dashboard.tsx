@@ -42,6 +42,7 @@ export default function Dashboard() {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [mainView, setMainView] = useState<View>("chat");
+  const [showStyle, setShowStyle] = useState(false); // the settings open at the writing style
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -53,8 +54,9 @@ export default function Dashboard() {
   const [proposedEvent, setProposedEvent] = useState<NewEvent | null>(null); // open in the form, from the chat
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
-  function openView(view: View) {
+  function openView(view: View, style = false) {
     setMainView(view);
+    setShowStyle(style);
     setCalendarOpen(false);
     if (view === "settings") loadStatus(); // they can have changed on another device
   }
@@ -70,6 +72,7 @@ export default function Dashboard() {
     syncProblem?: string | null;
     tasksOn: boolean;
     dailyMessage: Settings["daily"];
+    styleNote: string;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -89,7 +92,7 @@ export default function Dashboard() {
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
-    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage });
+    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote });
     return true;
   }
 
@@ -169,6 +172,7 @@ export default function Dashboard() {
     tasks: taskStates,
     reload: () => Promise.all([loadTaskStates(), loadCalendarEvents()]),
     openForm: setProposedEvent,
+    openStyle: settings && !settings.styleNote ? () => openView("settings", true) : null,
   };
   const chat = useChat({ setGmailEmail, openEmailId, showChat: () => setMainView("chat"), onSyncStarted: () => setSyncing(true), saved });
 
@@ -223,7 +227,7 @@ export default function Dashboard() {
   async function handleDeleteMyData() {
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
-      "This deletes your synced emails, tasks, chat, and calendar events from Mail Sherlock, and signs you out everywhere. " +
+      "This deletes your synced emails, tasks, chat, calendar events, and style note from Mail Sherlock, and signs you out everywhere. " +
       "Your emails in Gmail are not affected. This can't be undone.";
     if (!window.confirm(question)) return;
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
@@ -348,7 +352,7 @@ export default function Dashboard() {
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
           )}
           {mainView === "settings" && (
-            <SettingsPanel settings={settings} reload={loadStatus} onOpenToday={() => openView("today")}
+            <SettingsPanel settings={settings} reload={loadStatus} showStyle={showStyle} onOpenToday={() => openView("today")}
               onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
           )}
           <ChatPanel chat={chat} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}

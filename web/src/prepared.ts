@@ -51,6 +51,7 @@ export interface Saved {
   tasks: Record<string, TaskStatus> | null;
   reload: () => Promise<unknown>;
   openForm: (proposal: NewEvent) => void;
+  openStyle: (() => void) | null; // to the style note in the settings. Null if there is one
 }
 
 /** The event in the calendar for this proposal. `all` is everything under the same reply. */

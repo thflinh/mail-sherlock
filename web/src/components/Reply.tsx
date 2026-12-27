@@ -170,7 +170,7 @@ export default function Reply({ message, writing, onSettings, saved, openEmailId
             {/* A fake email can carry any name and create a fake task, so the daily message shows the address. */}
             {!writing && sources.length > 0 && <Sources emails={sources} showAddress={message.daily} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />}
             {!writing && saved && message.prepared?.map((p, _, all) => p.kind === "draft"
-              ? <Draft key={p.id} item={p} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+              ? <Draft key={p.id} item={p} openStyle={saved.openStyle} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
               : <Proposal key={p.id} item={p} all={all} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />)}
           </div>
           {message.daily && <footer>Daily message · <button type="button" className="link" onClick={onSettings} aria-label="Change the daily message">Change</button></footer>}

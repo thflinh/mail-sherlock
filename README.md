@@ -22,10 +22,11 @@
 - **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
 - **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft to copy. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
+- **Can write like you.** If you want, Sherlock learns how you write from emails you sent. It puts that in a short note, you read and change it, and new drafts follow it.
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
 - **Can only read.** The Gmail permission is `gmail.readonly`, so it can't send, change, or delete your mail.
 
-It covers the last 14 days of one Gmail account per user. There is no public version at the moment.
+It covers the last 14 days of one Gmail account per user. Only learning your style looks further back, and only when you click. There is no public version at the moment.
 
 ## How it works
 
@@ -58,7 +59,7 @@ flowchart TD
 | Database | MongoDB 7 |
 | Web page | React 18, TypeScript, Vite, plain CSS |
 
-[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), and [PLAN-ACTIONS.md](PLAN-ACTIONS.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
+[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), [PLAN-ACTIONS.md](PLAN-ACTIONS.md), and [PLAN-STYLE.md](PLAN-STYLE.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
 
 ## How good are the answers?
 
@@ -69,6 +70,7 @@ Tested in December 2026 with real Claude calls on a made-up mailbox:
 | Everyday questions: lists, counts, summaries, several emails | 48 of 52 right |
 | Questions about a fact or a topic, and follow-ups | 156 of 161 right |
 | Drafts and proposals | 17 of 20 right |
+| Drafts with a style note that sound more like the user, picked blind by a person | 6 of 7 |
 | Tasks found | 52 of 52 |
 | Appointments found | 20 of 22 |
 | Dates of tasks and appointments | 69 of 72 right |
@@ -103,8 +105,9 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | `python -m evals.run_router_eval` | The choice between the two paths | about $0.08 |
 | `python -m evals.run_task_eval` | Finding tasks | about $0.06 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
+| `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 
-The last four also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
+The last five also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
 
 ### Where things are
 
@@ -117,6 +120,7 @@ backend/
   search.py           search, with the ranking in retrieval.py
   chunk_index.py      chunks and vectors
   tasks.py, daily.py  the Today view and the daily message
+  style.py            the note about how the user writes, for drafts
   reader.py           shows an email as clean text
   evals/, tests/      answer tests and unit tests
 web/src/
@@ -139,7 +143,7 @@ While the Google project is in **Testing**, only the accounts under **Test users
 ## Privacy and security
 
 - **What is stored:** a copy of the last 14 days of mail, without attached files. MongoDB deletes each email 15 days after it was sent or received, and each chat message after 14 days.
-- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail.
+- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
 - **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
 - **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can save or send anything. If you ask for a draft or a proposal, you see it before you use it. The page shows emails as plain text, without scripts or remote images.
 - **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.

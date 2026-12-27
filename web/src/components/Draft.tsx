@@ -2,11 +2,11 @@ import { useState } from "react";
 import type { DraftItem } from "../prepared";
 import { nameOf, Tick } from "./Reply";
 
-type Props = { item: DraftItem; openEmailId: string | null; setOpenEmailId: (id: string | null) => void };
+type Props = { item: DraftItem; openStyle: (() => void) | null; openEmailId: string | null; setOpenEmailId: (id: string | null) => void };
 
 /** A reply that Sherlock wrote. The user copies it and sends it in Gmail: this app can't send anything. It is React text, never
     HTML, and nobody can edit it here. */
-export default function Draft({ item, openEmailId, setOpenEmailId }: Props) {
+export default function Draft({ item, openStyle, openEmailId, setOpenEmailId }: Props) {
   const [copy, setCopy] = useState<"" | "copied" | "failed">("");
 
   async function copyText() {
@@ -34,6 +34,7 @@ export default function Draft({ item, openEmailId, setOpenEmailId }: Props) {
         ))}
       </div>
       {copy === "failed" && <p className="problem" role="alert">Couldn't copy it. Please select the text and copy it yourself.</p>}
+      {openStyle && <button type="button" className="style" onClick={openStyle}>Make drafts sound like me</button>}
     </section>
   );
 }

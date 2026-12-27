@@ -8,6 +8,7 @@ from typing import AsyncGenerator
 from anthropic import beta_async_tool
 
 import gmail
+import style
 from action_tools import ActionTools
 from citations import matching_quote, read_marks
 from claude import SETTINGS, today_line
@@ -123,8 +124,8 @@ async def answer(
     list      comes last: the emails the user asked to see, newest first, and how many there are in all
 
     `shown` are the emails the page showed last, and `open_id` the one that is open. The first message is the user's.
-    With `action`, the last message asks for something, and Claude also gets the tools that prepare it. It can be about
-    `discussed`, the one email the last reply was about.
+    With `action`, the last message asks for something, and Claude also gets the tools that prepare it, and the user's style
+    note if there is one. It can be about `discussed`, the one email the last reply was about.
     """
     if not _client:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
@@ -154,11 +155,12 @@ async def answer(
                             len(messages) > 1, [mail.ids.index(i) + 1 for i in shown], mail.ids.index(open_id) + 1 if open_id else None,
                             35 if action else 7,  # an event can be weeks away
                             mail.ids.index(discussed) + 1 if discussed else None)
+    note = await style.saved_note(db, session_id) if action else ""
     look_ups = [limited(t) for t in (mail.list_emails, mail.search_emails, mail.read_emails, mail.read_conversation, mail.get_tasks)]
     runner = _client.beta.messages.tool_runner(
         **_SETTINGS,
         max_tokens=4096,
-        system="\n\n".join([_SYSTEM, *([_ACTIONS] if action else []), about]),
+        system="\n\n".join([_SYSTEM, *([_ACTIONS] if action else []), *([style.for_drafts(note)] if note else []), about]),
         messages=messages,
         tools=[*look_ups, *(map(beta_async_tool, (mail.write_draft, mail.propose_event, mail.propose_done)) if action else [])],
         max_iterations=ROUNDS + 1,  # the last one is for the answer

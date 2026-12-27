@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { setDailyMessage, setTaskFinding, type DailySetting } from "../api/tasks";
+import StyleNote from "./StyleNote";
 
-export type Settings = { tasksOn: boolean; daily: DailySetting };
+export type Settings = { tasksOn: boolean; daily: DailySetting; styleNote: string };
 
 const DAYS = [["all", "Every day"], ["weekdays", "Monday to Friday"]] as const;
 
 /** The settings, a view next to the chat and the Today view. What it shows is always what the server has saved. */
-export default function SettingsPanel({ settings, reload, onOpenToday, onClearChat, onDeleteMyData }: {
+export default function SettingsPanel({ settings, reload, showStyle, onOpenToday, onClearChat, onDeleteMyData }: {
   settings: Settings | null; // null until the first answer from the server
   reload: () => Promise<unknown>;
+  showStyle: boolean; // opens at the writing style
   onOpenToday: () => void;
   onClearChat: () => void;
   onDeleteMyData: () => void;
@@ -26,7 +28,7 @@ export default function SettingsPanel({ settings, reload, onOpenToday, onClearCh
   }
 
   if (!settings) return <div className="db-today"><div className="db-today-empty">Loading…</div></div>;
-  const { tasksOn, daily } = settings;
+  const { tasksOn, daily, styleNote } = settings;
   const todayView = <button type="button" className="link" onClick={onOpenToday}>Today view</button>;
 
   return (
@@ -67,6 +69,8 @@ export default function SettingsPanel({ settings, reload, onOpenToday, onClearCh
           </>
         ) : <p>It's off. You can turn it on in the {todayView}, which also says what is sent to Claude for it.</p>}
       </section>
+
+      <StyleNote saved={styleNote} reload={reload} scrollHere={showStyle} />
 
       <section>
         <h3>Your data</h3>

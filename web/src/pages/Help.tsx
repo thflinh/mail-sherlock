@@ -27,7 +27,7 @@ const SECTIONS: Section[] = [
           ["More about the last reply", "When is the second one due?"],
         ]} />
         <p>For a follow-up question, Sherlock remembers your last 3 questions of the day and their replies. For something from earlier, or from yesterday, name it again.</p>
-        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too. Questions about a single email still work after that.</p>
+        <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too, and so does learning your writing style. Questions about a single email still work after that.</p>
       </>
     ),
   },
@@ -58,6 +58,21 @@ const SECTIONS: Section[] = [
           <li>To get a different draft, say what you want, like “make it shorter”. The new one comes below, and the old one stays.</li>
           <li>While an email is open, the <strong>Write a reply</strong> button asks for a draft for it. If Sherlock has to know something first, like whether you can come, it asks you.</li>
           <li>To mark something as done, task finding has to be on. Drafts and calendar events also work without it.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    id: "style", title: "Drafts that sound like you",
+    body: (
+      <>
+        <p>A style note says how you write. Once you have one, every new draft follows it. You find it in the settings, under <strong>Your writing style</strong>.</p>
+        <ul>
+          <li><strong>Learn from my sent emails</strong> reads emails you sent and suggests a note: how you start and sign, how long and how formal your emails are, and which words you like. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</li>
+          <li>Read the note, change what is wrong, and choose <strong>Save</strong>. Drafts don't use it before that.</li>
+          <li>You can also write the note yourself. Then Sherlock doesn't read any older emails.</li>
+          <li>What you ask for in the chat comes first, like “make it formal”. A draft also stays in the language of the email, and as formal as the conversation.</li>
+          <li>Sherlock never changes the note by itself. You can learn it again at any time, and <strong>Delete note</strong> brings back drafts without it.</li>
         </ul>
       </>
     ),
@@ -112,7 +127,7 @@ const SECTIONS: Section[] = [
       <>
         <p>Click your stamp in the top right corner to open the account menu:</p>
         <ul>
-          <li><strong>Settings</strong> is where you change the daily message, turn off task finding, clear the chat, and delete your data.</li>
+          <li><strong>Settings</strong> is where you change the daily message, turn off task finding, say how you write, clear the chat, and delete your data.</li>
           <li><strong>Sign out</strong> ends your session in this browser. Your data stays for the next time.</li>
         </ul>
         <p><strong>Disconnect and delete my data</strong> in the settings ends Sherlock's access to your Gmail and deletes everything we store about you. This can't be undone. Your emails in Gmail stay as they are.</p>
@@ -145,7 +160,7 @@ export default function Help() {
       "Open the email behind an answer to check it.",
       "Sherlock can prepare a reply or a calendar event. It never sends anything, and you decide with a click.",
       "Turn on Today to get a list of what you have to do.",
-      "Sherlock knows your last 14 days of mail, and nothing older.",
+      "Sherlock answers from your last 14 days of mail, and nothing older.",
     ]} />
   );
 }

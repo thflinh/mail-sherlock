@@ -1,0 +1,64 @@
+{
+  "notes": {
+    "alex": {
+      "note": "Friends: open with \"hey [name]!!\" and close with \"cheers,\" then \"alex\" on its own line.\nAlways: write short, casual lines with double exclamation marks and lowercase, using words like \"honestly\", \"super\", and \"no worries\". Keep to about two to four short sentences.\nProfessors and businesses: open with \"Dear Professor [name],\" or \"Hello,\", and close with \"Many thanks in advance,\" or nothing, then the full name \"Alex Rivera\". Write full sentences with capital letters and no emojis.",
+      "missing": [],
+      "leaked": []
+    }
+  },
+  "drafts": [
+    {
+      "id": "sam-poster",
+      "question": "Reply to Sam that the poster looks great, but the title is too small",
+      "passed": true,
+      "failed": [],
+      "text": "I've drafted a reply to Sam's poster draft email. It says the poster looks great but the title is too small. It's ready on the page for you to copy and send.",
+      "draft": "Hi Sam,\n\nThanks for the first draft of the poster. It looks great! The only thing I would change is the title, which is too small.\n\nAlex",
+      "with_note": "A",
+      "without": {
+        "id": "sam-poster",
+        "question": "Reply to Sam that the poster looks great, but the title is too small",
+        "passed": true,
+        "failed": [],
+        "text": "I've drafted a reply to Sam's poster draft email saying it looks great but the title is too small. It's on the page for you to copy; nothing has been sent.",
+        "draft": "Hi Sam,\n\nThanks for the first draft of the poster. It looks great, but the title is too small. I'd suggest making it bigger.\n\nBest,\nAlex"
+      }
+    },
+    {
+      "id": "jordan-movie",
+      "question": "Tell Jordan I can't make the movie on Saturday because I'm meeting Priya then, and say when and where",
+      "passed": false,
+      "failed": [
+        "right sources"
+      ],
+      "text": "I've drafted a reply to Jordan saying you can't make Saturday's movie because you're meeting Priya at Blue Door Cafe on 5th Street at 2 PM. It's ready for you to copy and send.",
+      "draft": "hey jordan!!\n\nsorry, i can't make the movie on saturday, i'm meeting priya then. we're at blue door cafe on 5th street at 2 pm, so i'm stuck there. super sorry, have fun and tell me how it is!!\n\ncheers,\nalex",
+      "with_note": "A",
+      "without": {
+        "id": "jordan-movie",
+        "question": "Tell Jordan I can't make the movie on Saturday because I'm meeting Priya then, and say when and where",
+        "passed": true,
+        "failed": [],
+        "text": "I've drafted a reply to Jordan's movie invitation. It says you're meeting Priya on Saturday at 2 PM at Blue Door Cafe on 5th Street. Nothing has been sent yet.",
+        "draft": "Hi Jordan,\n\nSorry, I can't make the movie on Saturday. I'm meeting Priya that afternoon at 2 PM at Blue Door Cafe on 5th Street.\n\nHave fun, and let me know how the movie is!\n\nAlex"
+      }
+    },
+    {
+      "id": "remind-elena",
+      "question": "Remind Elena that I still need an answer about moving my office hours",
+      "passed": true,
+      "failed": [],
+      "text": "Elena hasn't answered your January 12 office hours question, so I've written a short follow-up for you. Nothing has been sent yet.",
+      "draft": "Hello Elena,\n\nI am following up on my earlier message about moving my office hours on Tuesday, January 12 to the afternoon. Could you let me know whether that works for you?\n\nMany thanks in advance,\nAlex Rivera",
+      "with_note": "B",
+      "without": {
+        "id": "remind-elena",
+        "question": "Remind Elena that I still need an answer about moving my office hours",
+        "passed": true,
+        "failed": [],
+        "text": "I drafted a follow-up to Elena about your request to move your Tuesday, January 12 office hours to the afternoon. Nothing has been sent yet.",
+        "draft": "Hi Elena,\n\nI wanted to follow up on my earlier message about moving my office hours on Tuesday, January 12 to the afternoon. Could you let me know whether that works?\n\nThank you,\nAlex"
+      }
+    }
+  ]
+}

@@ -2,9 +2,9 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from contextlib import asynccontextmanager
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 import html
 import json
 import os
@@ -22,7 +22,6 @@ import asyncio
 import concurrent.futures
 import logging
 import time
-import threading
 from datetime import datetime, timedelta, timezone
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -33,8 +32,10 @@ from email_scope import MAIL_TTL, WINDOW
 from embeddings import warmup
 import gmail
 import search
+import style
 from chat import ChatRequest, chat_stream
 from daily import write_message
+from mail_agent import count_question
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
@@ -67,7 +68,6 @@ SYNC_BATCH = 40
 BATCH_SECONDS = 30
 CHAT_SHOWN = 200  # messages. Older ones stay stored until they are 14 days old
 SYNC_MAX_AGE = 20 * 60  # seconds. The daily message waits for a new sync if the last one is older
-GMAIL_RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 
 def _random_id() -> str:
@@ -262,31 +262,18 @@ async def _sync_window(db, account: dict) -> int:
     Returns how many new emails could not be downloaded. The next sync tries them again.
     """
     email, session_id = account["email"], account["owner_session"]
-    creds = await gmail.credentials_from_row(account)
-    if not creds:
-        raise RefreshError(f"No saved Google access for {email}")
-    if not creds.valid:
-        await asyncio.to_thread(creds.refresh, GoogleRequest())
-        await gmail.persist_refreshed_credentials(db, email, creds)
-
-    # Gmail's client can't be shared between threads, so each worker thread builds one and reuses it.
-    thread = threading.local()
-
-    def messages():
-        if not hasattr(thread, "gmail"):
-            thread.gmail = build("gmail", "v1", credentials=creds)
-        return thread.gmail.users().messages()
+    messages = await gmail.open_mailbox(db, account)
 
     def list_page(params: dict) -> dict:
-        return messages().list(userId="me", q=SYNC_QUERY, maxResults=500, **params).execute(num_retries=GMAIL_RETRIES)
+        return messages().list(userId="me", q=SYNC_QUERY, maxResults=500, **params).execute(num_retries=gmail.RETRIES)
 
     def download(email_id: str) -> dict:
-        raw = messages().get(userId="me", id=email_id, format="full").execute(num_retries=GMAIL_RETRIES)
+        raw = messages().get(userId="me", id=email_id, format="full").execute(num_retries=gmail.RETRIES)
         return {**_raw_message_to_doc(raw, email), "owner_session": session_id}
 
     def is_deleted(email_id: str) -> bool:
         try:
-            raw = messages().get(userId="me", id=email_id, format="minimal").execute(num_retries=GMAIL_RETRIES)
+            raw = messages().get(userId="me", id=email_id, format="minimal").execute(num_retries=gmail.RETRIES)
         except GmailHttpError as exc:
             return exc.resp.status == 404
         return bool({"TRASH", "SPAM"} & set(raw.get("labelIds", [])))
@@ -554,6 +541,7 @@ async def app_status(request: Request, response: Response):
         "syncProblem": None if syncing else account.get("sync_problem"),
         "tasksOn": account.get("tasks_on", False),
         "dailyMessage": account.get("daily_message", DAILY_SETTING),
+        "styleNote": account.get("style_note", ""),
     }
 
 
@@ -1009,6 +997,39 @@ async def get_daily_message(req: DailyRequest, request: Request):
         return nothing
     await _add_to_chat(db, session_id, [message])
     return {"wait": False, "message": message}
+
+
+class StyleNote(BaseModel):
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=style.NOTE_CHARS)]
+
+
+@app.put("/style")
+async def save_style_note(req: StyleNote, request: Request):
+    """Save how the user writes, for drafts. An empty note deletes the saved one."""
+    session_id = await _resolve_session(request)
+    await style.save_note(get_db(), session_id, req.note)
+    return {"ok": True}
+
+
+@app.post("/style/learn")
+async def learn_style_note(request: Request):
+    """Write a note about how the user writes, from emails they sent. It saves nothing: the user reads the note first."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    if not rows:
+        return {"note": None, "problem": "reconnect"}
+    if not await count_question(db, rows[0]["email"]):
+        return {"note": None, "problem": "limit"}
+    try:
+        emails = await style.sent_emails(db, rows[0])
+    except Exception as exc:
+        logger.warning("Style note: could not read the sent mail of %s: %r", rows[0]["email"], exc)
+        return {"note": None, "problem": "reconnect" if _sync_problem(exc) == "reconnect" else "gmail"}
+    if len(emails) < style.FEWEST:
+        return {"note": None, "problem": "few"}
+    note = await style.learn(emails)
+    return {"note": note, "problem": None if note else "claude"}
 
 
 @app.get("/health")

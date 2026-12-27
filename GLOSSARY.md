@@ -39,3 +39,7 @@ _Avoid_: Suggested reply, Gmail draft
 **Proposal**:
 A change that Sherlock prepared because the user asked for it: a new calendar event, or a task or a "waiting for a reply" marked as done. Nothing changes until the user approves it with a click.
 _Avoid_: Suggestion, action, pending change
+
+**Style note**:
+A few lines that say how the user writes, learned from emails they sent. Sherlock uses it only to write drafts. There is none until the user asks for it.
+_Avoid_: Writing profile, persona, tone of voice

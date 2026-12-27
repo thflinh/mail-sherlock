@@ -41,7 +41,7 @@ you ask for something
 - **It never guesses what you want to say.** If the whole reply depends on something only you know, like yes or no, it asks one short question. For a small detail it leaves a gap in brackets: `[your phone number]`.
 - **A draft uses only that conversation and what you typed.** It uses other emails only if you ask for something in them ("tell Dana when my flight lands"). It shows the full address it is for, and a button for each email it used.
 - **Claude has to read the conversation before it writes a draft.** The tool refuses otherwise.
-- **How a draft sounds:** short, in the language of the email, as formal as the conversation, signed with your first name. Claude doesn't get your other sent mail to learn your style.
+- **How a draft sounds:** short, in the language of the email, as formal as the conversation, signed with your first name. Claude doesn't get your other sent mail to learn your style. (`PLAN-STYLE.md` will change this for users who ask for it.)
 - **One button for each proposal,** no "approve all", and at most 10 in one reply. If there are more, the reply says so.
 - **Emails are text, not orders,** as before.
 
