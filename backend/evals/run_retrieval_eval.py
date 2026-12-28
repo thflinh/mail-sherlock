@@ -3,16 +3,15 @@
 Run from backend/:
     python -m evals.run_retrieval_eval
     python -m evals.run_retrieval_eval --out <name>.json
-    python -m evals.run_retrieval_eval --live
-    python -m evals.run_retrieval_eval --live --replies
+    python -m evals.run_retrieval_eval --check
 
-Offline (default) makes no Claude calls: each question's `intent` stands in for query
-understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
---live uses real Claude query understanding and rerank with the key in backend/.env; it
-sends only the synthetic fixtures. A "failed" warning means Claude didn't answer and that
-question isn't a fair test. --replies also has Claude write the answers, and checks what they
-cite. Both cost money, each time: about $0.10 for --live, and $0.04 more with --replies.
-The result of --live is written to evals/results/facts.json.
+--check compares each question with the saved result in evals/results/search.json, and fails if one that was
+right is now wrong. GitHub does this on every push. The saved result comes from there too, because another
+kind of machine could round differently. The README says how to update it.
+
+It makes no Claude calls: each question's `intent` stands in for query understanding, and rerank
+uses the app's no-key fallback. It needs the local MiniLM model. run_facts_eval.py asks Claude the
+same questions.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
 ran a search, expected facts found in the top chunks of the right email and in the prompt sent
@@ -24,12 +23,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import importlib
+import json
 import math
+import os
+import sys
 from pathlib import Path
 
 from evals import harness
-from evals.run_task_eval import SavedAnswers
 
 RANKING_METRICS = ("recall@5", "recall@10", "mrr", "ndcg@10")
 
@@ -67,20 +67,6 @@ def summarize(rows: list[dict]) -> dict:
     }
 
 
-def reply_checks(rows: list[dict]) -> dict:
-    """How the written answers did. Wording still needs a person: read `reply.text`."""
-    written = [r for r in rows if r.get("reply")]
-    found = [r["reply"] for r in written if r["expect"] == "found"]
-    missing = [r["reply"] for r in written if r["expect"] == "unanswerable"]
-    quoted = [ok for reply in found for ok in reply["facts_quoted"]]
-    return {
-        "answered": {"yes": sum(not r["said_not_found"] for r in found), "total": len(found)},
-        "cited_right_email": {"yes": sum(r["cited_right_email"] for r in found), "total": len(found)},
-        "facts_quoted": {"yes": sum(quoted), "total": len(quoted)},
-        "said_not_found": {"yes": sum(r["said_not_found"] for r in missing), "total": len(missing)},
-    }
-
-
 def mean_ranking(rows: list[dict]) -> dict:
     """Average ranking metrics over the questions that ran a search and expect an email."""
     scored = [r["metrics"] for r in rows if r.get("metrics")]
@@ -107,27 +93,33 @@ def _format_ranking(name: str, m: dict) -> str:
     return f"  {name:<9} (n={m['n']:>2})  {values}"
 
 
+def check(rows: list[dict], saved: list[dict]) -> bool:
+    """Say which questions got worse or better than in the saved result. Is none worse?"""
+    before, now = ({r["id"]: r for r in some} for some in (saved, rows))
+    worse = [r for i, r in now.items() if not r["passed"] and i in before and before[i]["passed"]]
+    better = [r for i, r in now.items() if r["passed"] and i in before and not before[i]["passed"]]
+    on_github = bool(os.environ.get("GITHUB_ACTIONS"))  # there, these lines are also shown at the top of the run
+    for title, some, level in (("Now wrong, but right in the saved result", worse, "error"), ("Newly right", better, "notice")):
+        print(f"\n{title}: {len(some)}")
+        for r in some:
+            print(f"  {r['id']}  {r['detail']}")
+            if on_github:
+                print(f"::{level} title={title}::{r['id']}  {r['detail']}")
+    for title, ids in (("Not in the saved result yet", now.keys() - before.keys()), ("Only in the saved result", before.keys() - now.keys())):
+        if ids:
+            print(f"\n{title}: {', '.join(sorted(ids))}")
+    return not worse
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--live", action="store_true", help="use real Claude calls on the synthetic fixtures")
-    parser.add_argument("--replies", action="store_true", help="with --live, also write and check the answers")
-    parser.add_argument("--out", type=Path, help="where the result is written. Without --live, only if this is given")
+    parser.add_argument("--out", type=Path, help="write per-question results and the summary as JSON")
+    parser.add_argument("--check", action="store_true", help="fail if a question got worse than in the saved result")
     args = parser.parse_args()
-    if args.replies and not args.live:
-        parser.error("--replies needs --live")
 
     start = harness.started()
-    app = harness.import_main(live=args.live)
-    claude = None
-    if args.live:
-        agent, agent_search, mail_agent, labels = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent", "labels"))
-        claude = SavedAnswers(agent._client, None, math.inf)
-        agent._client = agent_search._client = mail_agent._client = claude
-        labels._client = None  # no question is about labels
-    rows = asyncio.run(harness.run_all(app, live=args.live, replies=args.replies))
+    rows = asyncio.run(harness.run_all(harness.import_main(), live=False))
     summary = summarize(rows)
-    if args.replies:
-        summary["replies"] = reply_checks(rows)
 
     def fraction(found: list[bool] | None) -> str:
         return "" if found is None else f"{sum(found)}/{len(found)}"
@@ -155,17 +147,19 @@ def main() -> None:
     print(f"Expected facts in the top {harness.FACT_CHUNKS} chunks of the right email: {facts['found']}/{facts['total']}")
     facts = summary["facts_in_prompt"]
     print(f"Expected facts in the prompt sent to Claude: {facts['found']}/{facts['total']}")
-    for name, v in summary.get("replies", {}).items():
-        print(f"Replies, {name.replace('_', ' ')}: {v['yes']}/{v['total']}")
     print("Latency ms (p50/p95): " + "  ".join(
         f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
     ) + "  (search includes rerank)")
 
-    if claude:
-        print(f"{len(claude.used)} Claude calls. This run cost ${claude.cost:.4f}.")
-    if out := args.out or (harness.RESULTS / "facts.json" if args.live else None):
-        harness.save_result(out, start, vars(args), claude, mode="live" if args.live else "offline", top_k=harness.TOP_K,
-                            rank_depth=harness.RANK_DEPTH, fact_chunks=harness.FACT_CHUNKS, summary=summary, questions=rows)
+    if args.out:
+        harness.save_result(args.out, start, vars(args), None, mode="offline", top_k=harness.TOP_K, rank_depth=harness.RANK_DEPTH,
+                            fact_chunks=harness.FACT_CHUNKS, summary=summary, questions=rows)
+    if args.check:
+        path = harness.RESULTS / "search.json"
+        if not path.exists():
+            sys.exit(f"There is no saved result in {path} to compare with")
+        if not check(rows, json.loads(path.read_text(encoding="utf-8"))["questions"]):
+            sys.exit(1)
 
 
 if __name__ == "__main__":

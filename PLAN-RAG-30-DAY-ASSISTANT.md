@@ -66,7 +66,7 @@ Each stage is one or more small PRs. A stage is done when its tasks are complete
 
 ## Evaluation
 
-The evaluation set is synthetic: `backend/evals/emails.json` (61 emails, 2 accounts; 43 until Stage 6) and `backend/evals/questions.jsonl` (161 questions, 85 dev / 76 heldout; 149 until Stage 8, 140 until Stage 7, 110 until Stage 6, 90 until Stage 4, 35 until Stage 3). The harness runs the real sync and chat code against fake Gmail and an in-memory MongoDB. The default run uses real MiniLM and simulated intent with no Claude calls; `--live` adds real Claude, and `--live --replies` also has it write the answers and checks their sources.
+The evaluation set is synthetic: `backend/evals/emails.json` (61 emails, 2 accounts; 43 until Stage 6) and `backend/evals/questions.jsonl` (161 questions, 85 dev / 76 heldout; 149 until Stage 8, 140 until Stage 7, 110 until Stage 6, 90 until Stage 4, 35 until Stage 3). The harness runs the real sync and chat code against fake Gmail and an in-memory MongoDB. `evals.run_retrieval_eval` uses real MiniLM and simulated intent with no Claude calls. `evals.run_facts_eval` asks real Claude, which also writes the answers, and checks their sources (until December 2026 this was `--live --replies` of the first one).
 
 Each run reports pass/fail on the top 5, recall@5/@10, MRR and nDCG@10 on the top 10, whether expected facts reach the top 3 chunks of the right email and the prompt sent to Claude, and latency. `evals.compare_results` diffs two runs.
 

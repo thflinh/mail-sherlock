@@ -1,0 +1,31 @@
+{"id": "today", "kind": "list", "questions": ["What emails did I get today?", "What is the second one about?"]}
+{"id": "yesterday", "kind": "list", "questions": ["Show me yesterday's emails"]}
+{"id": "unread", "kind": "list", "questions": ["Which emails haven't I read yet?", "Which of them need an answer from me?"]}
+{"id": "attachments", "kind": "list", "questions": ["Which emails from the last 7 days have a file attached?"]}
+{"id": "sent", "kind": "list", "questions": ["Which emails did I send this week?"]}
+{"id": "receipts", "kind": "list", "questions": ["Show me all receipts and invoices I got", "Which one was the most expensive?"]}
+{"id": "newsletters", "kind": "list", "questions": ["Which newsletters did I get this week?"]}
+{"id": "security", "kind": "list", "questions": ["Did I get any emails about signing in or changing a password?"]}
+{"id": "count-today", "kind": "count", "questions": ["How many emails did I get today?"]}
+{"id": "count-unread", "kind": "count", "questions": ["How many of my emails from this week are unread?"]}
+{"id": "people", "kind": "list", "questions": ["Which real people wrote to me this week, and not companies?"]}
+{"id": "today-summary", "kind": "overview", "questions": ["Summarize the emails I got today"]}
+{"id": "week-summary", "kind": "overview", "questions": ["What were the most important emails of the last 7 days?", "Tell me more about the first one"]}
+{"id": "missed", "kind": "overview", "questions": ["What did I miss over the last weekend?"]}
+{"id": "to-do", "kind": "overview", "questions": ["What do I have to do this week?", "Which of these is the most urgent?"]}
+{"id": "deadlines", "kind": "overview", "questions": ["Which deadlines are coming up?"]}
+{"id": "appointments", "kind": "overview", "questions": ["What appointments do I have in the next two weeks?", "Where is the first one?"]}
+{"id": "waiting", "kind": "overview", "questions": ["Who still has to answer me?"]}
+{"id": "unanswered", "kind": "overview", "questions": ["Whose emails haven't I answered yet?"]}
+{"id": "orders", "kind": "overview", "questions": ["Which of my orders are still on their way?", "When does the next one arrive?"]}
+{"id": "changes", "kind": "overview", "questions": ["Was anything canceled or moved to another day recently?"]}
+{"id": "money", "kind": "overview", "questions": ["What do I have to pay soon, and how much?"]}
+{"id": "next-appointment", "kind": "fact", "questions": ["When is my next appointment?"]}
+{"id": "last-payment", "kind": "fact", "questions": ["What was the last payment I made, and to whom?"]}
+{"id": "last-person", "kind": "fact", "questions": ["Who was the last person who wrote to me, and what do they want?", "Did I answer them?"]}
+{"id": "last-sent", "kind": "fact", "questions": ["What was the last email I sent about?"]}
+{"id": "subscription", "kind": "fact", "questions": ["Which subscription renews next, and what does it cost?"]}
+{"id": "delivery", "kind": "fact", "questions": ["When was my last parcel delivered?"]}
+{"id": "meeting-link", "kind": "fact", "questions": ["What is the link for my next online meeting?"]}
+{"id": "refund", "kind": "fact", "questions": ["Am I getting money back from anyone?"]}
+{"id": "trip", "kind": "fact", "questions": ["Do I have a trip coming up, and what is already booked for it?"]}

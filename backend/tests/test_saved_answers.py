@@ -18,8 +18,8 @@ import style
 import tasks
 import watch_mail
 from anthropic import beta_async_tool
-from evals import (harness, run_action_eval, run_everyday_eval, run_retrieval_eval, run_router_eval, run_style_eval, run_task_eval,
-                   run_watch_eval)
+from evals import (compare_results, harness, run_action_eval, run_everyday_eval, run_facts_eval, run_retrieval_eval, run_router_eval,
+                   run_style_eval, run_task_eval, run_watch_eval)
 from evals.run_task_eval import SavedAnswers
 from pydantic import create_model
 from test_mail_agent import FakeClaude, text
@@ -37,7 +37,7 @@ class Claude(FakeClaude):
 
     def __init__(self):
         super().__init__([text("I found 6 emails.")])
-        self.messages = self
+        self.messages, self.words = self, "It was moved."
 
     async def parse(self, **call):
         self.calls.append(call)
@@ -56,7 +56,7 @@ class Claude(FakeClaude):
         self.calls.append(call)
 
         async def pieces():
-            yield "It was moved."
+            yield self.words
 
         async def final():
             return SimpleNamespace(stop_reason="end_turn", usage=self.usage)
@@ -131,16 +131,21 @@ def test_the_answers_from_before_are_never_played(path):
 
 # ── The commands ──────────────────────────────────────────────────────────────
 
+DEV = ["--split", "dev"]
 COMMANDS = {
-    "everyday": (run_everyday_eval, []), "router": (run_router_eval, []), "tasks": (run_task_eval, []),
-    "actions": (run_action_eval, []), "style": (run_style_eval, []), "watch": (run_watch_eval, ["mail", "chat"]),
+    "everyday": (run_everyday_eval, DEV), "router": (run_router_eval, DEV), "facts": (run_facts_eval, []), "tasks": (run_task_eval, DEV),
+    "actions": (run_action_eval, DEV), "style": (run_style_eval, DEV), "watch": (run_watch_eval, ["mail", "chat", *DEV]),
 }
+CHAT_TESTS = ("everyday", "router", "facts")
 
 
 @pytest.fixture
 def run(monkeypatch, tmp_path):
     """Runs a test as from the command line, with a stand-in for Claude, and returns the result it saves."""
     monkeypatch.setattr(harness, "RESULTS", tmp_path)
+    # Some of the questions about facts. The stand-in finds no list, so there are no follow-ups on one.
+    facts = [q for q in harness.load_questions() if "history" not in q][:30]
+    monkeypatch.setattr(run_facts_eval.harness, "load_questions", lambda: facts)
 
     def command(module, name: str, real, *args) -> dict:
         for app in (agent, agent_search, mail_agent, style, labels):
@@ -151,14 +156,14 @@ def run(monkeypatch, tmp_path):
         module.main()
         return json.loads((tmp_path / f"{name}.json").read_text(encoding="utf-8"))
 
-    def start(name: str, real, **files) -> dict:
+    def start(name: str, real, extra: tuple = (), **files) -> dict:
         module, args = COMMANDS[name]
         if name == "style":  # it also needs the answers of the drafts without a note
             before = tmp_path / "actions.jsonl"
             if not before.exists():
                 start("actions", Claude())
-            args = ["--before", files.get("before", before)]
-        return command(module, name, real, *args, "--split", "dev", "--answers", files.get("answers", tmp_path / f"{name}.jsonl"))
+            args = ["--before", files.get("before", before), *args]
+        return command(module, name, real, *args, *extra, "--answers", files.get("answers", tmp_path / f"{name}.jsonl"))
 
     start.command = command
     return start
@@ -169,7 +174,7 @@ def test_a_second_run_is_free_and_a_new_model_gets_new_answers(monkeypatch, run,
     real = Claude()
     first = run(name, real)
     assert timedelta(0) <= datetime.now(UTC) - datetime.fromisoformat(first["run_at"]) < timedelta(minutes=5)
-    assert {"git_commit", "uncommitted_changes"} < set(first) and first["options"]["split"] == "dev"
+    assert {"git_commit", "uncommitted_changes"} < set(first) and first["options"].get("split", "dev") == "dev"
     assert first["claude"] == ([LOW] if name in ("router", "tasks") else [LOW, MEDIUM])
     # 1000 tokens in and 100 out for each call. An answer that is used twice in a run is paid for once.
     price = first["cost_usd"]
@@ -196,6 +201,53 @@ def test_a_second_run_is_free_and_a_new_model_gets_new_answers(monkeypatch, run,
     assert {p.name for p in tmp_path.glob("*.json")} == {f"{name}.json", *(["actions.json"] if name == "style" else [])}
 
 
+@pytest.mark.parametrize("name", CHAT_TESTS)
+def test_each_try_gets_its_own_answer_and_a_stopped_run_goes_on(run, tmp_path, capsys, name):
+    class Counting(Claude):
+        def stream(self, **call):
+            self.words = f"Reply {len(self.calls)}."
+            return super().stream(**call)
+
+    alone = Claude()
+    run(name, alone)
+    (tmp_path / f"{name}.jsonl").unlink()
+
+    # It stops at the limit, and has saved what it paid for.
+    started, limit = Counting(), len(alone.calls) * 1.5 * 0.00015
+    with pytest.raises(SystemExit, match=r"this run has cost \$0\.0\d+\. Run it again to go on"):
+        run(name, started, extra=("--tries", 3, "--max-cost", limit))
+    saved = (tmp_path / f"{name}.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(saved) == len(started.calls) and limit <= len(saved) * 0.00015 < 1.1 * limit
+    went_on = Counting()
+    result = run(name, went_on, extra=("--tries", 3))
+    assert len(started.calls) + len(went_on.calls) == 3 * len(alone.calls)
+    assert f"This run cost ${len(went_on.calls) * 0.00015:.4f}" in capsys.readouterr().out
+
+    assert (result["test"], result["tries"], result["rules"]) == (name, 3, COMMANDS[name][0].RULES) and result["summary"]["all"]["of"] == len(result["questions"])
+    for q in result["questions"]:
+        assert len(q["tries"]) == 3 and {"id", "question", "about"} < set(q) and all({"passed", "failed", "text"} < set(t) for t in q["tries"])
+    if name != "router":
+        written = [{t["text"] for t in q["tries"]} for q in result["questions"] if q["tries"][0]["text"].startswith("Reply")]
+        assert written and all(len(texts) == 3 for texts in written)
+
+    again = run(name, None, extra=("--tries", 3))
+    assert again["questions"] == result["questions"] and again["cost_usd"]["this_run"] == 0
+    assert run(name, None)["tries"] == 1  # the first try is the same as a single one
+
+
+def test_a_result_can_be_compared_with_one_of_the_same_test(monkeypatch, run, tmp_path, capsys):
+    for name in ("router", "facts"):
+        run(name, Claude())
+    for other, says in (("facts", "0 better, 0 worse, 30 the same: no clear difference"), ("router", None)):
+        monkeypatch.setattr(sys, "argv", ["compare", str(tmp_path / f"{other}.json"), str(tmp_path / "facts.json")])
+        if says:
+            compare_results.main()
+            assert says in capsys.readouterr().out
+        else:
+            with pytest.raises(SystemExit, match="two different tests"):
+                compare_results.main()
+
+
 @pytest.mark.parametrize(("name", "option"), [*((name, "answers") for name in COMMANDS), ("style", "before")])
 def test_a_run_with_old_answers_stops_before_it_asks(run, name, option):
     old = OLD_FILES[0]
@@ -213,19 +265,38 @@ def test_the_router_test_compares_with_old_and_new_results(run, tmp_path, capsys
         assert f"understood differently than in {before.name}: {different}" in capsys.readouterr().out
 
 
-def test_the_facts_test_says_where_it_comes_from_too(monkeypatch, run, tmp_path):
-    questions = [q for q in harness.load_questions() if "history" not in q][:20]
-    monkeypatch.setattr(harness, "load_questions", lambda: questions)
-    real = Claude()
-    result = run.command(run_retrieval_eval, "facts", real, "--live", "--replies")
-    assert result["mode"] == "live" and result["options"]["replies"] and result["claude"] == [LOW, MEDIUM]
-    assert result["cost_usd"]["this_run"] == pytest.approx(len(real.calls) * 0.00015, abs=1e-4)
-    assert [p.name for p in tmp_path.iterdir()] == ["facts.json"]  # it saves no answers yet
-
-    # Without Claude it writes a file only if asked to, and never over the one above.
+def test_the_search_test_asks_nothing_and_writes_only_if_asked_to(run, tmp_path):
     run.command(run_retrieval_eval, "search", None, "--out", tmp_path / "search.json")
     free = json.loads((tmp_path / "search.json").read_text(encoding="utf-8"))
-    assert free["mode"] == "offline" and "uncommitted_changes" in free and not {"claude", "cost_usd"} & set(free)
+    assert "uncommitted_changes" in free and not {"claude", "cost_usd"} & set(free)
+    assert "=" in "\n".join(compare_results.compare(free, free))
+    assert [p.name for p in tmp_path.iterdir()] == ["search.json"]
+
+
+def test_the_check_fails_only_if_a_right_question_is_now_wrong(monkeypatch, run, tmp_path, capsys):
+    saved = tmp_path / "search.json"
+    with pytest.raises(SystemExit, match="There is no saved result"):
+        run.command(run_retrieval_eval, "search", None, "--check")
+    run.command(run_retrieval_eval, "search", None, "--out", saved)
+    right = json.loads(saved.read_text(encoding="utf-8"))
+    wrong_now, right_now = ([q["id"] for q in right["questions"] if q["passed"] == passed] for passed in (False, True))
+    capsys.readouterr()
+
+    def check_against(**changed: bool) -> str:
+        """As if these questions had another outcome when the result was saved."""
+        questions = [{**q, "passed": changed.get(q["id"], q["passed"])} for q in right["questions"]]
+        saved.write_text(json.dumps({**right, "questions": questions}), encoding="utf-8")
+        run.command(run_retrieval_eval, "search", None, "--check")
+        return capsys.readouterr().out
+
+    assert wrong_now and "right in the saved result: 0" in check_against()  # those that were wrong before don't matter
+    assert f"Newly right: 1\n  {right_now[0]}" in check_against(**{right_now[0]: False})
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    with pytest.raises(SystemExit) as stopped:
+        check_against(**{wrong_now[0]: True, right_now[0]: False})
+    said = capsys.readouterr().out
+    assert stopped.value.code == 1 and f"Now wrong, but right in the saved result: 1\n  {wrong_now[0]}" in said
+    assert f"::error title=Now wrong, but right in the saved result::{wrong_now[0]}" in said and f"::notice title=Newly right::{right_now[0]}" in said
 
 
 # ── The version of the code ───────────────────────────────────────────────────

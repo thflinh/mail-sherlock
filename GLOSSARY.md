@@ -32,6 +32,14 @@ _Avoid_: Today tab, task list
 The screen that lists every running watch and what happened to it so far, and the ones that ended in the last 14 days. Each can be stopped there, or go on. A new one starts in the chat.
 _Avoid_: Watching tab, watchlist, tracking
 
+**Case**:
+One job application that Sherlock follows over many emails, from the first confirmation to the final answer. It keeps short facts about what happened, never the text of the emails.
+_Avoid_: Application, project, workflow
+
+**Cases view**:
+The screen that lists every case with its stage, its history, and what comes next.
+_Avoid_: Cases tab, pipeline, job tracker
+
 **Calendar event**:
 An entry in the app's own calendar, typed in by the user or added from a task or an appointment.
 _Avoid_: Appointment

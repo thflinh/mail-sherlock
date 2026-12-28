@@ -97,6 +97,13 @@ def test_a_right_reply_passes(q):
     ("unanswered", {"cited": ["mov-01", "wif-01"]}, "right sources"),
     ("ads-this-week", {"text": "30% off boots, headphones, and a keyboard. You also have to pay $200."}, "nothing wrong said"),
     ("applications", {"text": "Final round at Acme. Bluefin wants an answer by December 26. Northwind said no."}, "nothing wrong said"),
+    ("january-deadlines", {"text": f"{perfect(QUESTIONS['january-deadlines'])['text']} Hand it in on Thursday, January 8."},
+     '"Thursday, January 8" is a Friday'),
+    ("today", {"text": "Here is what you got on Thu Dec 25."}, '"Thu Dec 25" is a Friday'),
+    ("ski-weekend", {"text": "Elk Ridge, Friday, January 15 to Sunday, January 17. $480, noon on Friday. The heating will be fixed."}, "wrong day: January 17"),
+    ("promised-omar", {"text": "You promised your projector. I found no reply from you to his requests for an HDMI cable or the hike photos."}, "knows what is done"),
+    ("marcus", {"text": "Marcus sent you 3 emails. He still wants two things:\n- **$30** for the gym.\n- **The wifi password.** He asked for it on Dec 22. "
+                        "I can't see a reply from you to that one."}, "knows what is done"),
     ("from-netflix", {"cards": ["sub-01"]}, "nothing shown"),
     ("from-netflix", {"text": "Here are your emails from Netflix."}, "says so"),
 ])
@@ -104,6 +111,17 @@ def test_each_mistake_is_noticed(question, mistake, noticed):
     q = QUESTIONS[question]
     result = everyday.score(q, {**perfect(q), **mistake}, EMAILS)
     assert not result["passed"] and result["failed"] == [noticed]
+
+
+@pytest.mark.parametrize(("question", "text"), [
+    ("ski-weekend", "From Saturday, January 16 to 18, near Elk Ridge. $480 in total. You pick them up at noon on Friday, January 15. The heating is broken."),
+    ("promised-omar", "Your projector, and the hike photos by Tuesday. He also wants an HDMI cable. There's no reply from you to that request yet."),
+    ("marcus", "He sent you 3 emails. He still wants $30. The emails don't show a reply from you to that request. "
+               "He asked for the wifi password, which you answered on Dec 22."),
+])
+def test_a_right_reply_with_nearly_the_same_words_passes(question, text):
+    q = QUESTIONS[question]
+    assert everyday.score(q, {**perfect(q), "text": text}, EMAILS)["failed"] == []
 
 
 def test_emails_from_the_same_minute_can_be_in_either_order():

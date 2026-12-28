@@ -61,7 +61,7 @@ flowchart TD
 | Database | MongoDB 7 |
 | Web page | React 18, TypeScript, Vite, plain CSS |
 
-[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), [PLAN-ACTIONS.md](PLAN-ACTIONS.md), [PLAN-STYLE.md](PLAN-STYLE.md), and [PLAN-WATCH.md](PLAN-WATCH.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
+[PLAN-AGENT.md](PLAN-AGENT.md), [PLAN-TASKS.md](PLAN-TASKS.md), [PLAN-ONE-CHAT.md](PLAN-ONE-CHAT.md), [PLAN-ACTIONS.md](PLAN-ACTIONS.md), [PLAN-STYLE.md](PLAN-STYLE.md), [PLAN-WATCH.md](PLAN-WATCH.md), and [PLAN-EVALS.md](PLAN-EVALS.md) explain the decisions behind this and how each one was tested. [GLOSSARY.md](GLOSSARY.md) defines the words the project uses.
 
 ## How good are the answers?
 
@@ -97,23 +97,25 @@ ruff check backend/              # from the main folder, with ruff 0.15.11
 cd web && npx tsc --noEmit
 ```
 
-GitHub Actions runs these and a build on every push. A push to `main` also deploys to the server in the repo's secrets, so that job fails in a fork without them.
+GitHub Actions runs these, the free search test, and a build on every push. A push to `main` also deploys to the server in the repo's secrets, so that job fails in a fork without them.
 
 ### Testing the answers
 
-Run these from `backend/`. All but the first call Claude with your key, so they cost money. They send only made-up mail and stop at `--max-cost`.
+Run these from `backend/`. All but the first call Claude with your key, so they cost money. They send only made-up mail and stop at `--max-cost`. The cost is for asking each question once.
 
 | Command | Tests | Cost |
 | --- | --- | --- |
 | `python -m evals.run_retrieval_eval` | Search, without Claude | free |
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
+| `python -m evals.run_facts_eval` | Questions about a fact or a topic | about $0.16 |
 | `python -m evals.run_router_eval` | The choice between the two paths | about $0.09 |
 | `python -m evals.run_task_eval` | Finding tasks | about $0.10 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 | `python -m evals.run_watch_eval mail chat` | Emails you're waiting for | about $0.08 |
+| `python -m evals.run_hard_eval` | Hard questions, made from real mistakes | about $0.002 for each question |
 
-The last six also need a file for Claude's answers, like `--answers evals/results/everyday.jsonl`.
+All but the first also need a file for Claude's answers, like `--answers evals/results/everyday.jsonl`.
 
 **When an answer is used again.** Every answer is saved in that file. A later run uses it again only if everything that was sent is the same: the model, its settings, the instructions, the answer format, the tools, and the messages. So the same test a second time is free, and a new model or a changed instruction always gets new answers. One file for each test is enough, because it can hold the answers of several models. A new model also needs its price in `PRICES` in `evals/run_task_eval.py`, or the test stops before it asks.
 
@@ -129,7 +131,64 @@ The answer files with a date in their name are older and don't say which model t
 | `claude` | Each model that was asked, with its settings. The agent has other settings than the rest |
 | `cost_usd` | `all_answers` is the price of all answers in the result, and `this_run` is what this run paid. It's 0 if all of them were saved before |
 
-`python -m evals.run_retrieval_eval --live --replies` asks Claude the questions about facts and topics, for about $0.14, and writes `facts.json`. It doesn't save its answers yet, so it costs the same each time. Without `--live`, that test writes a result only with `--out`.
+The chat tests (everyday questions, facts and topics, the two paths, and hard questions) also save every reply with the reasons why it is wrong, and their scores with a margin of error. The regular set is the 52 everyday questions and the 161 about facts and topics.
+
+### Is the new version better?
+
+```bash
+python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --tries 3
+python -m evals.compare_results evals/results/everyday.json
+```
+
+- **`--tries 3` asks each question 3 times,** because Claude doesn't always give the same answer. A question then counts with its share of right tries. If a run stops at its cost limit, run it again: it goes on where it was, and saved answers are free.
+- **`compare_results` compares the result with the one you committed last.** It shows every question that changed, with both replies, and ends with "better", "worse", or "no clear difference". It says "better" or "worse" only if chance would cause such a difference in fewer than 5 of 100 cases. With one try for each question, 6 worse and none better is "worse", and 5 is not enough.
+- **"95% sure: 81% to 97%" is the margin of a score.** Questions about the same conversation tend to go wrong together, so they count as one group in both.
+- **It warns you** if the two runs have different questions, tries, or scoring rules.
+
+### The free search test on GitHub
+
+`python -m evals.run_retrieval_eval --check` runs on every push, without Claude and without a key. It fails if a question that was right in `evals/results/search.json` is now wrong, and names it.
+
+To accept a change that makes a question worse on purpose, download `search-result` from that run on GitHub, put its `search.json` into `backend/evals/results/`, and commit it with the change. Use the file from GitHub and not one from your computer, because the search model can round differently there.
+
+### Reviewing your own questions
+
+Made-up questions don't show how Sherlock does with real mail. So you can go through its replies to your own questions, and mark each as right or wrong:
+
+```bash
+docker compose up -d mongo                  # from the main folder, if the app isn't running
+cd backend && python -m evals.review        # opens http://127.0.0.1:8765
+```
+
+- **It shows** the question, the reply, and its emails side by side, the oldest first. Press R for right, W for wrong, S to skip, or N for the next one. The app deletes an email 15 days after it was sent, so do this once or twice a week.
+- **It is only on your computer.** Nothing can open it from outside, it only reads the app's database, and it asks Claude nothing. If the database has more than one account, name yours with `--account`.
+- **What you mark is in the folder `review/`,** which git ignores and the Docker image doesn't get. The text of emails is saved only for wrong replies. `python -m evals.review delete` deletes everything.
+- **Claude can read the reason you write, and nothing else,** unless you tick a reply. `python -m evals.review file` writes `review/for-claude.md` with exactly that.
+- **Give each mistake a kind,** like "old date". You can stop when the last 20 replies showed no new kind. The page tells you.
+- **Not enough questions?** After 30 marked replies, `python -m evals.run_prepared` asks 39 prepared ones on your mail, for about $0.10. It says the price first. The replies are only on the review page, not in your chat.
+
+### From a mistake to a hard question
+
+A mistake from the review becomes a test question with made-up people and emails. Nothing from real mail goes into the repo ([why](docs/adr/0002-tests-use-only-made-up-mail.md)).
+
+1. Write the file for Claude, and let Claude write a made-up version of the mistake into `evals/hard.jsonl` and `evals/hard_emails.json`. [hard.py](backend/evals/hard.py) explains the fields. Each kind of mistake needs a question in both halves, known and held back, with different people and emails.
+2. `python -m evals.hard` shows what is wrong with the questions, like an address that could be real.
+3. `python -m evals.run_hard_eval --answers evals/results/hard.jsonl --new` asks each new one 3 times. It counts only if Sherlock makes the same mistake at least once.
+4. `python -m evals.hard approve` shows you each one with its emails and its right answer. It counts only after your yes, and again after each later change.
+5. `python -m evals.review link 3 hard-moved-dentist` says which question came from mistake 3, and deletes the copies of its emails.
+
+A normal run asks only the known half, and says how many it left out. If you change something because of a held-back question, run `python -m evals.hard known <its id>`.
+
+### Before a release
+
+A release run is needed before you commit a change to the chat's instructions, the Claude model, or the search. Other changes don't need one.
+
+1. Run `python -m evals.run_release`. It asks all chat questions and all hard ones 3 times each, for about $1.10. It says the price first, and goes on where it was if it stops.
+2. Read the report. It has the regular set, the two paths, the known hard questions, and the held-back ones, each with its margin and a verdict against the last release. The goal for the regular set is "not worse".
+3. Let Claude read all replies to the hard questions in `evals/results/release.json`, and decide about the doubtful ones yourself. The script still misses some mistakes.
+4. Commit the change together with `release.json` and `release.jsonl` in `evals/results/`, and `evals/hard.jsonl`. The next release is compared with this one.
+
+A hard question that was right in all 3 tries at two releases in a row moves to the regular set.
 
 ### Where things are
 

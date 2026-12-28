@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review</title>
+  <link rel="stylesheet" href="page.css">
+  <script src="page.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>Review</h1>
+    <p id="progress" role="status"></p>
+    <button id="show-kinds" type="button" aria-expanded="false" aria-controls="kinds">Mistakes and their kinds</button>
+  </header>
+  <p id="problem" role="alert" hidden></p>
+  <section id="kinds" aria-label="Mistakes and their kinds" hidden></section>
+  <main>
+    <nav aria-label="Replies">
+      <label>Show
+        <select id="filter">
+          <option value="open">not marked</option>
+          <option value="marked">marked</option>
+          <option value="wrong">wrong</option>
+          <option value="skip">skipped</option>
+        </select>
+      </label>
+      <ol id="replies"></ol>
+    </nav>
+    <article id="reply"></article>
+    <aside id="emails" aria-label="Emails"></aside>
+  </main>
+</body>
+</html>

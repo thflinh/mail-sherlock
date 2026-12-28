@@ -10,7 +10,7 @@ through the real chat path (`chat_stream`). Only these are replaced:
 
 emails.json       synthetic messages: id, thread, account, age_days, from, subject, labels,
                   text or html (html = an HTML-only message), optional to, cc and attachments.
-questions.jsonl   one question per line: id, split (dev|heldout), category, question,
+questions.jsonl   one question per line: id, split (dev|heldout, from when half of them were held back), category, question,
                   expect (found|empty|clarify|chitchat|unanswerable), relevant_ids, and optional
                   forbidden_ids, filters, intent, history, position, context_ids,
                   open_email_id, expected_facts (exact text quoted from a relevant email).
@@ -86,6 +86,7 @@ TOP_K = 5  # results the app shows; pass/fail is judged on these
 RANK_DEPTH = 10  # ranking metrics look this deep
 FACT_CHUNKS = 3  # the fact check looks at this many top chunks
 ANSWER_MODES = {"answer", "extract"}
+SEARCH_NOW = datetime(2026, 12, 26, 6, 40, tzinfo=UTC)  # for questions.jsonl. Fixed, because the ranking depends on how old mail is
 TASK_NOW = datetime(2026, 12, 25, 12, tzinfo=UTC)  # fixed, so "by Friday" is always the same day
 
 
@@ -129,7 +130,7 @@ def load_emails() -> list[dict]:
     return json.loads((EVALS_DIR / "emails.json").read_text(encoding="utf-8"))
 
 
-def _load_lines(name: str) -> list[dict]:
+def _load_lines(name: str | Path) -> list[dict]:
     lines = (EVALS_DIR / name).read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines if line.strip()]
 
@@ -297,6 +298,20 @@ def fake_google(main, fakes: dict[str, FakeGmail]):
 
     with (mock.patch.object(main, "build", build), mock.patch("gmail.build", build),
           mock.patch("gmail.credentials_from_row", credentials_from_row)):
+        yield
+
+
+@contextlib.contextmanager
+def clock(now: datetime):
+    """Let the app believe that it is `now`."""
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now
+
+    with contextlib.ExitStack() as stack:
+        for name in ("email_scope", "claude", "mail_agent"):
+            stack.enter_context(mock.patch.object(importlib.import_module(name), "datetime", Clock))
         yield
 
 
@@ -562,19 +577,21 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
     mode = meta.get("mode")
     returned = [r["id"] for r in meta.get("results") or []]
     used = (meta.get("context") or {}).get("active_email_id") if mode in ANSWER_MODES else None
+    if replies:
+        row["text"] = "".join(e["text"] for e in events if e["type"] == "token")
     if replies and mode in ANSWER_MODES:
         row["reply"] = score_reply(q, chat.NOT_FOUND, events)
     return {**row, "mode": mode, "returned": returned, "used": used, **score(q, mode, returned, used, ages)}
 
 
-async def run_all(main, *, live: bool, replies: bool = False, now: datetime | None = None) -> list[dict]:
-    now = now or datetime.now(UTC)
+async def run_all(main, *, live: bool, replies: bool = False) -> list[dict]:
     emails = load_emails()
     ages = {e["id"]: e["age_days"] for e in emails}
     db = AsyncMongoMockClient()["sherlock_eval"]
-    fakes = await ingest(main, db, emails, now)
     rows = []
-    with mail_window():
+    # Sorting new mail into labels would ask Claude too, and no question is about labels.
+    with clock(SEARCH_NOW), mail_window(), mock.patch.object(importlib.import_module("labels"), "_client", None):
+        fakes = await ingest(main, db, emails, SEARCH_NOW)
         for q in load_questions():
             rows.append(await run_question(main, db, q, ages, fakes, live=live, replies=replies))
     return rows

@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 
 from agent import NOT_FOUND
-from evals import harness, run_retrieval_eval
+from evals import harness, run_facts_eval
 from mongomock_motor import AsyncMongoMockClient
 
 main = harness.import_main()
@@ -47,6 +47,22 @@ def test_rows_carry_ranking_facts_and_latency():
     assert next(r for r in rows if r["id"] == "q25-followup-open-email")["ranking"] is None
 
 
+def test_the_result_is_the_same_on_another_day(monkeypatch):
+    def run() -> list[dict]:
+        return [{k: v for k, v in r.items() if k != "latency_ms"} for r in asyncio.run(harness.run_all(main, live=False))]
+
+    today = run()
+
+    class NextMonth(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 30, 12, tzinfo=UTC)
+
+    for name in ("email_scope", "claude", "mail_agent", "evals.harness"):
+        monkeypatch.setattr(f"{name}.datetime", NextMonth)
+    assert run() == today
+
+
 def test_facts_in_prompt_checks_only_the_text_sent_to_claude():
     q = {"expect": "found", "expected_facts": ["$145 per term", "Room 12"]}
     assert harness.facts_in_prompt(q, ["Body:\nPottery is  $145 PER\nterm.\n\nQuestion: price?"]) == [True, False]
@@ -73,7 +89,7 @@ def test_written_replies_are_checked_and_only_the_question_is_paid_for(monkeypat
 
     assert asked == [followup["question"], unanswerable["question"]]
     assert rows[0]["reply"]["cited"] == followup["relevant_ids"]
-    assert run_retrieval_eval.reply_checks(rows) == {
+    assert run_facts_eval.reply_checks(rows) == {
         "answered": {"yes": 1, "total": 1},
         "cited_right_email": {"yes": 1, "total": 1},
         "facts_quoted": {"yes": 1, "total": 1},
@@ -87,4 +103,4 @@ def test_a_wrong_source_or_a_guess_fails_the_reply_checks():
     reply = harness.score_reply(found, NOT_FOUND, events)
     assert (reply["cited_right_email"], reply["facts_quoted"], reply["said_not_found"]) == (False, [False], False)
     guess = harness.score_reply({"expect": "unanswerable"}, NOT_FOUND, events)
-    assert run_retrieval_eval.reply_checks([{"expect": "unanswerable", "reply": guess}])["said_not_found"] == {"yes": 0, "total": 1}
+    assert run_facts_eval.reply_checks([{"expect": "unanswerable", "reply": guess}])["said_not_found"] == {"yes": 0, "total": 1}

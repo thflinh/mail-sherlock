@@ -3,12 +3,14 @@
 Run from backend/:
     python -m evals.run_router_eval --answers evals/results/router.jsonl --split dev
     python -m evals.run_router_eval --answers evals/results/router.jsonl
+    python -m evals.run_router_eval --answers evals/results/router.jsonl --tries 3
+    python -m evals.compare_results evals/results/router.json
     python -m evals.run_router_eval ... --before evals/results/<older name>.json
 
 Only the first call of the chat runs, where Claude says what kind of question it is. No email is sent.
-It uses the key in backend/.env and costs about $0.09 for all 233 questions. Every answer is added to the
---answers file and used again if everything sent is the same, also the model. It stops at --max-cost.
-The result is written to evals/results/router.json.
+It uses the key in backend/.env and costs about $0.09 for all 233 questions, for each try. Every answer is
+added to the --answers file and used again if everything sent is the same, also the model. It stops at
+--max-cost, and goes on where it was when you run it again. The result is written to evals/results/router.json.
 With --before, it also lists the questions that Claude understood differently in that older run.
 
 The 52 questions of everyday.jsonl are for the agent, and the 161 of questions.jsonl for the quick path.
@@ -26,10 +28,12 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from evals import harness, run_action_eval
-from evals.run_everyday_eval import NOW, USER_TIME, load_questions
-from evals.run_task_eval import AT_ONCE, SavedAnswers
+from evals import harness, run_action_eval, runs
+from evals.run_everyday_eval import NOW, USER_TIME, conversations, load_questions
+from evals.run_task_eval import AT_ONCE
 
+RULES = 1  # for which path is right. Add one when they change, so that a comparison can warn
+MAX_COST = 0.09  # dollars, for each try
 EITHER = {"q15-unread-jordan", "q16-univ-attachments", "q17-pixelbay-last-week", "q18-northwind-last-week"}
 
 # What the chat says before these follow-ups. Only the first call runs here, so nothing writes it.
@@ -74,9 +78,21 @@ async def run_all(split: str | None = None) -> list[dict]:
         async with limit:
             intent = await agent_search.understand_query_async(q["question"], q["history"], NOW.astimezone(USER_TIME).date())
         went = "action" if chat.is_action(intent) else "agent" if chat.needs_agent(intent) else "quick"
-        return {**q, "went": went, "passed": went == q["path"] or (q["path"] == "either" and went != "action"), "intent": intent}
+        passed = went == q["path"] or (q["path"] == "either" and went != "action")
+        return {**q, "went": went, "passed": passed, "failed": [] if passed else [f"should be {q['path']}"],
+                "text": f"{went}, as {intent['kind']} ({intent['mode']})", "intent": intent}
 
     return await asyncio.gather(*(run(q) for q in questions() if split in (None, q["split"])))
+
+
+async def run_tries(tries: int, split: str | None = None) -> list[dict]:
+    """Each question with all its tries, as in the result."""
+    return await runs.repeat(lambda: run_all(split), tries, ("id", "split", "group", "path", "history", "question"), conversations())
+
+
+def _first_try(result: dict | list) -> list[dict]:
+    """The rows of a result. The oldest files are only a list of them."""
+    return result if isinstance(result, list) else [{**q, **q["tries"][0]} for q in result["questions"]]
 
 
 def changed(rows: list[dict], before: list[dict]) -> list[str]:
@@ -90,40 +106,33 @@ def changed(rows: list[dict], before: list[dict]) -> list[str]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
-    parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
-    parser.add_argument("--out", type=Path, default=harness.RESULTS / "router.json", help="where the choices are written")
+    runs.add_options(parser, "router", MAX_COST)
+    parser.add_argument("--split", choices=("dev", "heldout"), help="only this half of the questions")
     parser.add_argument("--before", type=Path, help="the result of an older run, to list what Claude understands differently now")
-    parser.add_argument("--max-cost", type=float, default=0.09, help="dollars, for one run")
     args = parser.parse_args()
 
     start = harness.started()
     harness.import_main(live=True)
     agent_search = importlib.import_module("agent_search")
-    agent_search._client = claude = SavedAnswers(agent_search._client, args.answers, args.max_cost)
-    rows = asyncio.run(run_all(args.split))
+    agent_search._client = claude = runs.saved_answers(agent_search._client, args, MAX_COST)
+    questions = asyncio.run(run_tries(args.tries, args.split))
+    rows = [{**q, **t} for q in questions for t in q["tries"]]
 
-    for r in rows:
-        if not r["passed"]:
-            print(f"WRONG  {r['id']:<30} should be {r['path']}, went {r['went']} as {r['intent']['kind']:<8} {r['question']}")
+    for q in questions:
+        if wrong := [t["text"] for t in q["tries"] if not t["passed"]]:
+            print(f"{runs.mark(q)} {q['id']:<30} should be {q['path']}, went {'; '.join(dict.fromkeys(wrong))}: {q['question']}")
     print("\nwhat Claude called them (rows: the group in our files)")
     for path in ("agent", "quick", "action", "either"):
         for group in dict.fromkeys(r["group"] for r in rows if r["path"] == path):
             kinds = Counter(r["intent"]["kind"] for r in rows if (r["path"], r["group"]) == (path, group))
             print(f"  {path:<7} {group:<13} {', '.join(f'{k} {n}' for k, n in kinds.most_common())}")
-    print()
-    for path in ("agent", "quick", "action"):
-        right = [r["passed"] for r in rows if r["path"] == path]
-        print(f"for the {path + ':':<7} {sum(right)}/{len(right)} went there")
     new = {q["id"] for q in run_action_eval.load_questions()}
-    print(f"actions.jsonl: {sum(r['passed'] for r in rows if r['id'] in new)}/{sum(r['id'] in new for r in rows)} right")
+    print(f"\nactions.jsonl: {sum(r['passed'] for r in rows if r['id'] in new)}/{sum(r['id'] in new for r in rows)} right")
     print(f"other questions taken for an action: {sum(r['went'] == 'action' for r in rows if r['id'] not in new)}")
     if args.before:
-        before = json.loads(args.before.read_text(encoding="utf-8"))
-        different = changed(rows, before if isinstance(before, list) else before["questions"])  # the oldest files are only a list
+        different = changed(_first_try({"questions": questions}), _first_try(json.loads(args.before.read_text(encoding="utf-8"))))
         print(f"\nunderstood differently than in {args.before.name}: {len(different)}", *different, sep="\n  ")
-    print(f"\n{len(claude.used)} Claude calls. This run cost ${claude.cost:.4f}.")
-    harness.save_result(args.out, start, vars(args), claude, questions=rows)
+    runs.save(args, start, claude, "router", RULES, "path", questions)
 
 
 if __name__ == "__main__":

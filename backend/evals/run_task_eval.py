@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import contextvars
 import hashlib
 import importlib
 import json
@@ -44,6 +45,7 @@ from evals import harness
 PRICES = {"claude-haiku-5-5": {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}}  # dollars per token
 # What a call is about. Everything else in it is the model and its settings.
 _CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_tokens"}
+TRY = contextvars.ContextVar("try", default=1)  # which try the calls belong to, when each question is asked several times
 SPLITS = ("dev", "heldout", "fresh")
 REMINDERS = "reminders"
 AT_ONCE = 5
@@ -56,11 +58,11 @@ def _hash(text: str) -> str:
 
 
 class SavedAnswers:
-    """Stands in for the Claude client: plays the answers in the file, and asks for the others. Without a file it only counts the cost."""
+    """Stands in for the Claude client: plays the answers in the file, and asks for the others."""
 
-    def __init__(self, client, path: Path | None, max_cost: float):
+    def __init__(self, client, path: Path, max_cost: float):
         self.client, self.path, self.max_cost, self.messages = client, path, max_cost, self
-        lines = path.read_text(encoding="utf-8").splitlines() if path and path.exists() else []
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
         answers = [json.loads(line) for line in lines]
         if not all("call" in a for a in answers):
             raise SystemExit(f"Stopped before asking Claude: the answers in {path} don't say which model they come from, "
@@ -81,6 +83,8 @@ class SavedAnswers:
         # The hash is of everything that is sent. Its keys aren't sorted, because Claude fills in the fields of an
         # answer in their order, so another order can give another answer.
         sent = {k: v.model_json_schema() if k == "output_format" else v for k, v in call.items()}
+        if TRY.get() > 1:  # every try gets an answer of its own
+            sent["try"] = TRY.get()
         key = _hash(json.dumps(sent, ensure_ascii=False))
         settings = {k: v for k, v in call.items() if k not in _CONTENT}
         price = PRICES.get(call["model"])
@@ -88,16 +92,15 @@ class SavedAnswers:
             raise SystemExit(f"Stopped before asking {call['model']}: add its price to PRICES in evals/run_task_eval.py")
         if key not in self.saved:
             if self.cost >= self.max_cost:
-                raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}")
+                raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}. Run it again to go on, the answers so far are saved.")
             response, answer = await ask()
             usage = {k: getattr(response.usage, k) for k in price}
             self.cost += sum(usage[k] * price[k] for k in price)
             # The settings and the prompt are only for people who read the file. A prompt with whole emails in it stays out.
             self.saved[key] = {"call": key, "settings": settings, "prompt": prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt),
                                "stop_reason": response.stop_reason, "answer": answer, "usage": usage}
-            if self.path:
-                with self.path.open("a", encoding="utf-8") as f:
-                    f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
         usage = self.saved[key]["usage"]
         self.used.append(usage)
         self.price += sum(usage[k] * price[k] for k in price)

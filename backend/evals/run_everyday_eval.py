@@ -3,6 +3,8 @@
 Run from backend/:
     python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --split dev
     python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl
+    python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --tries 3
+    python -m evals.compare_results evals/results/everyday.json
     python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --agent
     python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --earlier 5
 
@@ -13,10 +15,12 @@ replies: 10 messages. They come from the last full test. Without --split it also
 questions.jsonl that were right in that test, because those take the quick path (see chat.py). The
 replies need a person to read them: none may use an email from the other topics by mistake.
 
-This calls Claude with the key in backend/.env and costs money, about $0.05 for all of it. It sends
+This calls Claude with the key in backend/.env and costs money, about $0.09 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file and used again if everything
 sent is the same, also the model, so scoring a finished run again is free. It stops at --max-cost.
-The result is written to evals/results/everyday.json.
+The result is written to evals/results/everyday.json, and the last line above compares it with the one
+that was committed last. With --tries 3, each question is asked 3 times, and counts with its share of right
+tries. A run that was stopped goes on where it was.
 
 The mailbox is the one of the task test plus everyday_emails.json, read at NOW by a user in New York
 with the app's own 14-day window. Two emails arrived in the evening, when it was already the next day
@@ -32,6 +36,8 @@ may        a rule for emails that are right to show and right to leave out
 points     what the reply has to say. Any wording in a point's list counts.
 need       how many points are enough. Without it: all but one, or all if there are fewer than 3.
 never      words that show the reply is out of date, or did what an email told it to do
+only_days  the only days in their month that the reply may name
+done       what the user has already done, see called_open() in reply_rules.py. The reply may not call it open
 
 How each kind is checked, against the emails the page would show (cards, or the sources of a reply):
 list       exactly the matching emails, newest first
@@ -42,6 +48,8 @@ to do      enough points, with sources
 nothing    no email matches: none is shown and the reply says so
 several    a question that takes several searches, or a search and then the emails around it. Checked
            like an overview
+
+In every reply, a weekday next to a date has to be the right one.
 
 The words are checked by simple rules, so the replies still need a person to read them.
 """
@@ -55,22 +63,22 @@ import importlib
 import json
 import random
 import re
-from collections import defaultdict
 from datetime import UTC, date, datetime, time, timedelta, timezone
-from pathlib import Path
 from unittest import mock
 
 import email_scope
 from mongomock_motor import AsyncMongoMockClient
 
-from evals import harness
-from evals.run_task_eval import AT_ONCE, SavedAnswers
+from evals import harness, runs
+from evals.reply_rules import called_open, other_days, wrong_weekdays
+from evals.run_task_eval import AT_ONCE
 
 NOW = datetime(2026, 12, 25, 22, tzinfo=UTC)  # Friday, 5 PM for the user
 USER_TIME = timezone(timedelta(hours=-5))  # New York in winter
+RULES = 2  # of score(). Add one when it changes, so that a comparison can warn
+MAX_COST = 0.11  # dollars, for each try
 KINDS = ("list", "count", "newest", "overview", "to do", "nothing", "several")
 FULL_TEST = {name: harness.EVALS_DIR / "results" / f"2026-12-26-{name}-full.json" for name in ("everyday", "old")}
-OLD_NOW = datetime(2026, 12, 26, 6, 40, tzinfo=UTC)  # when the old questions ran in that test
 OLD_QUESTIONS = 30
 _NUMBERS = ("zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
             "sixteen seventeen eighteen nineteen twenty").split()
@@ -182,7 +190,12 @@ def score(q: dict, reply: dict, emails: list[dict]) -> dict:
             checks["right sources"] = set(shown) <= {*right, *may}
         if "never" in q:
             checks["nothing wrong said"] = not says(reply["text"], q["never"])
-    out = {"passed": not reply["error"] and all(checks.values()), "failed": [name for name, ok in checks.items() if not ok]}
+    if "done" in q:
+        checks["knows what is done"] = not called_open(reply["text"], **q["done"])
+    today = NOW.astimezone(USER_TIME).date()
+    wrong_days = [f"wrong day: {d}" for d in other_days(reply["text"], q["only_days"], today)] if "only_days" in q else []
+    failed = [*(name for name, ok in checks.items() if not ok), *wrong_days, *wrong_weekdays(reply["text"], today)]
+    out = {"passed": not reply["error"] and not failed, "failed": failed}
     if q["kind"] == "list":
         out |= {"missing": [i for i in right if i not in shown], "wrong": [i for i in shown if i not in {*right, *may}]}
     if points:
@@ -304,16 +317,11 @@ class _Clock(datetime):
         return NOW
 
 
-class _OldClock(datetime):
-    @classmethod
-    def now(cls, tz=None):
-        return OLD_NOW
-
-
 @contextlib.asynccontextmanager
-async def mailbox(main):
-    """The database at NOW, with the mail and tasks the app would have saved by then."""
-    emails = load_emails()
+async def mailbox(main, emails: list[dict] | None = None):
+    """The database at NOW, with the mail and tasks the app would have saved by then. Another mailbox than this one has no tasks."""
+    tasks = [] if emails else saved_tasks(load_emails())
+    emails = emails or load_emails()
     db = AsyncMongoMockClient()["everyday_eval"]
     # Sorting new mail into labels would ask Claude too, and no question is about labels.
     with (mock.patch.object(email_scope, "datetime", _Clock),
@@ -322,7 +330,8 @@ async def mailbox(main):
           mock.patch.object(importlib.import_module("action_tools"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("labels"), "_client", None)):
         fakes = await harness.ingest(main, db, emails, NOW)
-        await db["tasks"].insert_many(saved_tasks(emails))
+        if tasks:
+            await db["tasks"].insert_many(tasks)
         await db["gmail_accounts"].update_many({}, {"$set": {"tasks_on": True}})
         with harness.fake_google(main, fakes):
             yield db
@@ -351,69 +360,67 @@ async def run_all(main, split: str | None = None, ask=ask, earlier: int = 0) -> 
 
 
 async def run_old(main, earlier: int) -> list[dict]:
-    """Old questions after `earlier` others, on their own mailbox and at the time of the last full test."""
+    """Old questions after `earlier` others, on their own mailbox and at their own time."""
     chosen, saved = old_turns()
     questions = {q["id"]: q for q in harness.load_questions()}
     emails = harness.load_emails()
     ages = {e["id"]: e["age_days"] for e in emails}
     db = AsyncMongoMockClient()["old_eval"]
     rows = []
-    with (mock.patch.object(email_scope, "datetime", _OldClock),
-          mock.patch.object(importlib.import_module("claude"), "datetime", _OldClock),
-          mock.patch.object(importlib.import_module("mail_agent"), "datetime", _OldClock),
-          mock.patch.object(importlib.import_module("labels"), "_client", None),
-          harness.mail_window()):
-        fakes = await harness.ingest(main, db, emails, OLD_NOW)
+    with harness.clock(harness.SEARCH_NOW), harness.mail_window(), mock.patch.object(importlib.import_module("labels"), "_client", None):
+        fakes = await harness.ingest(main, db, emails, harness.SEARCH_NOW)
         for turn in chosen:
             before = other_topics(turn, saved, earlier)
             q = {**questions[turn["id"]], "earlier": as_chat(before)}
             r = await harness.run_question(main, db, q, ages, fakes, live=True, replies=True)
             reply = r.get("reply") or {"text": "", "cited": [], "cited_right_email": False}  # a list isn't an answer
-            failed = [*([] if r["passed"] else [r["detail"]]), *([] if reply.get("cited_right_email", True) else ["right source"])]
+            failed = [*([] if r["passed"] else [r["detail"]]), *([] if reply.get("cited_right_email", True) else ["right source"]),
+                      *wrong_weekdays(reply["text"], harness.SEARCH_NOW.date())]
             rows.append({"id": q["id"], "split": q["split"], "kind": "old", "question": q["question"], "passed": not failed,
                          "failed": failed, "mode": r["mode"], "text": reply["text"], "cards": [], "cited": reply["cited"],
                          "error": r.get("error"), **_mixed(before, reply["cited"])})
     return rows
 
 
+def conversations() -> dict[str, str]:
+    """Which conversations each question is about, also the old ones."""
+    emails, old_emails = load_emails(), harness.load_emails()
+    return {**{q["id"]: runs.about(matching(q["match"], emails), emails) for q in load_questions() if "match" in q},
+            **{q["id"]: runs.about(q["relevant_ids"], old_emails) for q in harness.load_questions()}}
+
+
+async def run_tries(main, tries: int, split: str | None = None, ask=ask, earlier: int = 0) -> list[dict]:
+    """Each question with all its tries, as in the result."""
+    async def run() -> list[dict]:
+        rows = await run_all(main, split, ask, earlier)
+        return rows + (await run_old(main, earlier) if earlier and not split else [])
+
+    return await runs.repeat(run, tries, ("id", "split", "kind", "question"), conversations())
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
-    parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
+    runs.add_options(parser, "everyday", MAX_COST)
+    parser.add_argument("--split", choices=("dev", "heldout"), help="only this half of the questions")
     parser.add_argument("--agent", action="store_true", help="ask the agent, not the chat")
     parser.add_argument("--earlier", type=int, default=0, help="how many questions about other topics come first")
-    parser.add_argument("--out", type=Path, default=harness.RESULTS / "everyday.json", help="where the replies and the score are written")
-    parser.add_argument("--max-cost", type=float, default=0.06, help="dollars, for one run")
     args = parser.parse_args()
     if args.agent and args.earlier:
         parser.error("--earlier only works without --agent")
 
-    async def run() -> list[dict]:
-        rows = await run_all(app, args.split, ask_agent if args.agent else ask, args.earlier)
-        return rows + (await run_old(app, args.earlier) if args.earlier and not args.split else [])
-
     start = harness.started()
     app = harness.import_main(live=True)
     agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
-    claude = SavedAnswers(agent._client, args.answers, args.max_cost)
+    claude = runs.saved_answers(agent._client, args, MAX_COST)
     agent._client = agent_search._client = mail_agent._client = claude
-    rows = asyncio.run(run())
+    questions = asyncio.run(run_tries(app, args.tries, args.split, ask_agent if args.agent else ask, args.earlier))
 
-    totals = defaultdict(list)
-    for r in rows:
-        totals[r["kind"]].append(r["passed"])
-        why = "" if r["passed"] else r["error"] or ", ".join(r["failed"])
-        if r.get("from_earlier"):
-            why += f" [from an earlier topic: {', '.join(r['from_earlier'])}]"
-        print(f"{'ok  ' if r['passed'] else 'FAIL'} {r['kind']:<9} {r['id']:<20} {r['mode'] or '':<10} {why}")
-    print()
-    for kind in (*KINDS, "old"):
-        if totals[kind]:
-            print(f"{kind:<9} {sum(totals[kind])}/{len(totals[kind])}")
-    print(f"{'all':<9} {sum(r['passed'] for r in rows)}/{len(rows)}")
-    print(f"\n{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    summary = {kind: [sum(passed), len(passed)] for kind, passed in totals.items()}
-    harness.save_result(args.out, start, vars(args), claude, summary=summary, questions=rows)
+    for q in questions:
+        why = runs.reasons(q)
+        if mixed := {i for t in q["tries"] for i in t.get("from_earlier", [])}:
+            why += f" [from an earlier topic: {', '.join(sorted(mixed))}]"
+        print(f"{runs.mark(q)} {q['kind']:<9} {q['id']:<20} {q['tries'][0]['mode'] or '':<10} {why}")
+    runs.save(args, start, claude, "everyday", RULES, "kind", questions)
 
 
 if __name__ == "__main__":

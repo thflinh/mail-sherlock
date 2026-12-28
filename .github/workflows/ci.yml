@@ -40,6 +40,36 @@ jobs:
         working-directory: backend
         run: pytest
 
+  # The free part of the answer tests: the search with its real model, but without Claude. Paid tests never run here.
+  test-search:
+    name: Test - Search
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+      - name: Keep the search model between runs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: search-model-${{ hashFiles('backend/embeddings.py') }}
+      - name: Compare each question with the saved result
+        working-directory: backend
+        run: python -m evals.run_retrieval_eval --out search.json --check
+      # To accept a change, put this file in backend/evals/results/ (see the README).
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-result
+          path: backend/search.json
+
   typecheck-frontend:
     name: Type check - TypeScript
     runs-on: ubuntu-latest
