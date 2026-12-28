@@ -113,7 +113,23 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 | `python -m evals.run_watch_eval mail chat` | Emails you're waiting for | about $0.08 |
 
-The last six also need `--answers evals/results/<name>.jsonl`. Every answer is saved in that file, so scoring a finished run again is free.
+The last six also need a file for Claude's answers, like `--answers evals/results/everyday.jsonl`.
+
+**When an answer is used again.** Every answer is saved in that file. A later run uses it again only if everything that was sent is the same: the model, its settings, the instructions, the answer format, the tools, and the messages. So the same test a second time is free, and a new model or a changed instruction always gets new answers. One file for each test is enough, because it can hold the answers of several models. A new model also needs its price in `PRICES` in `evals/run_task_eval.py`, or the test stops before it asks.
+
+The answer files with a date in their name are older and don't say which model they come from. They stay as a record. A test that is given one says so and stops before it asks Claude.
+
+**What a result contains.** Each test writes one file, like `evals/results/everyday.json`, and the next run overwrites it, also if it asks only some of the questions. Git keeps the older ones, so commit a result that you want to keep. Before the scores and the replies, it says where they come from:
+
+| Field | What it says |
+| --- | --- |
+| `run_at` | When the run started |
+| `git_commit`, `uncommitted_changes` | The version of the code, and if something in `backend/` wasn't committed. Saved results don't count as a change |
+| `options` | The options of the command, like `"split": "dev"` |
+| `claude` | Each model that was asked, with its settings. The agent has other settings than the rest |
+| `cost_usd` | `all_answers` is the price of all answers in the result, and `this_run` is what this run paid. It's 0 if all of them were saved before |
+
+`python -m evals.run_retrieval_eval --live --replies` asks Claude the questions about facts and topics, for about $0.14, and writes `facts.json`. It doesn't save its answers yet, so it costs the same each time. Without `--live`, that test writes a result only with `--out`.
 
 ### Where things are
 

@@ -51,3 +51,25 @@ _Avoid_: Suggestion, action, pending change
 **Style note**:
 A few lines that say how the user writes, learned from emails they sent. Sherlock uses it only to write drafts. There is none until the user asks for it.
 _Avoid_: Writing profile, persona, tone of voice
+
+### Testing the replies
+
+**Review**:
+Going through the replies to the owner's own questions and marking each as right or wrong, with a short reason. It covers only the mail of the person who runs the project, never that of other users.
+_Avoid_: Feedback, rating, labeling
+
+**Mistake**:
+A reply with a wrong fact, something important missing, or a source that does not belong to it. A reply that is only too long or oddly worded is not one.
+_Avoid_: Bug, failure, bad answer
+
+**Test question**:
+A made-up question about made-up mail, with a known right answer.
+_Avoid_: Eval, case, sample
+
+**Held-back question**:
+A test question whose result nobody looks at until a release. Once a change was made because of it, it is no longer held back.
+_Avoid_: Heldout, hidden question
+
+**Release**:
+The moment before a change to the chat's instructions, the Claude model, or the search is committed. Other changes to the app are not releases.
+_Avoid_: Deploy, version, launch

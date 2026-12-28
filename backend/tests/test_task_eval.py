@@ -120,7 +120,7 @@ def test_saved_answers_are_not_paid_for_again(tmp_path):
         return run_task_eval.SavedAnswers(SimpleNamespace(messages=SimpleNamespace(parse=parse)), tmp_path / "a.jsonl", max_cost)
 
     def ask(claude, prompt):
-        return asyncio.run(claude.parse(system="s", messages=[{"role": "user", "content": prompt}], output_format=tasks._Answer))
+        return asyncio.run(claude.parse(model="claude-haiku-5-5", system="s", messages=[{"role": "user", "content": prompt}], output_format=tasks._Answer))
 
     first = client()
     assert ask(first, "one").parsed_output.finished == ask(client(), "one").parsed_output.finished == [1]

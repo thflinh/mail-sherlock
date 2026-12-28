@@ -1,12 +1,12 @@
 """The style note: does Claude describe how someone writes, and do drafts with the note sound like them?
 
 Run from backend/:
-    python -m evals.run_style_eval --answers evals/results/<name>.jsonl --before evals/results/2026-12-26-actions.jsonl --split dev
-    python -m evals.run_style_eval --answers ... --before ... --out evals/results/<name>.json --pairs evals/results/<name>-pairs.md
+    python -m evals.run_style_eval --answers evals/results/style.jsonl --before evals/results/actions.jsonl --split dev
+    python -m evals.run_style_eval --answers ... --before ... --pairs evals/results/style-pairs.md
 
 This calls Claude with the key in backend/.env and costs money, about $0.03 for all of it. It sends only
-made-up emails. Every answer is added to the --answers file, and a prompt that is already in there isn't
-asked again, so a second run is free. It stops at --max-cost.
+made-up emails. Every answer is added to the --answers file and used again if everything sent is the same,
+also the model, so a second run is free. It stops at --max-cost. The result is written to evals/results/style.json.
 
 style_emails.json has two people. For each: 30 emails they sent, the habits that the note has to name (any
 wording in a list counts), and the words it must never have (names, topics, and contact details from the
@@ -15,10 +15,11 @@ the made-up mailbox. The second one is held back, and only shows that the note w
 
 The app learns the note with its own code. Then the 7 draft questions of actions.jsonl run with the first
 person's note, and are scored as in run_action_eval.py. The drafts without a note are those of the last
-run of that test (--before). They cost nothing, because without a note the app asks exactly the same.
+run of that test (--before). They cost nothing, because without a note the app asks exactly the same. If
+the model or the instructions have changed since then, run that test first.
 
 --pairs writes both drafts for each question without saying which is which. A person picks the one that
-sounds like the sent emails. The answers are in --out, under "with_note".
+sounds like the sent emails. The answers are in the result, under "with_note".
 """
 
 from __future__ import annotations
@@ -35,7 +36,7 @@ from pathlib import Path
 from evals import harness
 from evals import run_action_eval as actions
 from evals.run_everyday_eval import mailbox, says
-from evals.run_task_eval import AT_ONCE, PRICE, SavedAnswers
+from evals.run_task_eval import AT_ONCE, SavedAnswers
 
 SAMPLES = ("Re: climbing on sunday", "Meeting next week", "Contract")  # one for each kind of person
 
@@ -109,11 +110,12 @@ def main() -> None:
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--before", required=True, type=Path, help="the answers of the last run of run_action_eval.py")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
-    parser.add_argument("--out", type=Path, help="write the notes, the drafts, and the score as JSON")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "style.json", help="where the notes, the drafts, and the score are written")
     parser.add_argument("--pairs", type=Path, help="write the drafts for a person to compare, as Markdown")
     parser.add_argument("--max-cost", type=float, default=0.04, help="dollars, for one run")
     args = parser.parse_args()
 
+    start = harness.started()
     app = harness.import_main(live=True)
     modules = [importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent", "style")]
     real = modules[0]._client
@@ -138,11 +140,9 @@ def main() -> None:
     for old, new in zip(before, after, strict=True):
         print(f"\n{'ok  ' if new['passed'] else 'FAIL'} {new['id']:<18} {', '.join(new['failed'])}   (without a note: {', '.join(old['failed']) or 'ok'})\n{new['draft']}\n  Sherlock: {new['text']}")
     print(f"\nRight with a note: {sum(r['passed'] for r in after)}/{len(after)}, without: {sum(r['passed'] for r in before)}/{len(before)}")
-    price = sum(u[k] * PRICE[k] for u in claude.used for k in PRICE)
-    print(f"{len(claude.used)} Claude calls, ${price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    if args.out:
-        rows = [{**new, "with_note": with_note(new["id"]), "without": old} for old, new in zip(before, after, strict=True)]
-        args.out.write_text(json.dumps({"notes": notes, "drafts": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
+    rows = [{**new, "with_note": with_note(new["id"]), "without": old} for old, new in zip(before, after, strict=True)]
+    harness.save_result(args.out, start, vars(args), claude, notes=notes, drafts=rows)
     if args.pairs:
         args.pairs.write_text(pairs(alex, before, after), encoding="utf-8")
 

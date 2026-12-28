@@ -1,13 +1,14 @@
 """Router test: does each question go to the right path, the quick one or the agent, and is it seen if it asks for an action?
 
 Run from backend/:
-    python -m evals.run_router_eval --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_router_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
+    python -m evals.run_router_eval --answers evals/results/router.jsonl --split dev
+    python -m evals.run_router_eval --answers evals/results/router.jsonl
     python -m evals.run_router_eval ... --before evals/results/<older name>.json
 
 Only the first call of the chat runs, where Claude says what kind of question it is. No email is sent.
 It uses the key in backend/.env and costs about $0.09 for all 233 questions. Every answer is added to the
---answers file, and a question that is already in there isn't asked again. It stops at --max-cost.
+--answers file and used again if everything sent is the same, also the model. It stops at --max-cost.
+The result is written to evals/results/router.json.
 With --before, it also lists the questions that Claude understood differently in that older run.
 
 The 52 questions of everyday.jsonl are for the agent, and the 161 of questions.jsonl for the quick path.
@@ -91,11 +92,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
-    parser.add_argument("--out", type=Path, help="write the choices as JSON")
-    parser.add_argument("--before", type=Path, help="the --out of an older run, to list what Claude understands differently now")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "router.json", help="where the choices are written")
+    parser.add_argument("--before", type=Path, help="the result of an older run, to list what Claude understands differently now")
     parser.add_argument("--max-cost", type=float, default=0.09, help="dollars, for one run")
     args = parser.parse_args()
 
+    start = harness.started()
     harness.import_main(live=True)
     agent_search = importlib.import_module("agent_search")
     agent_search._client = claude = SavedAnswers(agent_search._client, args.answers, args.max_cost)
@@ -117,11 +119,11 @@ def main() -> None:
     print(f"actions.jsonl: {sum(r['passed'] for r in rows if r['id'] in new)}/{sum(r['id'] in new for r in rows)} right")
     print(f"other questions taken for an action: {sum(r['went'] == 'action' for r in rows if r['id'] not in new)}")
     if args.before:
-        different = changed(rows, json.loads(args.before.read_text(encoding="utf-8")))
+        before = json.loads(args.before.read_text(encoding="utf-8"))
+        different = changed(rows, before if isinstance(before, list) else before["questions"])  # the oldest files are only a list
         print(f"\nunderstood differently than in {args.before.name}: {len(different)}", *different, sep="\n  ")
     print(f"\n{len(claude.used)} Claude calls. This run cost ${claude.cost:.4f}.")
-    if args.out:
-        args.out.write_text(json.dumps(rows, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    harness.save_result(args.out, start, vars(args), claude, questions=rows)
 
 
 if __name__ == "__main__":

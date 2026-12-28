@@ -59,7 +59,7 @@ One commit each.
 
    - First sync, with a whole conversation at once: 10 of 11 tasks found, 13 of 13 dates right, 1 of 17 shown wrong.
    - Known gaps: "Friday" in an email about a later event can become this Friday, and one line in a long notice can be missed.
-   - Run it again: `python -m evals.run_task_eval --answers evals/results/2026-12-25-tasks.jsonl`. It's free until a prompt or the test mail changes, then about $0.10.
+   - Run it again: `python -m evals.run_task_eval --answers evals/results/tasks.jsonl`. It costs about $0.10, and after that it's free until the model, a prompt, or the test mail changes. The answers of the runs above are in `2026-12-25-tasks.jsonl`, but they can't be used again, because they don't say which model they come from.
 3. ~~**Today tab.**~~ Done. It has the button that turns task finding on or off, and lists what's overdue, due today, in the next 7 days, later, and without a date. You can tick a task, remove it, undo both, and open its email.
    - It fills the conversation area. The question box stays, and asking something goes back to the chat.
    - Once task finding is on, the app opens on this tab.

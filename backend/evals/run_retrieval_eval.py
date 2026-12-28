@@ -2,16 +2,17 @@
 
 Run from backend/:
     python -m evals.run_retrieval_eval
-    python -m evals.run_retrieval_eval --out evals/results/<name>.json
+    python -m evals.run_retrieval_eval --out <name>.json
     python -m evals.run_retrieval_eval --live
     python -m evals.run_retrieval_eval --live --replies
 
 Offline (default) makes no Claude calls: each question's `intent` stands in for query
 understanding, and rerank uses the app's no-key fallback. It needs the local MiniLM model.
---live uses real Claude query understanding, rerank and labeling with the key in
-backend/.env; it sends only the synthetic fixtures. A "failed" warning means Claude
-didn't answer and that question isn't a fair test. --replies also has Claude write the answers,
-and checks what they cite. Both cost money: about $0.10 for --live, and $0.04 more with --replies.
+--live uses real Claude query understanding and rerank with the key in backend/.env; it
+sends only the synthetic fixtures. A "failed" warning means Claude didn't answer and that
+question isn't a fair test. --replies also has Claude write the answers, and checks what they
+cite. Both cost money, each time: about $0.10 for --live, and $0.04 more with --replies.
+The result of --live is written to evals/results/facts.json.
 
 Reports pass/fail, ranking metrics (recall@5, recall@10, MRR, nDCG@10) for questions that
 ran a search, expected facts found in the top chunks of the right email and in the prompt sent
@@ -23,13 +24,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
+import importlib
 import math
-import subprocess
-from datetime import UTC, datetime
 from pathlib import Path
 
 from evals import harness
+from evals.run_task_eval import SavedAnswers
 
 RANKING_METRICS = ("recall@5", "recall@10", "mrr", "ndcg@10")
 
@@ -107,24 +107,23 @@ def _format_ranking(name: str, m: dict) -> str:
     return f"  {name:<9} (n={m['n']:>2})  {values}"
 
 
-def _git_commit() -> str | None:
-    try:
-        result = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True)
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return result.stdout.strip()
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--live", action="store_true", help="use real Claude calls on the synthetic fixtures")
     parser.add_argument("--replies", action="store_true", help="with --live, also write and check the answers")
-    parser.add_argument("--out", help="write per-question results and the summary as JSON")
+    parser.add_argument("--out", type=Path, help="where the result is written. Without --live, only if this is given")
     args = parser.parse_args()
     if args.replies and not args.live:
         parser.error("--replies needs --live")
 
+    start = harness.started()
     app = harness.import_main(live=args.live)
+    claude = None
+    if args.live:
+        agent, agent_search, mail_agent, labels = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent", "labels"))
+        claude = SavedAnswers(agent._client, None, math.inf)
+        agent._client = agent_search._client = mail_agent._client = claude
+        labels._client = None  # no question is about labels
     rows = asyncio.run(harness.run_all(app, live=args.live, replies=args.replies))
     summary = summarize(rows)
     if args.replies:
@@ -162,21 +161,11 @@ def main() -> None:
         f"{step} {v['p50']:.0f}/{v['p95']:.0f}" for step, v in summary["latency_ms"].items()
     ) + "  (search includes rerank)")
 
-    if args.out:
-        report = {
-            "run_at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "mode": "live" if args.live else "offline",
-            "git_commit": _git_commit(),
-            "top_k": harness.TOP_K,
-            "rank_depth": harness.RANK_DEPTH,
-            "fact_chunks": harness.FACT_CHUNKS,
-            "summary": summary,
-            "questions": rows,
-        }
-        out = Path(args.out)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        print(f"Wrote {out}")
+    if claude:
+        print(f"{len(claude.used)} Claude calls. This run cost ${claude.cost:.4f}.")
+    if out := args.out or (harness.RESULTS / "facts.json" if args.live else None):
+        harness.save_result(out, start, vars(args), claude, mode="live" if args.live else "offline", top_k=harness.TOP_K,
+                            rank_depth=harness.RANK_DEPTH, fact_chunks=harness.FACT_CHUNKS, summary=summary, questions=rows)
 
 
 if __name__ == "__main__":

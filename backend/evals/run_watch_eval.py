@@ -1,13 +1,14 @@
 """Watches: does Claude recognize the email the user is waiting for, and does it prepare and offer the right watches?
 
 Run from backend/:
-    python -m evals.run_watch_eval mail --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_watch_eval chat --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_watch_eval mail chat --answers evals/results/<name>.jsonl --out evals/results/<name>.json
+    python -m evals.run_watch_eval mail --answers evals/results/watch.jsonl --split dev
+    python -m evals.run_watch_eval chat --answers evals/results/watch.jsonl --split dev
+    python -m evals.run_watch_eval mail chat --answers evals/results/watch.jsonl
 
 This calls Claude with the key in backend/.env and costs money, about $0.08 for all of it. It sends only
-the synthetic emails. Every answer is added to the --answers file, and a prompt that is already in there
-isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
+the synthetic emails. Every answer is added to the --answers file and used again if everything sent is the
+same, also the model, so scoring a finished run again is free. It stops at --max-cost. The result is written
+to evals/results/watch.json.
 
 mail: watch_mail.json has four people, each with 5 running watches and about 29 new emails. The emails are
 compared in two ways: 20 at once, as after a few days away, and 3 at once, as on a normal day. For each email:
@@ -50,7 +51,7 @@ from pathlib import Path
 from evals import harness
 from evals import run_action_eval as actions
 from evals.run_everyday_eval import NOW, mailbox, says
-from evals.run_task_eval import AT_ONCE, PRICE, SavedAnswers
+from evals.run_task_eval import AT_ONCE, SavedAnswers
 
 REQUESTS = ("watch", "vague", "here", "stop", "show", "already")
 OFFERS = ("offer", "no offer", "running")
@@ -232,10 +233,11 @@ def main() -> None:
     parser.add_argument("parts", nargs="+", choices=("mail", "chat"))
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
-    parser.add_argument("--out", type=Path, help="write the results as JSON")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "watch.json", help="where the results are written")
     parser.add_argument("--max-cost", type=float, default=0.1, help="dollars, for one run")
     args = parser.parse_args()
 
+    start = harness.started()
     app = harness.import_main(live=True)
     agent, agent_search, mail_agent, watch_mail = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent", "watch_mail"))
     claude = SavedAnswers(agent._client, args.answers, args.max_cost)
@@ -247,10 +249,8 @@ def main() -> None:
     if "chat" in args.parts:
         rows = asyncio.run(run_chat(app, args.split))
         out["chat"] = {"summary": _print_chat(rows), "questions": rows}
-    price = sum(u[k] * PRICE[k] for u in claude.used for k in PRICE)
-    print(f"\n{len(claude.used)} Claude calls, ${price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    if args.out:
-        args.out.write_text(json.dumps(out, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"\n{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
+    harness.save_result(args.out, start, vars(args), claude, **out)
 
 
 if __name__ == "__main__":

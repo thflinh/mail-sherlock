@@ -52,6 +52,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import time
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
@@ -78,6 +79,7 @@ if "sort" not in inspect.signature(BulkOperationBuilder.add_update).parameters:
     BulkOperationBuilder.add_update = _add_update_without_sort
 
 EVALS_DIR = Path(__file__).parent
+RESULTS = EVALS_DIR / "results"  # one file for each test. Git keeps the older ones
 SESSION_ID = "eval-session"
 WINDOW_DAYS = 30  # of the test mailbox, see mail_window
 TOP_K = 5  # results the app shows; pass/fail is judged on these
@@ -98,6 +100,29 @@ def import_main(live: bool = False):
     if not live:
         os.environ["ANTHROPIC_API_KEY"] = ""
     return importlib.import_module("main")
+
+
+def started() -> dict:
+    """When this run started, and with which code. What isn't in the backend changes no score, and neither do saved results."""
+    def git(*args: str) -> str | None:
+        try:
+            return subprocess.run(["git", *args], cwd=EVALS_DIR.parent, capture_output=True, text=True, check=True).stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+    changes = git("status", "--porcelain", "--", ".", ":!evals/results")
+    return {"run_at": datetime.now(UTC).isoformat(timespec="seconds"), "git_commit": git("rev-parse", "--short", "HEAD"),
+            "uncommitted_changes": None if changes is None else bool(changes)}
+
+
+def save_result(out: Path, start: dict, args: dict, claude, **result) -> None:
+    """Write the result of a run, and first where it comes from. `args` are those of the command, and `claude` its SavedAnswers."""
+    head = {**start, "options": {k: v for k, v in args.items() if v and k != "max_cost" and not isinstance(v, Path)}}
+    if claude:
+        head |= {"claude": claude.settings, "cost_usd": {"all_answers": round(claude.price, 4), "this_run": round(claude.cost, 4)}}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({**head, **result}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"Wrote {out}")
 
 
 def load_emails() -> list[dict]:

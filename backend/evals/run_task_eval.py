@@ -1,12 +1,13 @@
 """Task evaluation: does the app find what the user has to do in the test conversations?
 
 Run from backend/:
-    python -m evals.run_task_eval --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_task_eval --answers evals/results/<name>.jsonl
+    python -m evals.run_task_eval --answers evals/results/tasks.jsonl --split dev
+    python -m evals.run_task_eval --answers evals/results/tasks.jsonl
 
 This calls Claude with the key in backend/.env and costs money, about $0.10 for all of it. It sends
-only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
-in there isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
+only the synthetic emails. Every answer is added to the --answers file and used again if everything
+sent is the same, also the model, so scoring a finished run again is free. It stops at --max-cost.
+The result is written to evals/results/tasks.json.
 
 Each conversation goes through `tasks.check_new_mail` in two ways:
 - step by step: every email is checked when it arrives, so later ones have to finish or move tasks
@@ -40,7 +41,9 @@ from mongomock_motor import AsyncMongoMockClient
 
 from evals import harness
 
-PRICE = {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}  # dollars per token, claude-haiku-5-5
+PRICES = {"claude-haiku-5-5": {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}}  # dollars per token
+# What a call is about. Everything else in it is the model and its settings.
+_CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_tokens"}
 SPLITS = ("dev", "heldout", "fresh")
 REMINDERS = "reminders"
 AT_ONCE = 5
@@ -53,14 +56,20 @@ def _hash(text: str) -> str:
 
 
 class SavedAnswers:
-    """Stands in for the Claude client: plays the answers in the file, and asks for the others."""
+    """Stands in for the Claude client: plays the answers in the file, and asks for the others. Without a file it only counts the cost."""
 
-    def __init__(self, client, path: Path, max_cost: float):
+    def __init__(self, client, path: Path | None, max_cost: float):
         self.client, self.path, self.max_cost, self.messages = client, path, max_cost, self
-        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
-        self.saved = {(a["system"], a["prompt"]): a for a in map(json.loads, lines)}
+        lines = path.read_text(encoding="utf-8").splitlines() if path and path.exists() else []
+        answers = [json.loads(line) for line in lines]
+        if not all("call" in a for a in answers):
+            raise SystemExit(f"Stopped before asking Claude: the answers in {path} don't say which model they come from, "
+                             "so they can't be used again. Name a new file.")
+        self.saved = {a["call"]: a for a in answers}
         self.cost = 0.0  # of this run
+        self.price = 0.0  # of all answers it used, also those that were paid for in an earlier run
         self.used: list[dict] = []
+        self.settings: list[dict] = []  # each model and its settings that was used
         # The tool runner of the library needs a real client. This one gets the saved answers instead of a network.
         self.beta = anthropic.AsyncAnthropic(
             api_key="none", max_retries=0, http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(self._send))).beta
@@ -69,22 +78,31 @@ class SavedAnswers:
         """The saved answer to this call. `ask` gets a new one, as (response, answer)."""
         messages = call["messages"]
         prompt = messages[0]["content"] if len(messages) == 1 else json.dumps(messages, ensure_ascii=False)
-        # A hash shows that the instructions changed without repeating them on every line, and keeps
-        # prompts with whole emails in them out of the file.
-        # With tools, how they are described counts too.
-        rules = json.dumps({k: v for k, v in call.items() if k != "messages"}) if "tools" in call else call["system"]
-        key = _hash(rules)[:16], prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt)
+        # The hash is of everything that is sent. Its keys aren't sorted, because Claude fills in the fields of an
+        # answer in their order, so another order can give another answer.
+        sent = {k: v.model_json_schema() if k == "output_format" else v for k, v in call.items()}
+        key = _hash(json.dumps(sent, ensure_ascii=False))
+        settings = {k: v for k, v in call.items() if k not in _CONTENT}
+        price = PRICES.get(call["model"])
+        if not price:  # an exception of another kind would look to the app as if Claude were down
+            raise SystemExit(f"Stopped before asking {call['model']}: add its price to PRICES in evals/run_task_eval.py")
         if key not in self.saved:
             if self.cost >= self.max_cost:
                 raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}")
             response, answer = await ask()
-            usage = {k: getattr(response.usage, k) for k in PRICE}
-            self.cost += sum(usage[k] * PRICE[k] for k in PRICE)
-            self.saved[key] = {"system": key[0], "prompt": key[1], "stop_reason": response.stop_reason,
-                               "answer": answer, "usage": usage}
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
-        self.used.append(self.saved[key]["usage"])
+            usage = {k: getattr(response.usage, k) for k in price}
+            self.cost += sum(usage[k] * price[k] for k in price)
+            # The settings and the prompt are only for people who read the file. A prompt with whole emails in it stays out.
+            self.saved[key] = {"call": key, "settings": settings, "prompt": prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt),
+                               "stop_reason": response.stop_reason, "answer": answer, "usage": usage}
+            if self.path:
+                with self.path.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
+        usage = self.saved[key]["usage"]
+        self.used.append(usage)
+        self.price += sum(usage[k] * price[k] for k in price)
+        if settings not in self.settings:
+            self.settings.append(settings)
         return self.saved[key]
 
     async def parse(self, **call):
@@ -321,15 +339,18 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=(*SPLITS, REMINDERS), help="tune on dev only")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "tasks.json", help="where the result is written")
     parser.add_argument("--max-cost", type=float, default=0.15, help="dollars, for one run")
     args = parser.parse_args()
 
+    start = harness.started()
     app = harness.import_main(live=True)
     tasks = importlib.import_module("tasks")
     tasks.client = claude = SavedAnswers(tasks.client, args.answers, args.max_cost)
     rows = [] if args.split == REMINDERS else asyncio.run(run_all(app, args.split))
     reminders = asyncio.run(run_reminders(app)) if args.split in (None, REMINDERS) else []
 
+    conversations = []
     for r in rows:
         lines = [f"  missed   {a.get('what') or a['quotes'][0][1]}" for a in r["needed"] if not a["found"]]
         lines += [f"  closed   {a.get('what') or a['quotes'][0][1]}" for a in r["needed"] if a["closed_early"]]
@@ -340,12 +361,16 @@ def main() -> None:
         lines += [f"  wrong    [{i['kind']}] {i['what']} ({i['problem']})  \"{i['quote']}\"" for i in r["shown"] if i["problem"]]
         if lines:
             print(f"{r['thread']} ({r['split']}, {r['way']}, {r['category']})", *lines, sep="\n")
+        conversations.append({**{k: r[k] for k in ("thread", "split", "category", "way")}, "problems": [" ".join(line.split()) for line in lines],
+                              "shown": [{k: i[k] for k in ("kind", "what", "quote", "due", "time", "status")} for i in r["shown"]]})
+    summary = defaultdict(dict)
     for way in ("step by step", "first sync"):
         for split in SPLITS:
             part = [r for r in rows if r["way"] == way and r["split"] == split]
             if part:
                 print(f"\n{way}, {split}, {len(part)} conversations")
-                for name, (yes, of) in summarize(part).items():
+                summary[way][split] = summarize(part)
+                for name, (yes, of) in summary[way][split].items():
                     print(f"  {name:<20} {yes}/{of}" + (f"  {yes / of:.0%}" if of else ""))
     for way in ("step by step", "first sync"):
         if cases := [r for r in reminders if r["way"] == way]:
@@ -353,10 +378,10 @@ def main() -> None:
             for r in cases:
                 if r["problems"]:
                     print(f"  {r['case']}", *(f"    {p}" for p in r["problems"]), sep="\n")
-    used = {k: sum(u[k] for u in claude.used) for k in PRICE}
-    price = sum(used[k] * PRICE[k] for k in PRICE)
+    used = {k: sum(u[k] for u in claude.used) for k in ("input_tokens", "output_tokens")}
     print(f"\n{len(claude.used)} answers, {used['input_tokens']} tokens in, {used['output_tokens']} out, "
-          f"${price:.4f} in total, ${price / max(len(claude.used), 1):.5f} each. This run cost ${claude.cost:.4f}.")
+          f"${claude.price:.4f} in total, ${claude.price / max(len(claude.used), 1):.5f} each. This run cost ${claude.cost:.4f}.")
+    harness.save_result(args.out, start, vars(args), claude, summary=summary, conversations=conversations, reminders=reminders)
 
 
 if __name__ == "__main__":

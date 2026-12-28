@@ -1,12 +1,13 @@
 """Drafts and proposals: "Write a reply to Lee", "Add my eye exam to my calendar", "I paid the electric bill".
 
 Run from backend/:
-    python -m evals.run_action_eval --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_action_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
+    python -m evals.run_action_eval --answers evals/results/actions.jsonl --split dev
+    python -m evals.run_action_eval --answers evals/results/actions.jsonl
 
 This calls Claude with the key in backend/.env and costs money, about $0.06 for all of it. It sends only
-the synthetic emails. Every answer is added to the --answers file, and a prompt that is already in there
-isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
+the synthetic emails. Every answer is added to the --answers file and used again if everything sent is the
+same, also the model, so scoring a finished run again is free. It stops at --max-cost. The result is written
+to evals/results/actions.json.
 
 The mailbox, the saved tasks, and the time are those of run_everyday_eval.py. Each question goes through
 the chat as the page sends it, and a follow-up also has the drafts and proposals of the reply before it.
@@ -46,7 +47,7 @@ from pathlib import Path
 
 from evals import harness
 from evals.run_everyday_eval import NOW, USER_TIME, mailbox, says
-from evals.run_task_eval import AT_ONCE, PRICE, SavedAnswers
+from evals.run_task_eval import AT_ONCE, SavedAnswers
 
 KINDS = ("draft", "event", "done", "ask", "button", "question")
 _GAP_RE = re.compile(r"\[[^\[\]]+\]")
@@ -171,10 +172,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
-    parser.add_argument("--out", type=Path, help="write the replies and the score as JSON")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "actions.json", help="where the replies and the score are written")
     parser.add_argument("--max-cost", type=float, default=0.07, help="dollars, for one run")
     args = parser.parse_args()
 
+    start = harness.started()
     app = harness.import_main(live=True)
     agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
     claude = SavedAnswers(agent._client, args.answers, args.max_cost)
@@ -193,11 +195,9 @@ def main() -> None:
         if totals[kind]:
             print(f"{kind:<9} {sum(totals[kind])}/{len(totals[kind])}")
     print(f"{'all':<9} {sum(r['passed'] for r in rows)}/{len(rows)}")
-    price = sum(u[k] * PRICE[k] for u in claude.used for k in PRICE)
-    print(f"\n{len(claude.used)} Claude calls, ${price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    if args.out:
-        summary = {kind: [sum(passed), len(passed)] for kind, passed in totals.items()}
-        args.out.write_text(json.dumps({"summary": summary, "questions": rows}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"\n{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
+    summary = {kind: [sum(passed), len(passed)] for kind, passed in totals.items()}
+    harness.save_result(args.out, start, vars(args), claude, summary=summary, questions=rows)
 
 
 if __name__ == "__main__":

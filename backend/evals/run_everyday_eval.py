@@ -1,10 +1,10 @@
 """Everyday questions: "What emails did I get today?", "How many are unread?", "What did I miss?".
 
 Run from backend/:
-    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --split dev
-    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --out evals/results/<name>.json
-    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --agent
-    python -m evals.run_everyday_eval --answers evals/results/<name>.jsonl --earlier 5
+    python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --split dev
+    python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl
+    python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --agent
+    python -m evals.run_everyday_eval --answers evals/results/everyday.jsonl --earlier 5
 
 --agent sends every question straight to mail_agent.py. Without it, the chat picks the path.
 
@@ -14,8 +14,9 @@ questions.jsonl that were right in that test, because those take the quick path 
 replies need a person to read them: none may use an email from the other topics by mistake.
 
 This calls Claude with the key in backend/.env and costs money, about $0.05 for all of it. It sends
-only the synthetic emails. Every answer is added to the --answers file, and a prompt that is already
-in there isn't asked again, so scoring a finished run again is free. It stops at --max-cost.
+only the synthetic emails. Every answer is added to the --answers file and used again if everything
+sent is the same, also the model, so scoring a finished run again is free. It stops at --max-cost.
+The result is written to evals/results/everyday.json.
 
 The mailbox is the one of the task test plus everyday_emails.json, read at NOW by a user in New York
 with the app's own 14-day window. Two emails arrived in the evening, when it was already the next day
@@ -63,7 +64,7 @@ import email_scope
 from mongomock_motor import AsyncMongoMockClient
 
 from evals import harness
-from evals.run_task_eval import AT_ONCE, PRICE, SavedAnswers
+from evals.run_task_eval import AT_ONCE, SavedAnswers
 
 NOW = datetime(2026, 12, 25, 22, tzinfo=UTC)  # Friday, 5 PM for the user
 USER_TIME = timezone(timedelta(hours=-5))  # New York in winter
@@ -381,7 +382,7 @@ def main() -> None:
     parser.add_argument("--split", choices=("dev", "heldout"), help="tune on dev only")
     parser.add_argument("--agent", action="store_true", help="ask the agent, not the chat")
     parser.add_argument("--earlier", type=int, default=0, help="how many questions about other topics come first")
-    parser.add_argument("--out", type=Path, help="write the replies and the score as JSON")
+    parser.add_argument("--out", type=Path, default=harness.RESULTS / "everyday.json", help="where the replies and the score are written")
     parser.add_argument("--max-cost", type=float, default=0.06, help="dollars, for one run")
     args = parser.parse_args()
     if args.agent and args.earlier:
@@ -391,6 +392,7 @@ def main() -> None:
         rows = await run_all(app, args.split, ask_agent if args.agent else ask, args.earlier)
         return rows + (await run_old(app, args.earlier) if args.earlier and not args.split else [])
 
+    start = harness.started()
     app = harness.import_main(live=True)
     agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
     claude = SavedAnswers(agent._client, args.answers, args.max_cost)
@@ -409,12 +411,9 @@ def main() -> None:
         if totals[kind]:
             print(f"{kind:<9} {sum(totals[kind])}/{len(totals[kind])}")
     print(f"{'all':<9} {sum(r['passed'] for r in rows)}/{len(rows)}")
-    price = sum(u[k] * PRICE[k] for u in claude.used for k in PRICE)
-    print(f"\n{len(claude.used)} Claude calls, ${price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    if args.out:
-        summary = {kind: [sum(passed), len(passed)] for kind, passed in totals.items()}
-        args.out.write_text(json.dumps({"summary": summary, "questions": rows}, indent=2, ensure_ascii=False) + "\n",
-                            encoding="utf-8")
+    print(f"\n{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
+    summary = {kind: [sum(passed), len(passed)] for kind, passed in totals.items()}
+    harness.save_result(args.out, start, vars(args), claude, summary=summary, questions=rows)
 
 
 if __name__ == "__main__":
