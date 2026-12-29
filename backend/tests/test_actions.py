@@ -39,7 +39,7 @@ class Chat(App):
     def ask(self, browser, question: str, *script: list[dict], kind: str = "action", mode: str = "answer", stop_reason: str = "end_turn",
             earlier=(), expected: str | None = None, **request) -> dict:
         """What the page gets, and the fake Claude. `earlier` are the messages before, as the page sends them."""
-        async def understand(asked, history=None, today=None):
+        async def understand(asked, history=None, today=None, **_):
             self.understood = history
             return {**agent_search._fallback(asked), "mode": mode, "kind": kind}
 

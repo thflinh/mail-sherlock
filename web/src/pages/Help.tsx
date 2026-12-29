@@ -26,6 +26,7 @@ const SECTIONS: Section[] = [
           ["To know if someone answered", "Has anyone replied about the refund?"],
           ["More about the last reply", "When is the second one due?"],
           ["To be told when an email comes", "Tell me when Dana writes"],
+          ["Your job applications, if you turned on cases", "Where do my applications stand?"],
         ]} />
         <p>For a follow-up question, Sherlock remembers your last 3 questions of the day and their replies. For something from earlier, or from yesterday, name it again.</p>
         <p>You can ask up to 100 questions a day that take several look-ups, like overviews and lists. Drafts and proposals count too, and so do learning your writing style and asking Sherlock to watch for an email. Questions about a single email still work after that.</p>
@@ -136,6 +137,45 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: "cases", title: "Cases: your job applications",
+    body: (
+      <>
+        <p>Sherlock can follow your job applications over many emails. Turn on <strong>Cases</strong> in the settings. Sherlock then reads your mail from the last 14 days and each new email, and makes a case for each application. To see them, open <strong>Cases</strong> with the briefcase icon. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</p>
+        <p>A case is about one role at one company. It shows what comes next, what happened so far, and its stage:</p>
+        <Table head={["Stage", "What it means"]} rows={[
+          ["Applied", "You applied, or the company has your application."],
+          ["Assessment", "You got an online test, a coding task, or a work sample to do."],
+          ["Interview", "You're invited to an interview, or to a first call."],
+          ["Offer", "The company offers you the job."],
+          ["Closed", "It's over: rejected, withdrawn, accepted, no answer, or completed by you."],
+        ]} />
+        <p><strong>If Sherlock isn't sure,</strong> it saves nothing and asks you. A number at the briefcase icon shows that a question is waiting. The question goes away after 14 days, or when you choose one of these:</p>
+        <ul>
+          <li><strong>Yes</strong>, or the name of a case: the email belongs there.</li>
+          <li><strong>New case</strong>: it's about another application of yours.</li>
+          <li><strong>Not an application</strong>: Sherlock saves nothing, and leaves this conversation out from now on.</li>
+        </ul>
+        <p><strong>When you're done with an application,</strong> mark its case as completed. It moves to <strong>Closed</strong> at the bottom, and without the tick it's open again. You can also delete a case with its history. Your emails and tasks stay, and the same emails don't bring the case back.</p>
+        <ul>
+          <li><strong>On a computer:</strong> move the mouse over the case. A tickbox and a bin appear.</li>
+          <li><strong>On a phone:</strong> swipe the case to the right to complete it, or to the left to delete it.</li>
+        </ul>
+        <p>Good to know:</p>
+        <ul>
+          <li>A case can start in the middle. If you applied more than 14 days before you turned cases on, the first line can be an interview.</li>
+          <li>Anyone can write an email that looks like it comes from a company, and such an email can open a case. That's why each line shows the address of its sender. Check it before you answer or send documents.</li>
+          <li>If someone new writes that an interview moved or that you were rejected, Sherlock asks you first.</li>
+          <li>You get a message in the chat when an application reaches a new stage, or when a date changes.</li>
+          <li>After 14 days without news, the case tells you. <strong>Write a friendly question</strong> then gets you a draft to the person who wrote last. After 60 days, Sherlock asks if you want to close the case.</li>
+          <li>You can ask about your cases in the chat, like “When is my interview at Northlake?”. This also works when the emails are no longer here. To change a case, use the Cases view.</li>
+          <li>Job ads don't open a case, and neither do recruiters who write first, until you answer them. If an application is missing, choose <strong>Add one</strong>.</li>
+          <li>A case is deleted 90 days after its last news or its last date. If you turn cases off, the saved ones stay until then, and you see them again when you turn cases on.</li>
+        </ul>
+        <p>Sherlock reads up to 100 conversations a day for this, the newest first.</p>
+      </>
+    ),
+  },
+  {
     id: "calendar", title: "Calendar",
     body: (
       <>
@@ -159,7 +199,7 @@ const SECTIONS: Section[] = [
       <>
         <p>Click your stamp in the top right corner to open the account menu:</p>
         <ul>
-          <li><strong>Settings</strong> is where you change the daily message, turn off task finding, say how you write, clear the chat, and delete your data.</li>
+          <li><strong>Settings</strong> is where you change the daily message, turn off task finding, turn cases on or off, say how you write, clear the chat, and delete your data.</li>
           <li><strong>Sign out</strong> ends your session in this browser. Your data stays for the next time.</li>
         </ul>
         <p><strong>Disconnect and delete my data</strong> in the settings ends Sherlock's access to your Gmail and deletes everything we store about you. This can't be undone. Your emails in Gmail stay as they are.</p>
@@ -177,6 +217,7 @@ const SECTIONS: Section[] = [
         ["An answer is wrong", "Open the email to check, and ask again with more details. If it stays wrong, please tell us."],
         ["You get no notification", "Mail Sherlock has to be open in a tab, and your browser has to allow notifications from it. You find that in the browser's settings for this website. The message is in the chat either way."],
         ["Task finding found nothing", "It only looks at your mail from the last 3 days and at new mail, and leaves out promotions and social mail."],
+        ["An application is missing in Cases", "Sherlock adds it when an email of the last 14 days is about it. Promotions and social mail are left out. You can also add it yourself in the Cases view."],
       ]} />
     ),
   },
@@ -194,7 +235,8 @@ export default function Help() {
       "Sherlock can prepare a reply or a calendar event. It never sends anything, and you decide with a click.",
       "Waiting for an email? Sherlock tells you when it arrives.",
       "Turn on Today to get a list of what you have to do.",
-      "Sherlock answers from your last 14 days of mail, and nothing older.",
+      "Turn on Cases to follow your job applications.",
+      "Sherlock answers from your last 14 days of mail. Only your cases go back further.",
     ]} />
   );
 }

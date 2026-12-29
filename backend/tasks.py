@@ -134,9 +134,10 @@ def _texts(emails: list[dict]) -> list[str]:
     return texts
 
 
-def _prompt(emails: list[dict], still_open: list[dict], over: list[dict], name: str, today: date) -> str:
+def _prompt(emails: list[dict], still_open: list[dict], over: list[dict], name: str, today: date, checked: str = "tasks_checked") -> str:
+    """`checked` is the field that the emails read before have. Cases use this too, with their own."""
     sent = [_sent(e) for e in emails]
-    new = [s.date() for e, s in zip(emails, sent) if not e.get("tasks_checked")]
+    new = [s.date() for e, s in zip(emails, sent) if not e.get(checked)]
     # Counting weekdays is where dates go wrong, so Claude can look them up.
     days = [min(new) + timedelta(days=i) for i in range((max(new) - min(new)).days + CALENDAR_DAYS + 1)]
     # Group emails say who does what by name.
@@ -146,7 +147,7 @@ def _prompt(emails: list[dict], still_open: list[dict], over: list[dict], name: 
             parts.append("\n".join([title, *(f"{f'{n}.' if numbered else '-'} {s['what']} ({s['kind']}, {s['due'] or 'no date'})"
                                              for n, s in enumerate(saved, 1))]))
     for n, (e, at, text) in enumerate(zip(emails, sent, _texts(emails)), 1):
-        parts.append(f"[{n}]{'' if e.get('tasks_checked') else ' NEW'} From: {written_by(e)}{sent_to(e)}"
+        parts.append(f"[{n}]{'' if e.get(checked) else ' NEW'} From: {written_by(e)}{sent_to(e)}"
                      f" | Sent: {at:%a} {at:%Y-%m-%d %H:%M} | Subject: {e.get('subject', '')}\n{text}")
     return "\n\n".join(parts)
 
@@ -156,10 +157,10 @@ def _plain(text: str) -> str:
     return squeeze(text).casefold().translate(str.maketrans("‘’“”–—", "''\"\"--"))
 
 
-def _source(item: _Item, emails: list[dict]) -> dict | None:
+def _source(item: _Item, emails: list[dict], checked: str = "tasks_checked") -> dict | None:
     """The new email that says it. None means Claude made it up, or it's from mail that was checked before."""
     quote = _plain(item.quote).strip(" .…\"'")
-    new = [e for e in emails if not e.get("tasks_checked")]
+    new = [e for e in emails if not e.get(checked)]
     if item.kind == "waiting":
         new = [e for e in new if written_by(e) == "you"]
     named = emails[item.email - 1 : item.email]

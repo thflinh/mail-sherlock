@@ -1234,9 +1234,9 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   transition: border-color 0.2s, box-shadow 0.25s, translate 0.35s var(--spring), opacity 0.3s;
 }
 .db-today-item:not(.closed):hover { border-color: var(--accent); box-shadow: 0 12px 32px rgba(61, 42, 92, 0.1); translate: 0 -3px; }
-.db-today-item > input, .db-today-item > svg { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; }
+:is(.db-today-item, .db-case-actions) > input, .db-today-item > svg { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; }
 .db-today-item > svg { padding: 5px; background: var(--primary-soft); color: var(--ink); }
-.db-today-item > input {
+:is(.db-today-item, .db-case-actions) > input {
   appearance: none;
   display: grid;
   place-items: center;
@@ -1244,9 +1244,9 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   cursor: pointer;
   transition: background 0.2s, border-color 0.2s, transform 0.35s var(--spring);
 }
-.db-today-item > input:hover { background: var(--primary-soft); border-color: var(--primary); transform: scale(1.1); }
-.db-today-item > input:checked { background: var(--primary); border-color: var(--primary); }
-.db-today-item > input::before {
+:is(.db-today-item, .db-case-actions) > input:hover { background: var(--primary-soft); border-color: var(--primary); transform: scale(1.1); }
+:is(.db-today-item, .db-case-actions) > input:checked { background: var(--primary); border-color: var(--primary); }
+:is(.db-today-item, .db-case-actions) > input::before {
   content: "";
   width: 10px;
   height: 6px;
@@ -1257,7 +1257,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   clip-path: inset(-2px 100% -2px -2px);
   transition: clip-path 0.3s 0.05s ease-out;
 }
-.db-today-item > input:checked::before { clip-path: inset(-2px); }
+:is(.db-today-item, .db-case-actions) > input:checked::before { clip-path: inset(-2px); }
 
 .db-today-body { flex: 1; min-width: 0; }
 .db-today-main {
@@ -1337,6 +1337,57 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-watch .email strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .db-watch .more { padding: 0; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-watch.ended { background: transparent; }
+/* A case looks the same, with a date and a × at each line. */
+.db-case { scroll-margin-top: 14px; }
+.db-case:focus-visible { outline-offset: 2px; }
+.db-case.ask { border: 1.5px solid var(--accent); background: var(--bg); }
+.db-case .db-watch-top small { margin-top: 1px; font-size: 13.5px; }
+.db-case .db-watch-top strong::first-letter { text-transform: none; }
+.db-case li:not(.canceled):first-child::after { background: var(--primary); }
+.db-case li.canceled::after { border-color: var(--muted); }
+.db-case .date { display: block; font-size: 13.5px; }
+.db-case .date b { font-weight: 600; color: var(--ink); }
+.db-case .date s { margin-right: 6px; color: var(--muted); }
+.db-case li small { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.db-case .next { margin-top: 2px; }
+.db-case .next b { font-weight: 600; color: var(--ink); }
+.db-case .hint { margin-top: 10px; padding: 9px 14px; border-radius: 14px; background: var(--primary-soft); color: var(--ink); }
+.db-case .hint .db-slip-buttons { margin-top: 4px; }
+.db-case.edit { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.db-case label { flex: 1 1 150px; min-width: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.db-case.edit input { display: block; width: 100%; height: 38px; margin-top: 3px; padding: 0 12px; border: 1.5px solid var(--border2); border-radius: 12px; background: var(--bg); color: var(--text); font: 500 14px "Plus Jakarta Sans", system-ui, sans-serif; }
+.db-case.edit input:focus-visible { outline: none; border-color: var(--primary); }
+.db-case button[type="submit"], .db-today-head .add { flex-shrink: 0; height: 38px; padding: 0 16px; border: 1.5px solid var(--border2); border-radius: 999px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
+.db-today-head .add { height: 32px; padding: 0 14px; }
+:is(.db-case button[type="submit"], .db-today-head .add):hover { background: var(--primary-soft); border-color: var(--primary); }
+/* With a mouse or the keyboard, a case shows its tickbox and bin. With a finger, it slides away over what that does. */
+.db-case-row { position: relative; touch-action: pan-y pinch-zoom; }
+.db-case-row .db-case { position: relative; transition: translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.db-case-actions { display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.db-case-actions:focus-within { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .db-case:hover .db-case-actions { opacity: 1; pointer-events: auto; } }
+.db-case-actions > input { width: 18px; height: 18px; border-radius: 6px; }
+.db-case-actions button { display: grid; place-items: center; width: 24px; height: 24px; border: none; border-radius: 50%; background: transparent; color: var(--muted); transition: background 0.2s, color 0.2s; }
+.db-case-actions button:hover { background: #fbeaea; color: #a32d2d; }
+:is(.db-case-actions, .db-case-under) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.db-case-row.moving { overflow: hidden; border-radius: 18px; }
+.db-case-row.moving .db-case { background: var(--surface); transition: none; }
+.db-case-under { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 18px; font-size: 13.5px; font-weight: 700; transition: background 0.15s, color 0.15s; }
+.db-case-under .db-tick { margin: 0; }
+.db-case-under.complete { background: var(--primary-soft); color: var(--ink); }
+.db-case-under.complete.far { background: var(--primary); color: #fff; }
+.db-case-under.delete { justify-content: flex-end; background: #fbeaea; color: #a32d2d; }
+.db-case-under.delete.far { background: #a32d2d; color: #fff; }
+.db-case-swipe { display: none; font-size: 13px; color: var(--muted); }
+@media (hover: none) {
+  .db-case-swipe { display: block; }
+  .db-case-actions { position: absolute; top: 12px; right: 12px; padding: 2px 4px; background: var(--surface); } /* only a keyboard shows it here */
+}
+.db-case-none { font-size: 14.5px; color: var(--text2); }
+.db-case-closed summary { padding: 4px 0; font-family: var(--serif); font-size: 22px; color: var(--ink); cursor: pointer; }
+.db-case-closed section { margin-top: 8px; }
+:is(.db-sidebar-tabrail, .db-view-tabs) .cases { position: relative; }
+.cases b { position: absolute; top: 0; right: 0; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; background: #a32d2d; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; }
 @keyframes db-watch-now { 50% { box-shadow: 0 0 0 5px var(--primary-soft); } }
 
 .db-today-note { display: flex; align-items: center; gap: 14px; font-size: 14px; color: var(--ink); background: var(--primary-soft); border-radius: 16px; padding: 9px 16px; }
@@ -1410,6 +1461,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   .db-watch li { grid-template-columns: 66px minmax(0, 1fr); gap: 24px; }
   .db-watch li:not(:last-child)::before { left: 77px; }
   .db-watch li::after { left: 73px; }
+  .db-case.edit input { font-size: 16px; } /* a smaller one makes an iPhone zoom in */
   .db-today-body > .db-today-more { margin-right: -38px; } /* also uses the space below the × */
   .db-today-more > .db-today-calendar { column-gap: 12px; }
   .db-input-wrap input { text-overflow: ellipsis; }

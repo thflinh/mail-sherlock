@@ -507,7 +507,7 @@ async def run_question(main, db, q: dict, ages: dict, fakes: dict[str, FakeGmail
 
     fallback = importlib.import_module("agent_search")._fallback
 
-    async def simulated_understanding(query_text, history=None, today=None):
+    async def simulated_understanding(query_text, history=None, today=None, **_):
         return {**fallback(query_text), **(q.get("intent", {}) if query_text == q["question"] else {})}
 
     timings: dict[str, float] = {}

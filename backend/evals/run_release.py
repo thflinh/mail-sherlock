@@ -13,6 +13,14 @@ questions, and the held-back ones. Each part is compared with the last release, 
 evals/results/release.json that was committed last. So commit that file with the change.
 
 A hard question that was right in 3 of 3 tries at two releases in a row moves to the regular set, and the report names it.
+
+With --cases, the same questions are asked with cases turned on, which adds a tool and a few lines to what Claude gets. Without
+cases Claude gets the same as before. That result is in evals/results/release-cases.json. It is compared with the release.json
+that is there, and it moves no question.
+
+With --tries 1, everything is asked only once, for a third of the price. That shows only a big difference, so it isn't a release,
+and its results are in release-short.json and release-short-cases.json. A release uses its answers again.
+
 The script still misses some mistakes. So after the run, Claude reads all replies to the hard questions in release.json, and
 the owner decides about the doubtful ones.
 """
@@ -21,11 +29,12 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import importlib
 import os
 from pathlib import Path
 
-from evals import compare_results, hard, harness, run_facts_eval, run_hard_eval, run_router_eval, runs
+from evals import compare_results, hard, harness, run_case_eval, run_facts_eval, run_hard_eval, run_router_eval, runs
 from evals import run_everyday_eval as everyday
 from evals.review import said_yes
 
@@ -39,11 +48,11 @@ MAX_COST = 1.20  # dollars, for one run
 KEPT = ("passed", "failed", "text", "error", "cards", "cited")  # of each try
 
 
-async def ask_all(main, questions: list[dict]) -> list[dict]:
+async def ask_all(main, questions: list[dict], tries: int) -> list[dict]:
     """All questions with their tries, each with the set it belongs to."""
-    parts = {"everyday": await everyday.run_tries(main, TRIES), "facts": await run_facts_eval.run_tries(main, TRIES),
-             "router": await run_router_eval.run_tries(TRIES),
-             "hard": await run_hard_eval.run_tries(main, TRIES, questions) if questions else []}
+    parts = {"everyday": await everyday.run_tries(main, tries), "facts": await run_facts_eval.run_tries(main, tries),
+             "router": await run_router_eval.run_tries(tries),
+             "hard": await run_hard_eval.run_tries(main, tries, questions) if questions else []}
     return [{"id": f"path of {q['id']}" if test == "router" else q["id"], "test": test,
              "set": PATHS if test == "router" else q.get("set", hard.REGULAR), **({"mistake": q["mistake"]} if test == "hard" else {}),
              "question": q["question"], "about": q["about"], "tries": [{k: t[k] for k in KEPT if k in t} for t in q["tries"]]}
@@ -112,17 +121,22 @@ def report(asked: list[dict], before: dict | None) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--max-cost", type=float, default=MAX_COST, help="dollars, for one run")
+    parser.add_argument("--cases", action="store_true", help="with cases turned on")
+    parser.add_argument("--tries", type=int, default=TRIES, help="how often each question is asked. With fewer than 3 it isn't a release")
     args = parser.parse_args()
-    args.answers, args.out = harness.RESULTS / "release.jsonl", harness.RESULTS / "release.json"
+    name = "release" if args.tries >= TRIES else "release-short"
+    release = harness.RESULTS / f"{name}.json"
+    args.answers, args.out = harness.RESULTS / "release.jsonl", harness.RESULTS / f"{name}-cases.json" if args.cases else release
 
     questions, emails = hard.load(), hard.load_emails()
     if problems := hard.problems(questions, emails):
         raise SystemExit("\n".join(["Stopped before asking Claude:", *problems]))
     counting = [q for q in questions if hard.counts(q, emails)]
     print(hard.left_out(questions, emails, counting))
-    price = TRIES * (PRICE + PRICE_HARD * len(counting))
+    price = args.tries * (PRICE + PRICE_HARD * len(counting))
     already = "Answers that are saved already cost nothing. " if args.answers.exists() else ""
-    if not said_yes(f"Ask all chat questions and {len(counting)} hard ones, {TRIES} times each? This costs about ${price:.2f}, "
+    cases = ", with cases turned on" if args.cases else ""
+    if not said_yes(f"Ask all chat questions and {len(counting)} hard ones, {args.tries} times each{cases}? This costs about ${price:.2f}, "
                     f"and stops at ${args.max_cost:.2f}. {already}"):
         print("Nothing was asked.")
         return
@@ -132,14 +146,18 @@ def main() -> None:
     agent, agent_search, mail_agent = (importlib.import_module(name) for name in ("agent", "agent_search", "mail_agent"))
     claude = runs.saved_answers(agent._client, args, MAX_COST)
     agent._client = agent_search._client = mail_agent._client = claude
-    asked = asyncio.run(ask_all(app, counting))
+    with run_case_eval.cases_on() if args.cases else contextlib.nullcontext():
+        asked = asyncio.run(ask_all(app, counting, args.tries))
 
-    before = last_release(args.out, asked)
-    sets, moved = report(asked, before), move_to_regular(asked, before)
+    if args.cases:
+        before = compare_results.load(str(release)) if release.exists() else None
+    else:
+        before = last_release(release, asked)
+    sets, moved = report(asked, before), [] if args.cases else move_to_regular(asked, before)
     print(f"\nMoved to the regular set, after two releases without a mistake: {', '.join(moved) or 'none'}")
     print(f"\n{len(claude.used)} Claude calls, ${claude.price:.4f} in total. This run cost ${claude.cost:.4f}.")
-    harness.save_result(args.out, start, {}, claude, test="release", tries=TRIES, rules=RULES, compared_with=before and before["run_at"],
-                        summary=sets, moved=moved, questions=asked)
+    harness.save_result(args.out, start, {"cases": args.cases}, claude, test="release", tries=args.tries, rules=RULES,
+                        compared_with=before and before["run_at"], summary=sets, moved=moved, questions=asked)
     print("Now let Claude read all replies to the hard questions in this file, and decide about the doubtful ones.")
 
 

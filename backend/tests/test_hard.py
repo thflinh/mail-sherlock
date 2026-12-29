@@ -318,6 +318,34 @@ def test_a_release_is_compared_with_the_one_before_and_moves_what_is_no_longer_h
         "hard-dentist": "regular", "hard-garage": "held back", "hard-optician": "known", "hard-barber": "regular"}
 
 
+def test_a_short_run_is_no_release_but_saves_its_answers_for_one(release):
+    short, full = Sherlock(RIGHT), Sherlock(RIGHT)
+    assert "1 times each" in release(short, "--tries", "1")[0] and not (harness.RESULTS / "release.json").exists()
+    assert result("release-short")["tries"] == 1 and all(len(q["tries"]) == 1 for q in result("release-short")["questions"])
+    release(full)
+    assert len(full.calls) == 2 * len(short.calls) and result("release")["tries"] == 3
+
+
+def test_a_release_can_ask_the_same_with_cases_turned_on(release, capsys):
+    counting("dentist", "garage", "optician", "barber")
+    without, turned_on = Sherlock(RIGHT), Sherlock({q: f"{words} Yes." for q, words in RIGHT.items()})
+    release(without)
+    release.commit()
+    asked = release(turned_on, "--cases")
+    assert "3 times each, with cases turned on?" in asked[0]
+
+    def about_cases(claude) -> set[bool]:
+        """Whether the calls that choose the path, and the agent's calls, name the user's job applications."""
+        return {"get_cases" in str(call) or "job applications" in str(call["system"]) for call in claude.calls
+                if call.get("output_format") is agent_search.Intent or "tools" in call}
+
+    assert about_cases(without) == {False} and about_cases(turned_on) == {True}
+    saved = result("release-cases")
+    assert saved["compared_with"] == result("release")["run_at"] and saved["options"] == {"cases": True}
+    assert set(saved["summary"]) == set(result("release")["summary"]) and saved["moved"] == []
+    assert not any("moved" in q for q in hard.load())  # it isn't a second release
+
+
 @pytest.mark.parametrize(("now_right", "verdict"), [(range(6), "better"), (range(5), "no clear difference"), ((), "no clear difference")])
 def test_each_set_gets_its_own_verdict(now_right, verdict):
     def asked(right) -> list[dict]:

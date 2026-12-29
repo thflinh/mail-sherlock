@@ -65,23 +65,24 @@ function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean;
 
   const [mark, label] = added ? ["✓ ", "In your calendar"] : state === "failed" ? ["", "Couldn't save. Try again"] : ["+ ", "Add to calendar"];
   return (
-    <span className="db-today-calendar">
+    <>
       <button type="button" className={added ? "added" : state} disabled={added || state === "saving"} onClick={add} aria-label={`${label}: ${task.what}`}>
         {mark}{label}
       </button>
       <a href={googleLink({ ...task, title: task.what, date: task.due! })} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
-    </span>
+    </>
   );
 }
 
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
-export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail }: {
+export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail, onOpenCase }: {
   syncing: boolean;
   lastSyncedAt: number | undefined;
   events: CalendarEvent[];
   onEventAdded: () => Promise<void>;
   onTurnOn: () => void;
   onOpenEmail: (id: string) => void;
+  onOpenCase: (id: string) => void;
 }) {
   const [on, setOn] = useState<boolean | null>(null); // null until the first answer from the server
   const [unchecked, setUnchecked] = useState(0);
@@ -214,13 +215,18 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
                       </span>
                     </span>
                   </button>
-                  {AHEAD.includes(group) && (
+                  {(AHEAD.includes(group) || r.case) && (
                     <div className="db-today-more">
-                      <CalendarButtons
-                        task={r}
-                        added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
-                        onAdded={onEventAdded}
-                      />
+                      <span className="db-today-calendar">
+                        {AHEAD.includes(group) && (
+                          <CalendarButtons
+                            task={r}
+                            added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
+                            onAdded={onEventAdded}
+                          />
+                        )}
+                        {r.case && <button type="button" className="case" onClick={() => onOpenCase(r.case!.id)} title="Open the case">Case: {r.case.company}</button>}
+                      </span>
                     </div>
                   )}
                 </div>

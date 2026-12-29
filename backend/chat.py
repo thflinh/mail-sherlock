@@ -11,6 +11,7 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+import cases
 import gmail
 import mail_agent
 import search
@@ -40,6 +41,7 @@ _STEPS = {
     "read_emails": ("Reading emails", "Read emails"),
     "read_conversation": ("Reading a conversation", "Read a conversation"),
     "get_tasks": ("Checking your tasks", "Checked your tasks"),
+    "get_cases": ("Checking your applications", "Checked your applications"),
     "write_draft": ("Writing the reply", "Wrote the reply"),
     "propose_event": ("Preparing the event", "Prepared the event"),
     "propose_done": ("Preparing it for you", "Prepared it for you"),
@@ -215,7 +217,7 @@ def _latest_user_message(messages: list[ChatMessage]) -> str:
 
 
 # message_timestamp and stored_at are internal; chat SSE uses plain json.dumps, which cannot encode datetimes.
-_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *search.BODY_FIELDS, *search.WATCH_FIELDS}
+_STRIP_FIELDS = {"embedding", "emb_subject", "emb_body", "owner_session", "_id", "message_timestamp", *search.BODY_FIELDS, *search.WATCH_FIELDS, *search.CASE_FIELDS}
 
 
 def _results_for_client(docs: list[dict]) -> list[dict]:
@@ -250,7 +252,7 @@ async def chat_stream(db, req: ChatRequest, session_id: str):
 
 
 async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, accounts: list[str],
-                        messages: list[dict], shown_ids: list[str], offer):
+                        messages: list[dict], shown_ids: list[str], offer, follows_cases: bool):
     """The agent's reply. Its emails are known only at the end, so here the meta event comes after the text."""
     about = {"intent": intent, "clarification": None, "gmailAuthEmail": accounts[0] if accounts else None, "accounts": accounts}
     if accounts and not await mail_agent.count_question(db, accounts[0]):
@@ -265,9 +267,11 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
     open_id = (req.active_email_id or "").strip() or None
     action = is_action(intent)
     discussed = req.context.active_email_id if action and shown_ids else None
-    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id, action, discussed):
+    in_cases = False  # an answer from there can have no email, and new emails about them are told anyway
+    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id, action, discussed, follows_cases):
         if event["type"] == "tools":
             ids = []
+            in_cases = in_cases or any(call["name"] == "get_cases" for call in event["calls"])
             for call in event["calls"]:
                 yield _step(call["name"], call["input"].get("words"), call["input"].get("numbers"))
         elif event["type"] == "list":
@@ -279,7 +283,7 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
                 behind.append(event["item"]["email_id"])
                 used += [e["id"] for e in event["item"].get("emails", [])]
             yield _sse(event)
-    if not action and not ids and (item := await offer()):
+    if not action and not ids and not in_cases and (item := await offer()):
         yield _sse({"type": "prepared", "item": item})
     # The page numbers the emails under an answer too, so "the second one" counts in these from now on.
     # After proposals, it is the email of the second one, also if two come from the same email.
@@ -318,7 +322,8 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         yield _sse({"type": "token", "text": "Connect your Gmail account first, then I can search your emails."})
         yield _sse({"type": "done"})
         return
-    intent = await understand_query_async(query_text, history=history, today=req.today)
+    companies = await cases.companies(db, session_id)
+    intent = await understand_query_async(query_text, history=history, today=req.today, companies=companies)
     question = intent.get("question") or query_text  # makes sense without the conversation
     offer = functools.partial(_offer, db, session_id, question, asked_at)  # it asks Claude, so only if nothing was found
 
@@ -368,7 +373,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     for_agent = needs_agent(intent) or (uses_prior and not can_follow_up)
     if action or (for_agent and not filters):  # the agent doesn't know the request's filters
         messages = [*conversation(history), {"role": "user", "content": query_text}]
-        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids, offer):
+        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids, offer, companies is not None):
             yield event
         return
 

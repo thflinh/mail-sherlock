@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AgentMode, Citation, EmailResult } from "./types";
 import { apiFetch } from "./api/http";
 import { toLocalDateStr } from "./dates";
-import { asSeen, type Prepared, type Saved, type WatchMessage } from "./prepared";
+import { asSeen, type CaseMessage, type Prepared, type Saved, type WatchMessage } from "./prepared";
 
 // A look-up of the server: what it is doing, and how to say that afterwards.
 type Step = { text: string; done: string };
@@ -22,6 +22,7 @@ export type Message = {
   context?: unknown;
   daily?: boolean; // the daily message, which Sherlock writes without a question
   watch?: WatchMessage; // and a message about a watch, which it writes after a sync
+  case?: CaseMessage; // the same for a job application
   at: string;
   live?: boolean; // it came while the page was open, so it can be animated
   savedAt?: number; // when the server confirmed that it has it
@@ -33,6 +34,7 @@ const REMEMBERED = 6;
 // Claude needs a question before each reply, so it gets one before a message that Sherlock wrote by itself. The chat doesn't show it.
 const DAILY_QUESTION = "What do I have to do?";
 const WATCH_QUESTION = "Has anything come that I'm waiting for?";
+const CASE_QUESTION = "Is there anything new about my applications?";
 
 function newId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -110,11 +112,11 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
     return apiFetch("/chat/history", { signal: request.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then((d: { messages: Message[] }) => {
-        // Show a new message about a watch, but not while the user reads something older.
+        // Show a new message about a watch or a case, but not while the user reads something older.
         const area = chatRef.current;
         const newest = d.messages[d.messages.length - 1];
         const atEnd = area && area.scrollHeight - area.scrollTop - area.clientHeight < 80;
-        if (loaded && atEnd && newest?.watch && !messages.some((m) => m.id === newest.id)) scrollToReply();
+        if (loaded && atEnd && (newest?.watch || newest?.case) && !messages.some((m) => m.id === newest.id)) scrollToReply();
         setMessages((prev) => {
           const saved = new Set(d.messages.map((m) => m.id));
           return [
@@ -194,7 +196,7 @@ export function useChat({ setGmailEmail, openEmailId, showChat, onSyncStarted, s
     const earlier = remembered(messages);
     const historyForApi = [
       ...earlier.flatMap((m) => [
-        ...(m.daily || m.watch ? [{ role: "user" as const, content: m.daily ? DAILY_QUESTION : WATCH_QUESTION }] : []),
+        ...(m.daily || m.watch || m.case ? [{ role: "user" as const, content: m.daily ? DAILY_QUESTION : m.watch ? WATCH_QUESTION : CASE_QUESTION }] : []),
         {
           role: m.role === "user" ? ("user" as const) : ("assistant" as const),
           content: m.role === "user" ? m.content : stripForApi(m.daily ? numbered(m.content) : m.content),

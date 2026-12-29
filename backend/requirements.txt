@@ -12,3 +12,5 @@ google-auth-oauthlib
 google-api-python-client
 anthropic>=2.25
 html2text
+langgraph
+langgraph-checkpoint-mongodb

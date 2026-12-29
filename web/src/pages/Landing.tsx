@@ -22,7 +22,7 @@ function Stop({ id, stamp, title, children, picture }: { id: string; stamp: stri
 
 const MAIL_FACTS = [
   ["Reads", "Your last 14 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, you allow that separately."],
-  ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received."],
+  ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received. If you let Sherlock follow your job applications, short facts about them stay longer."],
   ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
   ["Never", "Sherlock never sends, changes, or deletes your mail. We don't sell your data, and we don't use your mail for ads."],
   ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Gmail."],

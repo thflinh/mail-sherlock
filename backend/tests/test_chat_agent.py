@@ -28,7 +28,7 @@ def chat(monkeypatch, tmp_path):
     def run(claude: FakeClaude, *turns: tuple, quick: QuickClaude | None = None, before=None, history=()) -> list[list[dict]]:
         intents = {question: fields for question, fields, *_ in turns}
 
-        async def understand(question, history=None, today=None):
+        async def understand(question, history=None, today=None, **_):
             return {**agent_search._fallback(question), "mode": "answer", **intents[question]}
 
         monkeypatch.setattr("chat.understand_query_async", understand)

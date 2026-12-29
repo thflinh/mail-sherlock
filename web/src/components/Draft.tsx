@@ -12,7 +12,7 @@ const PROBLEMS: Record<DraftProblem, ReactNode> = {
 
 /** A reply that Sherlock wrote. The user saves it as a draft in Gmail, or copies it, and sends it there: this app never sends
     anything. It is React text, never HTML, and nobody can edit it here. */
-export default function Draft({ item, saved }: { item: DraftItem; saved: Saved }) {
+export default function Draft({ item, saved }: { item: Pick<DraftItem, "id" | "account" | "email_id" | "to" | "text" | "in_gmail">; saved: Saved }) {
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<ReactNode>(null);

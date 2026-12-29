@@ -75,6 +75,12 @@ For a reply to an email:
 - Keep it short, in the language of the email, and as formal as that conversation. End it with the user's first name.
 - To remind someone who hasn't answered the user, reply to the user's own email."""
 
+# Only for users who turned cases on, so everybody else's questions stay exactly as they were.
+_CASES = f"""The app also follows the user's job applications. get_cases has all of them, with what happened in each, also if the emails are older than {WINDOW.days} days.
+
+- Use it for every question about their applications, and about interviews, tests, offers, and answers from companies. Use the other tools only for what it doesn't say.
+- You can't change an application. The user can only mark one as completed or delete it. If they want that, tell them to do it under "Cases", with the briefcase icon: on a computer with the tickbox or the bin that a case shows under the mouse, on a phone by swiping the case right to complete it or left to delete it."""
+
 
 def _about_the_user(name: str, accounts: list[str], now: datetime, follow_up: bool, shown: list[int], open_number: int | None,
                     days_ahead: int, discussed: int | None) -> str:
@@ -115,7 +121,7 @@ async def count_question(db, account: str) -> bool:
 
 async def answer(
     db, session_id: str, messages: list[dict], utc_offset: int = 0, shown: list[str] | None = None, open_id: str | None = None,
-    action: bool = False, discussed: str | None = None
+    action: bool = False, discussed: str | None = None, follows_cases: bool = False
 ) -> AsyncGenerator[dict, None]:
     """Yield the reply to the last of `messages`, in the events the page gets.
 
@@ -127,7 +133,8 @@ async def answer(
 
     `shown` are the emails the page showed last, and `open_id` the one that is open. The first message is the user's.
     With `action`, the last message asks for something, and Claude also gets the tools that prepare it, and the user's style
-    note if there is one. It can be about `discussed`, the one email the last reply was about.
+    note if there is one. It can be about `discussed`, the one email the last reply was about. With `follows_cases`, it can
+    also look up the user's job applications.
     """
     if not _client:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
@@ -158,11 +165,12 @@ async def answer(
                             35 if action else 7,  # an event can be weeks away
                             mail.ids.index(discussed) + 1 if discussed else None)
     note = await style.saved_note(db, session_id) if action else ""
-    look_ups = [limited(t) for t in (mail.list_emails, mail.search_emails, mail.read_emails, mail.read_conversation, mail.get_tasks)]
+    look_ups = [limited(t) for t in (mail.list_emails, mail.search_emails, mail.read_emails, mail.read_conversation, mail.get_tasks,
+                                     *([mail.get_cases] if follows_cases else []))]
     runner = _client.beta.messages.tool_runner(
         **_SETTINGS,
         max_tokens=4096,
-        system="\n\n".join([_SYSTEM, *([_ACTIONS] if action else []), *([style.for_drafts(note)] if note else []), about]),
+        system="\n\n".join([_SYSTEM, *([_ACTIONS] if action else []), *([_CASES] if follows_cases else []), *([style.for_drafts(note)] if note else []), about]),
         messages=messages,
         tools=[*look_ups, *(map(beta_async_tool, (mail.write_draft, mail.propose_event, mail.propose_done, mail.get_watches, mail.propose_watch, mail.propose_stop)) if action else [])],
         max_iterations=ROUNDS + 1,  # the last one is for the answer

@@ -69,7 +69,7 @@ def chat(monkeypatch):
     asyncio.run(harness.ingest(main, db, EMAILS, datetime.now(UTC)))
 
     def send(question, intent=None, claude=None, **request):
-        async def understand(text, history=None, today=None):
+        async def understand(text, history=None, today=None, **_):
             assert today == req.today
             return {**agent_search._fallback(text), **(intent or {})}
 

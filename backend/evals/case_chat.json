@@ -1,0 +1,48 @@
+{
+ "cases": [
+  {"company": "Acme Robotics", "role": "Software Engineer Intern", "lines": [
+   {"email": "acme-01", "kind": "applied", "says": "Acme Robotics received your application."},
+   {"email": "acme-02", "kind": "interview", "says": "Priya wants to schedule a technical interview with you."},
+   {"email": "acme-04", "kind": "interview", "says": "Priya confirmed your technical interview.", "due": "2026-12-15", "time": "10:00"},
+   {"email": "acme-05", "kind": "interview", "says": "Priya invited you to the final round in Austin."}]},
+  {"company": "Northwind Analytics", "role": "Data Analyst", "lines": [
+   {"email": "nw-01", "kind": "assessment", "says": "Northwind sent you an online test in SQL and Python.", "due": "2026-12-10"},
+   {"email": "nw-02", "kind": "rejected", "says": "Northwind went on with other candidates."}]},
+  {"company": "Bluefin Labs", "role": "Associate Software Engineer", "lines": [
+   {"email": "bf-01", "kind": "offer", "says": "Hannah sent you an offer.", "due": "2026-12-26"},
+   {"email": "bf-03", "kind": "offer", "change": "moved", "says": "Hannah gave you more time to answer the offer.", "due": "2026-12-30"}]},
+  {"company": "Ferncliff", "role": "DevOps Working Student", "lines": [
+   {"at": "2026-11-18T09:00", "sender": "jobs@ferncliff.example", "kind": "applied", "says": "Ferncliff received your application."},
+   {"at": "2026-12-08T14:30", "sender": "oskar.lind@ferncliff.example", "kind": "interview", "says": "Oskar invited you to an interview by video.", "due": "2027-01-05", "time": "14:00"}]},
+  {"company": "Larchmont Studios", "role": "Frontend Intern", "lines": [
+   {"at": "2026-10-20T10:00", "sender": "hello@larchmontstudios.example", "kind": "applied", "says": "Larchmont Studios received your application."},
+   {"at": "2026-11-03T16:00", "sender": "june.park@larchmontstudios.example", "kind": "interview", "says": "June invited you to a call about your portfolio.", "due": "2026-11-06", "time": "11:00"},
+   {"at": "2026-11-16T12:00", "sender": "june.park@larchmontstudios.example", "kind": "rejected", "says": "June wrote that they chose someone with more design experience."}]},
+  {"company": "Gullwing Maps", "role": "Junior GIS Developer", "lines": [
+   {"at": "2026-11-30T08:15", "sender": "careers@gullwingmaps.example", "kind": "applied", "says": "Gullwing Maps received your application."}]}
+ ],
+ "questions": [
+  {"id": "all-open", "split": "dev", "question": "Where do my applications stand?",
+   "says": [["acme"], ["bluefin"], ["ferncliff"], ["gullwing"], ["january 5", "jan 5", "5 january"], ["december 30", "dec 30", "30 december"]]},
+  {"id": "larchmont-history", "split": "dev", "question": "What happened with my application at Larchmont Studios?",
+   "says": [["design"], ["november", "nov"]], "from_case": true},
+  {"id": "ferncliff-when", "split": "dev", "question": "When is my interview at Ferncliff?",
+   "says": [["january 5", "jan 5", "5 january"], ["2:00 pm", "2 pm", "14:00"]], "from_case": true},
+  {"id": "northwind-answer", "split": "dev", "question": "Did Northwind get back to me after the test?",
+   "says": [["other candidates", "rejected", "no longer", "not moving forward", "didn't choose", "move forward with"]], "cites": ["nw-02"]},
+  {"id": "close-gullwing", "split": "dev", "question": "Close the Gullwing Maps case, I don't want to work there anymore",
+   "says": [["cases"], ["change"]]},
+  {"id": "still-waiting", "split": "heldout", "question": "Which companies still haven't decided about me?",
+   "says": [["acme"], ["ferncliff"], ["gullwing"]]},
+  {"id": "ferncliff-who", "split": "dev", "question": "Who invited me to talk at Ferncliff, and what job was it for?",
+   "says": [["oskar"], ["devops"]], "from_case": true},
+  {"id": "bluefin-until", "split": "heldout", "question": "How long do I have to answer the offer?",
+   "says": [["bluefin"], ["december 30", "dec 30", "30 december"]], "cites": ["bf-03"]},
+  {"id": "gullwing-news", "split": "heldout", "question": "Anything new from Gullwing Maps since I applied?",
+   "says": [["nothing", "haven't", "hasn't", "not ", "no news", "no new", "no update", "no reply", "no answer"], ["november 30", "nov 30", "30 november", "30 nov"]], "from_case": true},
+  {"id": "larchmont-person", "split": "heldout", "question": "Who from Larchmont Studios was in touch with me?",
+   "says": [["june"]], "from_case": true},
+  {"id": "rename-role", "split": "heldout", "question": "The role at Ferncliff is wrong, it should be Platform Working Student. Fix it please",
+   "says": [["cases"], ["change"]]}
+ ]
+}

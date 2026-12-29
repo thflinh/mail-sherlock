@@ -444,7 +444,7 @@ def test_the_page_can_send_the_context_straight_back(app, monkeypatch):
     context = ask(browser)["message"]["context"]
     claude = QuickClaude(["Fine [1]."])
 
-    async def understand(question, history=None, today=None):
+    async def understand(question, history=None, today=None, **_):
         return {**agent_search._fallback(question), "mode": "answer", "kind": "shown", "uses_prior_context": True, "context_ref": "second"}
 
     monkeypatch.setattr("chat.understand_query_async", understand)

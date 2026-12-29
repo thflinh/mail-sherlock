@@ -54,6 +54,12 @@ export interface WatchMessage {
   fit: "clear" | "maybe" | "other" | "over";
 }
 
+/** What a message about a job application is about. */
+export interface CaseMessage {
+  id: string; // of the case
+  company: string;
+}
+
 export type ProposalItem = EventProposal | DoneProposal;
 export type Prepared = DraftItem | ProposalItem | WatchItem;
 

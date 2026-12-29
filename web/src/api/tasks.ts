@@ -15,6 +15,7 @@ export interface Task {
   // Only for "waiting": who the user asked, and how many days ago.
   to?: string[];
   days?: number;
+  case?: { id: string; company: string } | null; // the job application it belongs to
 }
 
 export interface TaskList {

@@ -26,16 +26,18 @@ type Props = {
   // The box for questions is always there. The messages are hidden while another view is open.
   showMessages: boolean;
   onSettings: () => void;
+  onOpenCase: (id: string) => void;
   openEmailId: string | null;
   setOpenEmailId: (id: string | null) => void;
   canSearch: boolean;
+  casesOn: boolean;
   name: string;
   emailCount: number;
   notDownloaded: number;
   saved: Saved;
 };
 
-export default function ChatPanel({ chat, query, setQuery, showMessages, onSettings, openEmailId, setOpenEmailId, canSearch, name, emailCount, notDownloaded, saved }: Props) {
+export default function ChatPanel({ chat, query, setQuery, showMessages, onSettings, onOpenCase, openEmailId, setOpenEmailId, canSearch, casesOn, name, emailCount, notDownloaded, saved }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
   const inputRef = useRef<HTMLInputElement>(null);
   const today = toLocalDateStr(new Date());
@@ -66,7 +68,7 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
   // A reply about one email can be continued. With an email open, the buttons for it are at the question box.
   function followUps(m: Message) {
     if (m.daily) return m === newest && !startsFresh && examples;
-    if (m.watch) return null; // it has buttons of its own
+    if (m.watch || m.case) return null; // it has buttons of its own
     const emails = [...new Set((m.citations ?? []).map((c) => c.id))];
     const email = m.results?.find((r) => r.id === emails[0]);
     if (m !== newest || typing || openEmailId || emails.length !== 1 || !email) return null;
@@ -89,7 +91,7 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
                 {(i === 0 || day !== dayOf(messages[i - 1])) && <p className="db-day">{nameOfDay(day)}</p>}
                 {m.role === "user" ? <p className="db-question">{m.content}</p> : (
                   <div id={m.id}>
-                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} onAsk={sendMessage} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
+                    <Reply message={m} writing={typing && m === newest} onSettings={onSettings} onOpenCase={onOpenCase} onAsk={sendMessage} saved={saved} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId} />
                     {followUps(m)}
                   </div>
                 )}
@@ -148,7 +150,7 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
           )}
         </div>
         <div className="db-input-hint">
-          Answers come from your last 14 days of mail
+          Answers come from your last 14 days of mail{casesOn && " and your cases"}
           {emailCount > 0 && ` · ${emailCount.toLocaleString()} emails`}
           {notDownloaded > 0 && ` · ${notDownloaded} couldn't be downloaded`}
         </div>

@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import agent
 import agent_search
+import case_mail
 import claude
 import labels
 import mail_agent
@@ -18,8 +19,8 @@ import style
 import tasks
 import watch_mail
 from anthropic import beta_async_tool
-from evals import (compare_results, harness, run_action_eval, run_everyday_eval, run_facts_eval, run_retrieval_eval, run_router_eval,
-                   run_style_eval, run_task_eval, run_watch_eval)
+from evals import (compare_results, harness, run_action_eval, run_case_eval, run_everyday_eval, run_facts_eval, run_retrieval_eval,
+                   run_router_eval, run_style_eval, run_task_eval, run_watch_eval)
 from evals.run_task_eval import SavedAnswers
 from pydantic import create_model
 from test_mail_agent import FakeClaude, text
@@ -46,7 +47,7 @@ class Claude(FakeClaude):
             agent_search.Intent: lambda: {**agent_search._fallback(asked), "mode": "answer", "kind": "count" if len(asked) % 2 else "fact"},
             agent_search._Ranking: lambda: {"ids": []}, agent_search._Expected: lambda: {"expected": None},
             tasks._Answer: lambda: {"finished": [], "items": [TASK]}, tasks._Matches: lambda: {"same": []},
-            watch_mail._Answer: lambda: {"matches": []},
+            watch_mail._Answer: lambda: {"matches": []}, case_mail._Answer: lambda: {"news": []},
             style._Note: lambda: {"lines": ["Short and friendly."]},
         }.get(wanted, lambda: {"yes": True, "why": "so"})()
         return SimpleNamespace(stop_reason="end_turn", parsed_output=wanted(**answer), usage=self.usage)
@@ -135,6 +136,7 @@ DEV = ["--split", "dev"]
 COMMANDS = {
     "everyday": (run_everyday_eval, DEV), "router": (run_router_eval, DEV), "facts": (run_facts_eval, []), "tasks": (run_task_eval, DEV),
     "actions": (run_action_eval, DEV), "style": (run_style_eval, DEV), "watch": (run_watch_eval, ["mail", "chat", *DEV]),
+    "cases": (run_case_eval, ["mail", "chat", *DEV]),
 }
 CHAT_TESTS = ("everyday", "router", "facts")
 
@@ -150,7 +152,7 @@ def run(monkeypatch, tmp_path):
     def command(module, name: str, real, *args) -> dict:
         for app in (agent, agent_search, mail_agent, style, labels):
             monkeypatch.setattr(app, "_client", real)
-        for app in (tasks, watch_mail):
+        for app in (tasks, watch_mail, case_mail):
             monkeypatch.setattr(app, "client", real)
         monkeypatch.setattr(sys, "argv", ["eval", *map(str, args)])
         module.main()

@@ -23,6 +23,7 @@ import concurrent.futures
 import functools
 import logging
 import time
+from datetime import date as datetime_date
 from datetime import datetime, timedelta, timezone
 from pymongo import ReturnDocument, UpdateOne
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -36,6 +37,9 @@ import gmail_draft
 import search
 import style
 import watches
+import case_draft
+import case_mail
+import cases
 from chat import ChatRequest, chat_stream
 from daily import write_message
 from mail_agent import count_question
@@ -72,6 +76,9 @@ SYNC_BATCH = 40
 BATCH_SECONDS = 30
 CHAT_SHOWN = 200  # messages. Older ones stay stored until they are 14 days old
 SYNC_MAX_AGE = 20 * 60  # seconds. The daily message waits for a new sync if the last one is older
+
+
+Clock = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
 
 
 def _random_id() -> str:
@@ -173,6 +180,7 @@ async def _delete_mail(db, session_id: str) -> None:
     await db["email_chunks"].delete_many({"ingest_key": session_id})
     await db["emails"].delete_many({"owner_session": session_id})
     await db["tasks"].delete_many({"owner_session": session_id})
+    await cases.delete_all(db, session_id)
 
 
 def _oauth_error_html(message: str, status_code: int = 400) -> HTMLResponse:
@@ -315,6 +323,14 @@ async def _sync_window(db, account: dict) -> int:
         for email_id in await emails_with_tasks(db, session_id):
             if email_id not in listed and await loop.run_in_executor(pool, is_deleted, email_id):
                 await forget_email(db, session_id, email_id)
+        # A case can outlive it by months, so older emails are looked up only once a day.
+        if in_cases := await cases.emails_in_cases(db, session_id):
+            today = datetime.now(timezone.utc).date().isoformat()
+            for email_id in in_cases:
+                is_due = email_id in stored or account.get("case_emails_checked") != today
+                if email_id not in listed and is_due and await loop.run_in_executor(pool, is_deleted, email_id):
+                    await cases.forget_email(db, session_id, email_id)
+            await db["gmail_accounts"].update_one({"_id": account["_id"]}, {"$set": {"case_emails_checked": today}})
 
         # Mail stored before bodies were kept has nothing to index, so it counts as new.
         has_body = {i: d for i, d in stored.items() if i in listed and d.get("content_hash")}
@@ -373,8 +389,15 @@ async def sync_account(db, email: str, session_id: str) -> None:
                 await compare_new_mail(db, account, functools.partial(_add_to_chat, db, session_id))
             except Exception as exc:  # the next sync compares the same mail again
                 logger.warning("Watches failed for %s: %r", email, exc)
-        if account and account.get("tasks_on"):
-            await check_new_mail(db, account)
+        try:
+            if account and account.get("tasks_on"):
+                await check_new_mail(db, account)
+        finally:  # a problem in task finding doesn't stop cases, which come last because they change what it found
+            if account:
+                try:
+                    await case_mail.follow_new_mail(db, account, functools.partial(_add_to_chat, db, session_id))
+                except Exception as exc:  # the next sync reads the same mail again
+                    logger.warning("Cases failed for %s: %r", email, exc)
     except Exception as exc:
         logger.warning("Sync failed for %s: %r", email, exc)
         result = {"sync_problem": _sync_problem(exc)}
@@ -496,6 +519,8 @@ async def lifespan(app: FastAPI):
     await _ensure_email_index(db)
     await ensure_task_indexes(db)
     await watches.ensure_watch_indexes(db)
+    await cases.ensure_case_indexes(db)
+    await case_mail.ensure_case_run_indexes(db)
     asyncio.get_event_loop().run_in_executor(None, warmup)  # warm up embedding model
     task = asyncio.create_task(_background_sync_loop())
     yield
@@ -558,6 +583,8 @@ async def app_status(request: Request, response: Response):
         "styleNote": account.get("style_note", ""),
         "watching": bool(await watches.running(db, session_id)) if account else False,
         "watchNews": account.get("watch_news"),
+        "casesOn": account.get("cases_on", False),
+        "caseQuestions": await case_mail.count_questions(db, session_id) if account.get("cases_on") else 0,
     }
 
 
@@ -791,6 +818,22 @@ async def delete_event(event_id: str, request: Request):
     return {"ok": True}
 
 
+class EventChange(BaseModel):
+    date: datetime_date
+    time: Optional[Clock] = None
+
+
+@app.patch("/events/{event_id}")
+async def move_event(event_id: str, change: EventChange, request: Request):
+    """Give an event another day and time. Only the user's click gets here, like the button of a case whose interview has moved."""
+    session_id = await _resolve_session(request)
+    result = await get_db()["events"].update_one(
+        {"_id": event_id, "owner_session": session_id}, {"$set": {"date": change.date.isoformat(), "time": change.time}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="This event no longer exists.")
+    return {"ok": True}
+
+
 class TaskSetting(BaseModel):
     on: bool
 
@@ -806,10 +849,14 @@ async def get_tasks(request: Request):
     db = get_db()
     rows = await gmail.get_account_rows(db, session_id=session_id)
     account = rows[0] if rows else {}
+    tasks = await list_open(db, account) if account else []
+    if account.get("cases_on"):
+        of_tasks = await cases.of_tasks(db, session_id)
+        tasks = [{**t, "case": of_tasks.get(t["id"])} for t in tasks]
     return {
         "on": account.get("tasks_on", False),
         "unchecked": await count_unchecked(db, account) if account else 0,
-        "tasks": await list_open(db, account) if account else [],
+        "tasks": tasks,
         "closed": await list_closed(db, account) if account else [],
     }
 
@@ -1062,6 +1109,113 @@ async def change_watch(watch_id: str, change: WatchChange, request: Request):
         return {"problem": None if await watches.go_on(db, session_id, watch) else "limit"}
     await watches.end(db, watch, "stopped")
     return {"problem": None}
+
+
+class CaseSetting(BaseModel):
+    on: bool
+
+
+CaseName = Annotated[str, StringConstraints(strip_whitespace=True, max_length=cases.NAME_CHARS)]
+
+
+class CaseCreate(BaseModel):
+    company: Annotated[CaseName, StringConstraints(min_length=1)]
+    role: CaseName = ""
+
+
+class CaseChange(BaseModel):
+    stage: Optional[Literal["completed", "no_answer", "open"]] = None
+    keep_open: bool = False
+
+
+class CaseAnswer(BaseModel):
+    answer: str  # the ID of a case, "new", or "none"
+
+
+async def _own_case(session_id: str, case_id: str) -> dict:
+    case = await cases.find(get_db(), session_id, case_id)
+    if not case:
+        raise HTTPException(status_code=404, detail="This case no longer exists.")
+    return case
+
+
+@app.get("/cases")
+async def get_cases(request: Request):
+    """The user's job applications, and what Sherlock isn't sure about. It only reads what was saved."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    is_on = bool(rows and rows[0].get("cases_on"))
+    return {
+        "on": is_on,
+        "unchecked": await case_mail.count_unchecked(db, rows[0]) if is_on else 0,
+        "questions": await case_mail.list_questions(db, session_id),
+        "cases": await cases.list_all(db, session_id, datetime.now(timezone.utc)),
+    }
+
+
+@app.put("/cases/setting")
+async def set_cases(setting: CaseSetting, request: Request):
+    """Turn cases on or off. The next sync reads the mail; the saved cases stay when it's off."""
+    session_id = await _resolve_session(request)
+    since = {"cases_since": datetime.now(timezone.utc)} if setting.on else {}  # older mail causes no messages in the chat
+    await get_db()["gmail_accounts"].update_one(
+        {"owner_session": session_id, "cases_on": {"$ne": setting.on}}, {"$set": {"cases_on": setting.on, **since}})
+    return {"ok": True}
+
+
+@app.post("/cases")
+async def add_case(case: CaseCreate, request: Request):
+    """For an application without a confirmation."""
+    session_id = await _resolve_session(request)
+    return {"id": await cases.create(get_db(), session_id, case.company, case.role, datetime.now(timezone.utc))}
+
+
+@app.post("/cases/questions/{question_id}")
+async def answer_case_question(question_id: str, req: CaseAnswer, request: Request):
+    """The user's click on one of the buttons. A question that was answered before, or is too old, changes nothing."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    if req.answer not in ("new", "none"):
+        await _own_case(session_id, req.answer)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    if rows:
+        await case_mail.answer_question(db, rows[0], question_id, req.answer)
+    return {"ok": True}
+
+
+@app.patch("/cases/{case_id}")
+async def change_case(case_id: str, change: CaseChange, request: Request):
+    session_id = await _resolve_session(request)
+    await cases.change(get_db(), session_id, await _own_case(session_id, case_id), datetime.now(timezone.utc), **change.model_dump())
+    return {"ok": True}
+
+
+@app.delete("/cases/{case_id}")
+async def delete_case(case_id: str, request: Request):
+    """Its emails stay marked as read, so they don't open it again."""
+    session_id = await _resolve_session(request)
+    await get_db()["cases"].delete_one({"_id": case_id, "owner_session": session_id})
+    return {"ok": True}
+
+
+@app.post("/cases/{case_id}/draft")
+async def write_case_draft(case_id: str, request: Request):
+    """Write an email that asks how the application is going. It saves and sends nothing."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    case = await _own_case(session_id, case_id)
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    person = cases.person_of(case)
+    if not rows or not person:
+        return {"draft": None, "problem": "nobody" if rows else "reconnect"}
+    if not await count_question(db, rows[0]["email"]):
+        return {"draft": None, "problem": "limit"}
+    text = await case_draft.write(db, rows[0], case, datetime.now(timezone.utc))
+    if not text:
+        return {"draft": None, "problem": "claude"}
+    draft = {"id": str(uuid.uuid4()), "email_id": person["email_id"], "to": person["sender"], "text": text, "account": rows[0]["email"]}
+    return {"draft": draft, "problem": None}
 
 
 class StyleNote(BaseModel):

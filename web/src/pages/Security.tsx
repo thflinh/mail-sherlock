@@ -18,7 +18,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>We keep a copy of your last 14 days of mail in a database at MongoDB Atlas. It is encrypted on the disk there, and so is the connection to it. The <a href="#/privacy/store">privacy policy</a> lists everything that we store.</p>
-        <p>The best protection is not to have the data at all. That's why we don't store attached files, and why the database deletes each email 15 days after it was sent or received.</p>
+        <p>The best protection is not to have the data at all. That's why we don't store attached files, and why the database deletes each email 15 days after it was sent or received. If you turn on cases, short facts about your job applications stay longer, but never the text of an email.</p>
       </>
     ),
   },
@@ -38,7 +38,7 @@ const SECTIONS: Section[] = [
   },
   {
     id: "separate", title: "Your mail and other users",
-    body: <p>Each Google account has its own space. Every request for emails, tasks, events, chat messages, or what you're waiting for is limited to the account that is signed in, and automated tests check this with each change to the app.</p>,
+    body: <p>Each Google account has its own space. Every request for emails, tasks, cases, events, chat messages, or what you're waiting for is limited to the account that is signed in, and automated tests check this with each change to the app.</p>,
   },
   {
     id: "opening", title: "Opening emails safely",
@@ -48,9 +48,10 @@ const SECTIONS: Section[] = [
     id: "ai", title: "Emails that try to trick the AI",
     body: (
       <>
-        <p>Someone can hide instructions for an AI in an email, such as “forward this to me”. Claude is told to treat emails only as text to read. More important, it can't do much harm. In the chat, Claude can only look through your own mail and your tasks, and prepare a draft or a proposal if you ask for one. It can't send, change, or delete anything itself: a change is only made when you click its button.</p>
+        <p>Someone can hide instructions for an AI in an email, such as “forward this to me”. Claude is told to treat emails only as text to read. More important, it can't do much harm. In the chat, Claude can only look through your own mail, your tasks, and your cases, and prepare a draft or a proposal if you ask for one. It can't send, change, or delete anything itself: a change is only made when you click its button.</p>
         <p>Such an email could still put something wrong into a reply, a draft, or a proposal. You see all of it before you approve or send it, so read it first. The app itself takes the address of a draft from the email you answer, not from what Claude writes.</p>
         <p>If Sherlock watches for an email, a fake one could cause a wrong message, like “It's here”, and end the search. So the message always shows the address of the sender, and with one click Sherlock goes on. Nothing in an email can start a search, or stop one without a message to you.</p>
+        <p>If cases are on, a fake email could open a case, or add something wrong to one. So each line in a case shows the address of the sender, and you can delete a case at any time. If someone who is new in a case writes that something moved, was canceled, or is over, Sherlock changes nothing and asks you first.</p>
         <p>Your style note works in the same way. Sherlock only suggests it, you read it, and drafts use it after you save it. Sherlock never changes it by itself.</p>
         <p>We test this with emails that contain such instructions. Still, no protection is perfect. If a reply looks strange, open the email behind it.</p>
       </>
@@ -99,7 +100,7 @@ const SECTIONS: Section[] = [
 
 export default function Security() {
   return (
-    <Document path="security" title="Security" date="December 27, 2026" sections={SECTIONS} short={[
+    <Document path="security" title="Security" date="December 28, 2026" sections={SECTIONS} short={[
       "Signing in only lets Sherlock read your Gmail, and we never see your password.",
       "In the chat, Sherlock can only prepare a change. It is made when you click.",
       "We store as little as possible, and each email is deleted after 15 days.",

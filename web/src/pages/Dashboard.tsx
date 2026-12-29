@@ -5,6 +5,7 @@ import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
 import { getTasks } from "../api/tasks";
 import { getWatches, type Watch } from "../api/watches";
+import CasesPanel from "../components/CasesPanel";
 import ChatPanel from "../components/ChatPanel";
 import EmailPanel from "../components/EmailPanel";
 import EventForm from "../components/EventForm";
@@ -46,6 +47,8 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [mainView, setMainView] = useState<View>("chat");
   const [showStyle, setShowStyle] = useState(false); // the settings open at the writing style
+  const [openCase, setOpenCase] = useState<string | null>(null); // the Cases view opens at this one
+  const [caseQuestions, setCaseQuestions] = useState(0);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
@@ -64,9 +67,10 @@ export default function Dashboard() {
   const [inGmail, setInGmail] = useState<string[]>([]); // drafts from the chat
   const [showGuide, setShowGuide] = useState(() => localStorage.getItem(HIDE_GUIDE_KEY) !== "1");
 
-  function openView(view: View, style = false) {
+  function openView(view: View, style = false, caseId: string | null = null) {
     setMainView(view);
     setShowStyle(style);
+    setOpenCase(caseId);
     setCalendarOpen(false);
     if (view === "settings") loadStatus(); // they can have changed on another device
   }
@@ -85,6 +89,8 @@ export default function Dashboard() {
     styleNote: string;
     watching: boolean;
     watchNews: WatchNews | null;
+    casesOn: boolean;
+    caseQuestions: number;
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -104,7 +110,8 @@ export default function Dashboard() {
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
-    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote });
+    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote, casesOn: d.casesOn });
+    setCaseQuestions(d.caseQuestions);
     setIsWatching(d.watching);
     const newsAt = d.watchNews?.at ?? null;
     if (d.watchNews && newsAtRef.current !== undefined && newsAtRef.current !== newsAt) {
@@ -220,13 +227,19 @@ export default function Dashboard() {
     return () => document.removeEventListener("visibilitychange", reload);
   }, [showsSaved, mainView, lastSyncedAt?.getTime()]);
 
-  // While Sherlock is watching for an email, the page asks about once a minute if it has come, also in the background.
-  const watching = isWatching || !!watches?.some((w) => w.status === "running");
+  // While Sherlock is watching for an email or follows applications, the page asks about once a minute if something has come, also in the background.
+  const casesOn = !!settings?.casesOn;
+  const watching = isWatching || casesOn || !!watches?.some((w) => w.status === "running");
   useEffect(() => {
     if (!watching) return;
     const timer = setInterval(loadStatus, 60_000);
     return () => clearInterval(timer);
   }, [watching]);
+
+  // A sync can have written a message about a case.
+  useEffect(() => {
+    if (casesOn) chat.refreshMessages();
+  }, [casesOn, lastSyncedAt?.getTime()]);
 
   useEffect(() => {
     const message = jumpTo && mainView === "chat" && document.getElementById(jumpTo);
@@ -269,14 +282,14 @@ export default function Dashboard() {
   }
 
   async function handleClearChat() {
-    if (!window.confirm("Delete all messages in this chat, on all your devices?\n\nYour emails and tasks stay, and Sherlock goes on watching for the emails you're waiting for. This can't be undone.")) return;
+    if (!window.confirm("Delete all messages in this chat, on all your devices?\n\nYour emails, tasks, and cases stay, and Sherlock goes on watching for the emails you're waiting for. This can't be undone.")) return;
     await chat.clearChat().then(() => openView("chat"), () => window.alert("Couldn't clear the chat. Please try again."));
   }
 
   async function handleDeleteMyData() {
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
-      "This deletes your synced emails, tasks, chat, calendar events, style note, and the emails you're waiting for from Mail Sherlock, and signs you out everywhere. " +
+      "This deletes your synced emails, tasks, cases, chat, calendar events, style note, and the emails you're waiting for from Mail Sherlock, and signs you out everywhere. " +
       "Your emails in Gmail are not affected. This can't be undone.";
     if (!window.confirm(question)) return;
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
@@ -314,7 +327,7 @@ export default function Dashboard() {
         .slice(0, 6);
 
   // A phone has them in the top bar, a wider screen in the column on the left.
-  const viewButtons = <ViewButtons view={mainView} onView={openView} calendarOpen={calendarOpen} onCalendar={() => setCalendarOpen(!calendarOpen)} />;
+  const viewButtons = <ViewButtons view={mainView} onView={openView} caseQuestions={casesOn ? caseQuestions : null} calendarOpen={calendarOpen} onCalendar={() => setCalendarOpen(!calendarOpen)} />;
 
   return (
     <div className="db">
@@ -398,18 +411,22 @@ export default function Dashboard() {
         <main className="db-main">
           {mainView === "today" && (
             <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents ?? []} onEventAdded={loadCalendarEvents}
-              onTurnOn={handleSync} onOpenEmail={setOpenEmailId} />
+              onTurnOn={handleSync} onOpenEmail={setOpenEmailId} onOpenCase={(id) => openView("cases", false, id)} />
           )}
           {mainView === "watching" && (
             <WatchPanel saved={saved} failed={watchesFailed} openEmailId={openEmailId} onOpenEmail={setOpenEmailId}
               onExample={(question) => { setQuery(question); document.getElementById("db-question")?.focus(); }} />
           )}
+          {mainView === "cases" && (
+            <CasesPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} saved={saved} account={primaryEmail} openCase={openCase}
+              openEmailId={openEmailId} onOpenEmail={setOpenEmailId} onAnswered={loadStatus} />
+          )}
           {mainView === "settings" && (
-            <SettingsPanel settings={settings} reload={loadStatus} showStyle={showStyle} onOpenToday={() => openView("today")}
+            <SettingsPanel settings={settings} reload={loadStatus} showStyle={showStyle} onOpenToday={() => openView("today")} onOpenCases={() => openView("cases")} onCasesOn={handleSync}
               onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
           )}
-          <ChatPanel chat={chat} query={query} setQuery={setQuery} showMessages={mainView === "chat"} onSettings={() => openView("settings")} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
-            canSearch={canSearch} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
+          <ChatPanel chat={chat} query={query} setQuery={setQuery} showMessages={mainView === "chat"} onSettings={() => openView("settings")} onOpenCase={(id) => openView("cases", false, id)} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
+            canSearch={canSearch} casesOn={casesOn} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
         </main>
 
         <EmailPanel emailId={openEmailId} onClose={() => setOpenEmailId(null)} />

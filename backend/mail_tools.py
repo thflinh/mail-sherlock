@@ -9,6 +9,7 @@ The docstrings of the tools are written for Claude.
 import re
 from datetime import UTC, date, datetime, time, timedelta, timezone
 
+import cases
 import gmail
 import tasks
 from claude import sent_to, written_by
@@ -148,11 +149,47 @@ class MailTools:
             if i["kind"] == "waiting":
                 details = f"asked {', '.join(i['to'])} {i['days']} days ago, no answer yet"
             else:
-                day = f"{date.fromisoformat(i['due']):%a} {i['due']} {i['time'] or ''}".strip() if i["due"] else "no date"
                 sender = "you" if any(a.lower() in i["sender"].lower() for a in accounts) else i["sender"]
-                details = " | ".join(filter(None, [day, i["why"], f"From: {sender}"]))
+                details = " | ".join(filter(None, [self._day(i), i["why"], f"From: {sender}"]))
             lines.append(f"- {self._task_number(i)}{i['kind']}: {i['what']} | {details}{number}")
         return "\n".join(lines) or "Nothing is open."
+
+    async def get_cases(self, company: str | None = None) -> str:
+        """Get the user's job applications, each with its stage, its next date, and its last news. The app saved this from the emails, also from ones it no longer has.
+
+        Args:
+            company: only the applications at this company, by any part of its name, each with everything that happened. Leave it out to get all applications
+        """
+        self.looked = True
+        saved = await cases.list_all(self.db, self.session_id, datetime.now(UTC))
+        if not saved:
+            return "No application is saved yet. Look in the emails."
+        found = [c for c in saved if re.search(_sender_pattern(company), c["company"], re.IGNORECASE)] if company else saved
+        if not found:
+            return f"No application at {company} is saved. These are: {', '.join(dict.fromkeys(c['company'] for c in saved))}. Look in the emails too."
+        accounts = await gmail.list_connected_emails(self.db, session_id=self.session_id)
+        ids = [line["email_id"] for c in found for line in (c["lines"] if company else c["lines"][:1])]
+        stored = self.db["emails"].find({**eligible_filter(self.session_id, accounts), "id": {"$in": ids}}, {"_id": 0, "id": 1, "body": 1, "snippet": 1})
+        texts = {e["id"]: e.get("body") or e.get("snippet") or "" for e in await stored.to_list(length=None)}
+
+        def event(line: dict) -> str:
+            day = f" ({'canceled' if line['change'] == 'canceled' else self._day(line)})" if line["due"] or line["change"] == "canceled" else ""
+            number = ""
+            if line["email_id"] in texts:
+                number = f" [{self._number(line['email_id'])}]"
+                self.texts.setdefault(line["email_id"], texts[line["email_id"]])
+            return f"{datetime.fromisoformat(line['at']).astimezone(self.user_time):%a %Y-%m-%d}, from {line['sender'] or 'the user'}: {line['says']}{day}{number}"
+
+        parts = []
+        for c in found:
+            stage = f"closed, {c['reason'].replace('_', ' ')}" if c["reason"] else c["stage"]
+            following = f" | Next: {c['next']['what']}, {self._day(c['next'])}" if c["next"] else ""
+            parts.append(f"- {', '.join(filter(None, (c['company'], c['role'])))} | Stage: {stage}{following}")
+            if company:
+                parts += [f"  - {event(line)}" for line in reversed(c["lines"])]
+            elif c["lines"]:
+                parts[-1] += f" | Last news: {event(c['lines'][0])}"
+        return "\n".join([*parts, "", "If an event has no number, the app doesn't have its email anymore. When you use one, say that you have it from the saved case."])
 
     async def shown_list(self) -> tuple[list[str], int]:
         """The emails of all lists the user asked to see, newest first, and how many there are without the cut at LISTED."""
@@ -168,6 +205,10 @@ class MailTools:
     def _task_number(self, item: dict) -> str:
         """Only action_tools.py needs one: Claude can't do anything with a task here."""
         return ""
+
+    @staticmethod
+    def _day(item: dict) -> str:
+        return f"{date.fromisoformat(item['due']):%a} {item['due']} {item['time'] or ''}".strip() if item["due"] else "no date"
 
     def _start_of(self, day: date) -> datetime:
         return datetime.combine(day, time(), self.user_time).astimezone(UTC)

@@ -87,7 +87,7 @@ def test_the_note_reaches_the_drafts_and_the_pairs_hide_which_is_which(monkeypat
         monkeypatch.setattr(mail_agent, "_client", SavedAnswers(claude, tmp_path / name, max_cost=1))
         return claude
 
-    async def understand(q, history=None, today=None):
+    async def understand(q, history=None, today=None, **_):
         return {**agent_search._fallback(q), "mode": "answer", "kind": "action"}
 
     monkeypatch.setattr("chat.understand_query_async", understand)

@@ -31,7 +31,7 @@ def claude_calls(monkeypatch):
     """Record every question sent to Claude instead of sending it."""
     calls = []
 
-    async def understand(question, history=None, today=None):
+    async def understand(question, history=None, today=None, **_):
         calls.append(question)
         return agent_search._fallback(question)
 

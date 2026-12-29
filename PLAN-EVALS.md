@@ -1,7 +1,7 @@
 # Plan: tests that show if Sherlock got better
 
 Date: 2026-12-28  
-Status: the tools are built. No replies are marked yet, there are no hard questions yet, and the first release run hasn't been done. The full spec is on GitHub: [issue #34](https://github.com/thflinh/mail-sherlock/issues/34).
+Status: the tools are built. No replies are marked yet, there are no hard questions yet, and the first full release run hasn't been done. The full spec is on GitHub: [issue #34](https://github.com/thflinh/mail-sherlock/issues/34).
 
 **Goal:** after a change, one command says if Sherlock got better or worse, or if the difference can be chance. And the tests have questions that Sherlock still gets wrong.
 
@@ -54,7 +54,7 @@ For Claude Haiku 5.5, worked out from the saved answers of December.
 | The prepared questions | about $0.10 (estimate) |
 | Trying 40 hard questions, 3 times each | about $0.20 (estimate) |
 | A release run | about $1.10 (estimate) |
-| **Paid so far for this project** | **$0** |
+| **Paid so far for this project** | **$0.32** for one short run |
 
 At most $1.50 is planned, and the owner is asked before each paid run.
 
@@ -62,7 +62,7 @@ At most $1.50 is planned, and the owner is asked before each paid run.
 
 - **The search test without Claude:** 117 of 161, the same on Windows and on Linux as GitHub uses it.
 - **The stricter rules** were tried on all 1,258 saved replies from December. They fail only replies with a real mistake.
-- **The release run** isn't done yet, so there is no starting point to compare with.
+- **The full release run** isn't done yet, so there is no starting point to compare with. A short run on 2026-12-28 asked each question once: 204 of 213 regular questions were right, and 221 of 233 took the expected path. A release uses its answers again. It was made to see what [cases](PLAN-CASES.md) change.
 
 ## What the numbers don't show
 

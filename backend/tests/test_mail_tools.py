@@ -227,6 +227,8 @@ def test_the_tools_only_read():
         await tools.read_emails([1, 2])
         await tools.read_conversation(1)
         await tools.get_tasks()
+        await tools.get_cases()
+        await tools.get_cases(company="Northlake")
         actions = ActionTools(db, harness.SESSION_ID, "", NEW_YORK)
         await actions.get_tasks()
         await actions.propose_done("T1")
@@ -243,6 +245,6 @@ def test_the_tools_only_read():
 
 
 def test_claude_is_told_what_every_field_means():
-    for tool in ("list_emails", "search_emails", "read_emails", "read_conversation", "get_tasks", "write_draft", "propose_event", "propose_done"):
+    for tool in ("list_emails", "search_emails", "read_emails", "read_conversation", "get_tasks", "get_cases", "write_draft", "propose_event", "propose_done"):
         described = beta_async_tool(getattr(ActionTools(None, "", ""), tool)).to_dict()
         assert described["description"] and all("description" in f for f in described["input_schema"]["properties"].values()), tool

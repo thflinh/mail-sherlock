@@ -1,34 +1,38 @@
 import { useState } from "react";
+import { setCases } from "../api/cases";
 import { setDailyMessage, setTaskFinding, type DailySetting } from "../api/tasks";
 import StyleNote from "./StyleNote";
 
-export type Settings = { tasksOn: boolean; daily: DailySetting; styleNote: string };
+export type Settings = { tasksOn: boolean; daily: DailySetting; styleNote: string; casesOn: boolean };
 
 const DAYS = [["all", "Every day"], ["weekdays", "Monday to Friday"]] as const;
 
 /** The settings, a view next to the chat and the Today view. What it shows is always what the server has saved. */
-export default function SettingsPanel({ settings, reload, showStyle, onOpenToday, onClearChat, onDeleteMyData }: {
+export default function SettingsPanel({ settings, reload, showStyle, onOpenToday, onOpenCases, onCasesOn, onClearChat, onDeleteMyData }: {
   settings: Settings | null; // null until the first answer from the server
   reload: () => Promise<unknown>;
   showStyle: boolean; // opens at the writing style
   onOpenToday: () => void;
+  onOpenCases: () => void;
+  onCasesOn: () => void; // the mail can be read now
   onClearChat: () => void;
   onDeleteMyData: () => void;
 }) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
 
-  async function save(change: () => Promise<void>) {
+  async function save(change: () => Promise<unknown>, then?: () => void) {
     if (saving) return;
     setSaving(true);
     const saved = await change().then(() => true, () => false);
     await reload();
     setProblem(saved ? "" : "Couldn't save that. Please try again.");
     setSaving(false);
+    if (saved) then?.();
   }
 
   if (!settings) return <div className="db-today"><div className="db-today-empty">Loading…</div></div>;
-  const { tasksOn, daily, styleNote } = settings;
+  const { tasksOn, daily, styleNote, casesOn } = settings;
   const todayView = <button type="button" className="link" onClick={onOpenToday}>Today view</button>;
 
   return (
@@ -70,11 +74,29 @@ export default function SettingsPanel({ settings, reload, showStyle, onOpenToday
         ) : <p>It's off. You can turn it on in the {todayView}, which also says what is sent to Claude for it.</p>}
       </section>
 
+      <section>
+        <div className="db-settings-head">
+          <h3 id="cases">Cases</h3>
+          <input type="checkbox" role="switch" aria-labelledby="cases" checked={casesOn}
+            onChange={() => save(() => setCases(!casesOn), casesOn ? undefined : onCasesOn)} />
+        </div>
+        <p>
+          Sherlock follows your job applications over many emails, from the first confirmation to the final answer. Each one is listed with its stage and
+          its history in the {casesOn ? <button type="button" className="link" onClick={onOpenCases}>Cases view</button> : "Cases view"}.
+        </p>
+        <p>
+          For this, the text of your emails from the last 14 days, and of new ones as they arrive, is sent to Anthropic's Claude, with earlier emails from
+          the same conversations. Promotions and social mail are not. A case keeps the company, the role, the dates, the senders' addresses, and one short
+          sentence about each event, but never the text of an email. It is deleted 90 days after its last news or its last date. If you turn cases off,
+          the saved ones stay until then. <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
+        </p>
+      </section>
+
       <StyleNote saved={styleNote} reload={reload} scrollHere={showStyle} />
 
       <section>
         <h3>Your data</h3>
-        <p>Clearing the chat deletes all its messages, on all your devices. Your emails and tasks stay.</p>
+        <p>Clearing the chat deletes all its messages, on all your devices. Your emails, tasks, and cases stay.</p>
         <button type="button" onClick={onClearChat}>Clear chat</button>
         <p>Disconnecting ends Sherlock's access to your Gmail and deletes everything we store about you. Your emails in Gmail stay as they are.</p>
         <button type="button" className="danger" onClick={onDeleteMyData}>Disconnect and delete my data</button>

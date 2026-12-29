@@ -39,6 +39,12 @@ export async function createEvent(input: NewEvent): Promise<CalendarEvent> {
   return data.event;
 }
 
+/** Give it another day and time. */
+export async function moveEvent(id: string, date: string, time: string | null): Promise<void> {
+  const res = await apiFetch(`/events/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, time }) });
+  if (!res.ok) throw new Error(`Failed to change event (${res.status})`);
+}
+
 export async function deleteEvent(id: string): Promise<void> {
   const res = await apiFetch(`/events/${id}`, { method: "DELETE" });
   if (!res.ok) throw new Error(`Failed to delete event (${res.status})`);
