@@ -4,6 +4,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from typing import Annotated, Literal, Optional
 import html
 import json
@@ -30,7 +31,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 
 from db import connect_db, close_db, get_db
 from email_parser import parse_message
-from email_scope import MAIL_TTL, WINDOW
+from email_scope import CHAT_KEPT, MAIL_TTL, WINDOW
 from embeddings import warmup
 import gmail
 import gmail_draft
@@ -46,7 +47,7 @@ from mail_agent import count_question
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
-from tasks import check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_open
+from tasks import LOOK_BACK, check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_open
 from watch_mail import compare_new_mail
 
 logger = logging.getLogger(__name__)
@@ -271,8 +272,29 @@ async def _store_emails(db, session_id: str, emails: list[dict]) -> None:
     )
 
 
+@dataclass
+class _Arriving:
+    """How far a sync of more than one batch has come. The newest mail comes first."""
+
+    since: datetime  # all mail from then on is stored, and older mail is still on its way
+    early_check: asyncio.Task | None = None  # finds what the last 3 days ask of the user, before the rest is stored
+
+    def is_checked(self) -> bool:
+        return self.early_check is not None and self.early_check.done()
+
+
+_arriving: dict[str, _Arriving] = {}  # by owner ID, until all mail is stored
+
+
+async def _check_early(db, account: dict, not_yet: set[str]) -> None:
+    try:
+        await check_new_mail(db, account, not_yet=not_yet)
+    except Exception as exc:  # the check after the sync reads the same mail again
+        logger.warning("Early task finding failed for %s: %r", account["email"], exc)
+
+
 async def _sync_window(db, account: dict) -> int:
-    """Make the stored mail of one account match the last 14 days of Gmail.
+    """Make the stored mail of one account match the last 7 days of Gmail.
 
     Returns how many new emails could not be downloaded. The next sync tries them again.
     """
@@ -296,12 +318,12 @@ async def _sync_window(db, account: dict) -> int:
     loop = asyncio.get_running_loop()
     with concurrent.futures.ThreadPoolExecutor(max_workers=10) as pool:
 
-        async def list_ids(**params) -> dict[str, None]:
-            """Every matching ID, newest first. A failure on any page raises: nothing may be deleted then."""
-            ids: dict[str, None] = {}
+        async def list_ids(**params) -> dict[str, str]:
+            """Every matching ID, newest first, with its conversation. A failure on any page raises: nothing may be deleted then."""
+            ids: dict[str, str] = {}
             while True:
                 page = await loop.run_in_executor(pool, list_page, params)
-                ids.update((m["id"], None) for m in page.get("messages", []))
+                ids.update((m["id"], m["threadId"]) for m in page.get("messages", []))
                 if not page.get("nextPageToken"):
                     return ids
                 params["pageToken"] = page["nextPageToken"]
@@ -319,7 +341,7 @@ async def _sync_window(db, account: dict) -> int:
         for is_unread in (True, False):
             changed = [i for i, d in stored.items() if (i in unread) == is_unread and d.get("isUnread") != is_unread]
             await db["emails"].update_many({**mine, "id": {"$in": changed}}, {"$set": {"isUnread": is_unread}})
-        # A task can outlive the 14 days its email is listed, so ask Gmail whether the email still exists.
+        # A task can outlive the 7 days its email is listed, so ask Gmail whether the email still exists.
         for email_id in await emails_with_tasks(db, session_id):
             if email_id not in listed and await loop.run_in_executor(pool, is_deleted, email_id):
                 await forget_email(db, session_id, email_id)
@@ -337,6 +359,8 @@ async def _sync_window(db, account: dict) -> int:
         new = [i for i in listed if i not in has_body]
         outdated = [i for i, d in has_body.items() if d.get("index_version") != INDEX_VERSION]
         saved = failed = 0
+        if len(new) > SYNC_BATCH:
+            _arriving[session_id] = _Arriving(since=datetime.now(timezone.utc))
         for start in range(0, len(new), SYNC_BATCH):
             next_batch_at = loop.time() + BATCH_SECONDS
             batch = new[start : start + SYNC_BATCH]
@@ -359,10 +383,16 @@ async def _sync_window(db, account: dict) -> int:
             await _store_emails(db, session_id, emails)
             saved += len(emails)
             failed += len(errors)
-            if start + SYNC_BATCH < len(new):
+            if rest := new[start + SYNC_BATCH :]:
+                arriving = _arriving[session_id]
+                arriving.since = min([arriving.since, *(e["message_timestamp"] for e in emails if e["message_timestamp"])])
                 await asyncio.sleep(next_batch_at - loop.time())
-                if not await db["gmail_accounts"].find_one({"_id": account["_id"]}, {"_id": 1}):
+                account = await db["gmail_accounts"].find_one({"_id": account["_id"]})
+                if not account:
                     return failed  # the user deleted their data, so sync_account cleans up
+                recent_is_in = arriving.since < datetime.now(timezone.utc) - LOOK_BACK
+                if recent_is_in and account.get("tasks_on") and not arriving.early_check:
+                    arriving.early_check = asyncio.create_task(_check_early(db, account, {listed[i] for i in rest}))
 
     for start in range(0, len(outdated), SYNC_BATCH):
         ids = outdated[start : start + SYNC_BATCH]
@@ -381,7 +411,12 @@ async def sync_account(db, email: str, session_id: str) -> None:
     if not account:
         return
     try:
-        failed = await _sync_window(db, account)
+        try:
+            failed = await _sync_window(db, account)
+        finally:
+            arriving = _arriving.pop(session_id, None)
+            if arriving and arriving.early_check:
+                await arriving.early_check  # the check below would ask Claude about the same mail
         result = {"last_sync_at": int(time.time()), "sync_failed": failed, "sync_problem": None}
         account = await db["gmail_accounts"].find_one(mine)  # the user can turn this on or off during the sync
         if account:
@@ -560,6 +595,7 @@ async def app_status(request: Request, response: Response):
     session_id = await _resolve_session_optional(request)
     db = get_db()
     syncing = session_id in _syncs
+    arriving = _arriving.get(session_id)
     rows = await gmail.get_account_rows(db, session_id=session_id)
     accounts = [r["email"] for r in rows]
     account = rows[0] if rows else {}
@@ -575,6 +611,8 @@ async def app_status(request: Request, response: Response):
         "accounts": accounts,
         "emailCount": email_count,
         "syncing": syncing,
+        "mailSince": arriving and arriving.since.isoformat(),
+        "tasksReady": bool(arriving and arriving.is_checked()),
         "lastSyncedAt": account.get("last_sync_at"),
         "syncFailed": account.get("sync_failed", 0),
         "syncProblem": None if syncing else account.get("sync_problem"),
@@ -904,8 +942,9 @@ async def ask(req: QueryRequest, request: Request):
 @app.post("/chat")
 async def chat(req: ChatRequest, request: Request):
     session_id = await _resolve_session(request)
+    arriving = _arriving.get(session_id)
     return StreamingResponse(
-        chat_stream(get_db(), req, session_id),
+        chat_stream(get_db(), req, session_id, arriving and arriving.since),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
@@ -1006,7 +1045,7 @@ async def _add_to_chat(db, session_id: str, messages: list[dict]) -> None:
     for message in messages:
         await db["chat_messages"].update_one(
             {"owner_session": session_id, "id": message["id"]},
-            {"$setOnInsert": {"message": message, "saved_at": now, "expires_at": now + WINDOW}},
+            {"$setOnInsert": {"message": message, "saved_at": now, "expires_at": now + CHAT_KEPT}},
             upsert=True,
         )
 
@@ -1071,7 +1110,8 @@ async def get_daily_message(req: DailyRequest, request: Request):
         return nothing
     # After a failed sync, another one would probably only make the user wait longer, so the message says it can be incomplete.
     outdated = now.timestamp() - (account.get("last_sync_at") or 0) > SYNC_MAX_AGE and not account.get("sync_problem")
-    if outdated or session_id in _syncs:
+    arriving = _arriving.get(session_id)
+    if (outdated or session_id in _syncs) and not (arriving and arriving.is_checked()):
         start_sync(db, account["email"], session_id)
         return {"wait": True, "message": None}
     message = await write_message(db, account, now)
@@ -1336,13 +1376,13 @@ async def seed_emails(request: Request, response: Response):
         await _start_session(db, response, session_id)
     path = Path(__file__).parent / "emails.json"
     emails = json.loads(path.read_text())
-    # The mock dates are from 2024. Move them so the newest is today, keeping their spacing,
-    # so they stay inside the 14-day window.
+    # The mock dates are 13 days of 2024. Move them so the newest is today, and halve the days between them,
+    # so they stay inside the 7-day window.
     newest = max(datetime.fromisoformat(e["date"]) for e in emails)
     now = datetime.now(timezone.utc)
     for e in emails:
         e["owner_session"] = session_id
-        sent = now - (newest - datetime.fromisoformat(e["date"]))
+        sent = now - (newest - datetime.fromisoformat(e["date"])) / 2
         e["message_timestamp"] = sent
         e["date"] = sent.strftime("%Y-%m-%d")
     await asyncio.to_thread(assign_labels_bulk, emails)

@@ -21,8 +21,8 @@ function Stop({ id, stamp, title, children, picture }: { id: string; stamp: stri
 }
 
 const MAIL_FACTS = [
-  ["Reads", "Your last 14 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, you allow that separately."],
-  ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 15 days after it was sent or received. If you let Sherlock follow your job applications, short facts about them stay longer."],
+  ["Reads", "Your last 7 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, you allow that separately."],
+  ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 8 days after it was sent or received. If you let Sherlock follow your job applications, short facts about them stay longer."],
   ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
   ["Never", "Sherlock never sends, changes, or deletes your mail. We don't sell your data, and we don't use your mail for ads."],
   ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Gmail."],
@@ -30,7 +30,7 @@ const MAIL_FACTS = [
 
 const QUESTIONS = [
   ["Can an answer be wrong?", "Yes. Sherlock uses AI, and AI makes mistakes. That's why an answer comes with a button that opens its email. Check it there before you rely on a date or an amount."],
-  ["Why only the last 14 days?", "So that we store as little of your mail as possible. Older emails stay in Gmail, where you can search for them as always."],
+  ["Why only the last 7 days?", "So that we store as little of your mail as possible. Older emails stay in Gmail, where you can search for them as always."],
   ["Does it read attachments?", "No. Sherlock knows the names of attached files, but not what is in them."],
   ["Can an email give Sherlock orders?", "Some emails hide instructions for AI. Sherlock is told to treat your mail as something to read, never as orders. And it has no way to send, change, or delete an email."],
   ["Does it work with Outlook or other mail?", "No, only with Gmail for now."],
@@ -55,7 +55,7 @@ export default function Landing() {
         <section className="ls-hero">
           <div>
             <h1>Your inbox has the answer. <em>Sherlock</em> finds it.</h1>
-            <p>Ask about your Gmail in plain words. Sherlock looks through your last 14 days of mail, answers in a few sentences, and opens the email behind the answer.</p>
+            <p>Ask about your Gmail in plain words. Sherlock looks through your last 7 days of mail, answers in a few sentences, and opens the email behind the answer.</p>
             <div className="ls-hero-actions">
               <GoogleButton />
               <a className="ls-link" href="#/home/try">Try it without signing in</a>
@@ -66,7 +66,7 @@ export default function Landing() {
             <div><div>
               <span>Mail Sherlock</span>
               <Sherlock busy />
-              <p><b>14</b> days of mail</p>
+              <p><b>7</b> days of mail</p>
             </div></div>
             <Postmark lines={stampFor(0)} />
             <i className="db-waves" />

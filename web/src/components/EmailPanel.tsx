@@ -113,7 +113,7 @@ export default function EmailPanel({ emailId, onClose }: { emailId: string | nul
               </div>
             </>
           ) : failed ? (
-            <p className="db-mail-wait">Sherlock couldn't open this email. It only keeps the last 14 days.</p>
+            <p className="db-mail-wait">Sherlock couldn't open this email. It only keeps the last 7 days.</p>
           ) : (
             <div className="db-mail-wait" role="status"><Sherlock busy />Opening the email</div>
           )}

@@ -85,7 +85,7 @@ export default function SettingsPanel({ settings, reload, showStyle, onOpenToday
           its history in the {casesOn ? <button type="button" className="link" onClick={onOpenCases}>Cases view</button> : "Cases view"}.
         </p>
         <p>
-          For this, the text of your emails from the last 14 days, and of new ones as they arrive, is sent to Anthropic's Claude, with earlier emails from
+          For this, the text of your emails from the last 7 days, and of new ones as they arrive, is sent to Anthropic's Claude, with earlier emails from
           the same conversations. Promotions and social mail are not. A case keeps the company, the role, the dates, the senders' addresses, and one short
           sentence about each event, but never the text of an email. It is deleted 90 days after its last news or its last date. If you turn cases off,
           the saved ones stay until then. <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>

@@ -247,7 +247,7 @@ def test_five_of_the_questions_are_held_back():
     for q in QUESTIONS.values():
         # What a reply has to link is still in the app, and what it has to take from a case isn't.
         assert set(q) <= {"id", "split", "question", "says", "cites", "from_case"} and not (q.get("cites") and q.get("from_case"))
-        assert all(evals.everyday.NOW - mailbox[i]["at"] <= evals.everyday.email_scope.WINDOW for i in q.get("cites", []))
+        assert all(evals.everyday.NOW - mailbox[i]["at"] <= evals.everyday.WINDOW for i in q.get("cites", []))
 
 
 def test_the_cases_have_what_the_questions_ask_for():

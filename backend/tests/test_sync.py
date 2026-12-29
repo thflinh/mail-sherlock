@@ -1,4 +1,4 @@
-"""Syncing makes the stored mail match the last 14 days of Gmail, whatever goes wrong on the way."""
+"""Syncing makes the stored mail match the last 7 days of Gmail, whatever goes wrong on the way."""
 
 import asyncio
 import time
@@ -27,7 +27,7 @@ class Mailbox(harness.FakeGmail):
         super().__init__([])
         self.address, self.downloads, self.errors = address, [], {}
         for i in range(count):
-            self.receive(f"m{i:03}", age_days=i % 14)
+            self.receive(f"m{i:03}", age_days=i % 7)
 
     def receive(self, email_id: str, age_days: float = 0, labels: tuple = ("INBOX",)):
         fixture = {"id": email_id, "thread": email_id, "account": self.address, "age_days": age_days,
@@ -206,6 +206,34 @@ def test_downloads_stay_below_gmails_limit(db, monkeypatch):
     start = time.perf_counter()
     sync(db, Mailbox(6))
     assert 0.4 <= time.perf_counter() - start  # it waits between batches, not after the last one
+
+
+def test_the_status_says_how_far_back_mail_is_there(db, sign_in, monkeypatch):
+    monkeypatch.setattr(main, "SYNC_BATCH", 2)
+    gmail, browser, seen = Mailbox(5), sign_in(ALICE), []
+    store = main._store_emails
+
+    async def look_and_store(db, *args):
+        seen.append((await asyncio.to_thread(browser.get, "/status")).json())
+        await store(db, *args)
+
+    monkeypatch.setattr(main, "_store_emails", look_and_store)
+    assert sync(db, gmail)["sync_problem"] is None
+    days = [round((datetime.now(UTC) - datetime.fromisoformat(s["mailSince"])) / timedelta(days=1), 3) for s in seen]
+    assert days == [0, 1, 3] and [s["emailCount"] for s in seen] == [0, 2, 4]  # m000 is from today, m001 from yesterday
+    after = browser.get("/status").json()
+    assert (after["mailSince"], after["tasksReady"], after["emailCount"]) == (None, False, 5)
+
+    gmail.receive("new")
+    sync(db, gmail)
+    assert seen[-1]["mailSince"] is None  # one batch: nothing to wait for
+
+
+def test_a_sync_that_fails_is_not_still_getting_mail(db, monkeypatch):
+    monkeypatch.setattr(main, "SYNC_BATCH", 2)
+    gmail = Mailbox(6)
+    gmail.errors = {"m003": RefreshError("invalid_grant")}
+    assert sync(db, gmail)["sync_problem"] == "reconnect" and main._arriving == {}
 
 
 def test_a_deleted_account_stops_the_sync(db, monkeypatch):

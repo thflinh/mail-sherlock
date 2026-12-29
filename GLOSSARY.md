@@ -1,6 +1,6 @@
 # Mail Sherlock
 
-An assistant that answers questions about the user's last 14 days of Gmail, and keeps track of what they have to do.
+An assistant that answers questions about the user's last 7 days of Gmail, and keeps track of what they have to do.
 
 ## Language
 

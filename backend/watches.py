@@ -11,7 +11,7 @@ from datetime import UTC, datetime, timedelta
 
 from pymongo.errors import DuplicateKeyError, PyMongoError
 
-from email_scope import WINDOW, eligible_filter
+from email_scope import CHAT_KEPT, eligible_filter
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +60,7 @@ def _for_page(watch: dict, emails: dict[str, dict]) -> dict:
         **{k: watch[k] for k in ("what", "every", "status", "proposal_id")},
         "started_at": iso(watch["started_at"]),
         "ends_at": iso(watch["ends_at"]),
-        "ended_at": iso(watch["expires_at"] - WINDOW) if "expires_at" in watch else None,
+        "ended_at": iso(watch["expires_at"] - CHAT_KEPT) if "expires_at" in watch else None,
         "checked_at": iso(watch.get("checked_at")),
         "news": [{"email_id": n["email_id"], "fit": n["fit"], "at": iso(n["at"]),
                   **{k: emails.get(n["email_id"], {}).get(k) for k in ("subject", "sender")}} for n in sorted(watch.get("news", []), key=lambda n: n["at"])],
@@ -98,7 +98,7 @@ async def start(db, owner: str, proposal_id: str, what: str, every: bool, since:
 async def end(db, watch: dict, status: str) -> None:
     """An ended watch stays as long as the messages about it, because they have a button to go on."""
     await db["watches"].update_one({"_id": watch["_id"], "status": "running"},
-                                   {"$set": {"status": status, "expires_at": datetime.now(UTC) + WINDOW}})
+                                   {"$set": {"status": status, "expires_at": datetime.now(UTC) + CHAT_KEPT}})
 
 
 async def go_on(db, owner: str, watch: dict) -> bool:

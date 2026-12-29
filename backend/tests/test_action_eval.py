@@ -65,7 +65,7 @@ def test_there_are_20_questions_half_of_them_held_back():
 
 
 def test_the_mailbox_can_answer_every_draft():
-    in_reach = {e["id"] for e in EMAILS if everyday.NOW - e["at"] <= everyday.email_scope.WINDOW}
+    in_reach = {e["id"] for e in EMAILS if everyday.NOW - e["at"] <= everyday.WINDOW}
     for q in QUESTIONS.values():
         for right in q.get("drafts", []):
             used = [right["answers"], *right.get("uses", [])]
@@ -97,7 +97,7 @@ def test_the_mailbox_or_the_user_gives_every_event_and_task():
 def test_two_things_fit_where_sherlock_has_to_ask():
     form = [t["what"] for t in SAVED if "form" in t["what"].casefold().split()]
     assert len(form) == 2 and all(any(everyday.says(what, p) for what in form) for p in QUESTIONS["which-form"]["says"])
-    jordan = [e["subject"] for e in EMAILS if e["from"].startswith("Jordan") and everyday.NOW - e["at"] <= everyday.email_scope.WINDOW]
+    jordan = [e["subject"] for e in EMAILS if e["from"].startswith("Jordan") and everyday.NOW - e["at"] <= everyday.WINDOW]
     assert len(jordan) == 2 and all(any(everyday.says(s, p) for s in jordan) for p in QUESTIONS["which-jordan"]["says"])
 
 

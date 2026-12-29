@@ -12,7 +12,7 @@ import re
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from email.utils import getaddresses, parseaddr, parsedate_to_datetime
-from typing import Literal
+from typing import Collection, Literal
 
 from anthropic import APIError
 from pydantic import BaseModel
@@ -20,7 +20,7 @@ from pymongo.errors import PyMongoError
 
 import gmail
 from claude import SETTINGS, client, parsed, sent_to, today_line, written_by
-from email_scope import MAIL_TTL, WINDOW, eligible_filter
+from email_scope import WINDOW, eligible_filter
 from evidence import squeeze, without_repeated_quotes
 
 logger = logging.getLogger(__name__)
@@ -31,6 +31,7 @@ SAVED_ELSEWHERE = 50  # items from other conversations to compare with, open and
 EMAIL_CHARS = 6_000
 CONVERSATION_CHARS = 20_000  # about 5,000 tokens
 KEEP_AFTER_DUE = timedelta(days=7)
+KEEP_WITHOUT_DATE = timedelta(days=15)  # after its email came
 CALENDAR_DAYS = 14
 DAYS_TO_ANSWER = 3  # before the tab says that the user is waiting
 _SOURCE = ("email_id", "thread_id", "sender", "to", "subject", "quote")  # what an item keeps of each email it comes from
@@ -294,7 +295,7 @@ async def _check_conversation(db, mine: dict, thread: str, name: str, now: datet
             "created_at": now,
             "received": email["message_timestamp"],
             "expires_at": datetime.combine(due + timedelta(days=1), time(), UTC) + KEEP_AFTER_DUE if due
-                          else email["message_timestamp"] + MAIL_TTL,
+                          else email["message_timestamp"] + KEEP_WITHOUT_DATE,
         }
         if item.replaces in numbered:
             moved.append((new_item, numbered[item.replaces]))
@@ -360,18 +361,15 @@ async def count_unchecked(db, account: dict) -> int:
 async def list_open(db, account: dict) -> list[dict]:
     """What the Today tab shows: tasks, appointments, and who hasn't answered the user for a few days."""
     now, owner, address = datetime.now(UTC), account["owner_session"], account["email"]
-    fields = ("kind", "what", "why", "due", "time", "quote", "sender", "to", "email_id")
+    fields = ("kind", "what", "why", "due", "time", "quote", "sender", "to", "email_id", "received")
     found = await db["tasks"].find({"owner_session": owner, "status": "open"}, {k: 1 for k in fields}).to_list(length=None)
-    asked = {**eligible_filter(owner, [address], now=now), "id": {"$in": [t["email_id"] for t in found if t["kind"] == "waiting"]}}
-    sent = {e["id"]: e["message_timestamp"].replace(tzinfo=UTC)
-            for e in await db["emails"].find(asked, {"id": 1, "message_timestamp": 1}).to_list(length=None)}
     shown = []
     for t in found:
         item = {"id": t.pop("_id"), **t}
         to = [a for _, a in getaddresses([item.pop("to")]) if a and a.lower() != address.lower()]
+        asked = item.pop("received", now - WINDOW).replace(tzinfo=UTC)  # items from before December 27, 2026 don't have it
         if item["kind"] == "waiting":
-            # An email that is no longer stored is older than the window.
-            item |= {"to": to, "days": (now - sent.get(item["email_id"], now - WINDOW)).days}
+            item |= {"to": to, "days": (now - asked).days}
             if item["days"] < DAYS_TO_ANSWER:
                 continue
         shown.append(item)
@@ -384,15 +382,18 @@ async def list_closed(db, account: dict) -> list[dict]:
     return [{"id": t["_id"], "status": t["status"]} for t in await db["tasks"].find(closed, {"status": 1}).to_list(length=None)]
 
 
-async def check_new_mail(db, account: dict, now: datetime | None = None) -> None:
-    """Find what the user has to do in the mail that wasn't checked yet. What doesn't fit in today's limit waits."""
+async def check_new_mail(db, account: dict, now: datetime | None = None, not_yet: Collection[str] = ()) -> None:
+    """Find what the user has to do in the mail that wasn't checked yet. What doesn't fit in today's limit waits.
+
+    Conversations in `not_yet` wait too: a running sync hasn't stored all their emails, and an answer needs its question.
+    """
     if not client:
         return
     now = now or datetime.now(UTC)
     unchecked = await db["emails"].find(_mail_to_check(account, now), {"threadId": 1}).sort("message_timestamp", -1).to_list(length=None)
     today = now.date().isoformat()
     used = (account.get("task_calls") or {}).get(today, 0)
-    threads = list(dict.fromkeys(e["threadId"] for e in unchecked))[: max(CALLS_PER_DAY - used, 0)]
+    threads = list(dict.fromkeys(t for e in unchecked if (t := e["threadId"]) not in not_yet))[: max(CALLS_PER_DAY - used, 0)]
     if not threads:
         return
     name = await gmail.user_name(db, account["owner_session"], [account["email"]])

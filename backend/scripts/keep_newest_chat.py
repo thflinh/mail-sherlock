@@ -48,7 +48,7 @@ def _records(owner: str, chat: dict) -> list[dict]:
         message = {"at": written.isoformat(), **message, "id": f"{chat['id']}-{i}",
                    "role": "user" if message["role"] == "user" else "ai"}
         records.append({"owner_session": owner, "id": message["id"], "message": message,
-                        "saved_at": written, "expires_at": written + app.WINDOW})
+                        "saved_at": written, "expires_at": written + app.CHAT_KEPT})
     return records[::-1]
 
 

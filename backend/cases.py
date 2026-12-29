@@ -11,7 +11,6 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from pymongo.errors import PyMongoError
 
-from email_scope import WINDOW
 from tasks import KEEP_AFTER_DUE
 
 logger = logging.getLogger(__name__)
@@ -19,7 +18,7 @@ logger = logging.getLogger(__name__)
 STAGES = ("applied", "assessment", "interview", "offer", "closed")
 REASONS = ("rejected", "withdrawn", "accepted", "no_answer", "completed")  # why a case is closed. These are kinds of lines too
 KEPT = timedelta(days=90)  # after the last news
-QUIET = WINDOW  # without news, before the page offers to ask them
+QUIET = timedelta(days=14)  # without news, before the page offers to ask them
 SILENT = timedelta(days=60)  # before it asks if the case should be closed
 NAME_CHARS = 80
 SAYS_CHARS = 160

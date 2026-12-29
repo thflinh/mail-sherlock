@@ -11,6 +11,12 @@ const EXAMPLES = [
   "Summarize the emails I got today",
   "When is my next appointment?",
 ];
+// These work with only the newest mail.
+const FIRST_EXAMPLES = [
+  "What did I miss today?",
+  "What is my newest email about?",
+  "Which emails haven't I read yet?",
+];
 
 function greetingForHour(): string {
   const h = new Date().getHours();
@@ -26,18 +32,22 @@ type Props = {
   // The box for questions is always there. The messages are hidden while another view is open.
   showMessages: boolean;
   onSettings: () => void;
+  onOpenToday: () => void;
   onOpenCase: (id: string) => void;
   openEmailId: string | null;
   setOpenEmailId: (id: string | null) => void;
   canSearch: boolean;
   casesOn: boolean;
+  tasksOn: boolean;
   name: string;
   emailCount: number;
+  syncing: boolean;
+  mailSince: Date | null; // during a long sync: mail from before that isn't all here yet
   notDownloaded: number;
   saved: Saved;
 };
 
-export default function ChatPanel({ chat, query, setQuery, showMessages, onSettings, onOpenCase, openEmailId, setOpenEmailId, canSearch, casesOn, name, emailCount, notDownloaded, saved }: Props) {
+export default function ChatPanel({ chat, query, setQuery, showMessages, onSettings, onOpenToday, onOpenCase, openEmailId, setOpenEmailId, canSearch, casesOn, tasksOn, name, emailCount, syncing, mailSince, notDownloaded, saved }: Props) {
   const { messages, loaded, typing, chatRef } = chat;
   const inputRef = useRef<HTMLInputElement>(null);
   const today = toLocalDateStr(new Date());
@@ -59,9 +69,11 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
 
   const openEmail = openEmailId ? messages.flatMap((m) => m.results ?? []).find((r) => r.id === openEmailId) ?? null : null;
 
+  const waiting = syncing && emailCount === 0; // for the first mail of a new user
   const examples = (
     <div className="db-asks">
-      {EXAMPLES.map((q) => <button key={q} type="button" onClick={() => sendMessage(q)}>{q}</button>)}
+      {(mailSince ? FIRST_EXAMPLES : EXAMPLES).map((q) => <button key={q} type="button" onClick={() => sendMessage(q)}>{q}</button>)}
+      {mailSince && !tasksOn && <button type="button" onClick={onOpenToday}>Find what I have to do</button>}
     </div>
   );
 
@@ -101,10 +113,16 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
           {newest && startsFresh && <p className="db-day">Today</p>}
           {loaded && startsFresh && (
             <div className="db-welcome">
-              <Sherlock />
+              <Sherlock busy={waiting} />
               <h2>{canSearch ? <>{greetingForHour()}, <em>{name}</em></> : "Connect your Gmail to start"}</h2>
-              {canSearch && <p>What are you looking for?</p>}
-              {canSearch && examples}
+              {canSearch && (
+                <p role="status">
+                  {waiting ? "Getting your newest mail. This takes a few seconds."
+                    : mailSince ? "Your newest mail is here, so you can start. Older mail is still coming in."
+                    : "What are you looking for?"}
+                </p>
+              )}
+              {canSearch && !waiting && examples}
             </div>
           )}
         </div>
@@ -150,7 +168,9 @@ export default function ChatPanel({ chat, query, setQuery, showMessages, onSetti
           )}
         </div>
         <div className="db-input-hint">
-          Answers come from your last 14 days of mail{casesOn && " and your cases"}
+          {waiting ? "Getting your mail"
+            : mailSince ? `Ready: mail since ${mailSince.toLocaleString("en-US", { weekday: "long", hour: "numeric", minute: "2-digit" })}. Getting older mail`
+            : `Answers come from your last 7 days of mail${casesOn ? " and your cases" : ""}`}
           {emailCount > 0 && ` · ${emailCount.toLocaleString()} emails`}
           {notDownloaded > 0 && ` · ${notDownloaded} couldn't be downloaded`}
         </div>

@@ -75,7 +75,7 @@ def test_chips_match_when_set():
 
 
 def test_date_range_narrows_but_never_widens():
-    docs = [_email("3-days", age=timedelta(days=3)), _email("10-days", age=timedelta(days=10))]
+    docs = [_email("3-days", age=timedelta(days=3)), _email("6-days", age=timedelta(days=6))]
     docs.append(_email("20-days", age=timedelta(days=20)))
-    assert _matching(docs, newer_than=timedelta(days=7)) == ["3-days"]
-    assert _matching(docs, newer_than=timedelta(days=365)) == ["10-days", "3-days"]
+    assert _matching(docs, newer_than=timedelta(days=5)) == ["3-days"]
+    assert _matching(docs, newer_than=timedelta(days=365)) == ["3-days", "6-days"]

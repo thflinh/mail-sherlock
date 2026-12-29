@@ -68,7 +68,7 @@ async def _reader_db():
     return db, fakes
 
 
-@pytest.mark.parametrize("email_id", ["acme-04", "gym-01", "lease-old", "other-owner", "disconnected", "missing"])
+@pytest.mark.parametrize("email_id", ["acme-05", "gym-01", "lease-old", "other-owner", "disconnected", "missing"])
 def test_reader_serves_only_in_scope_email(monkeypatch, email_id):
     async def resolve_session(_request):
         return harness.SESSION_ID
@@ -81,8 +81,8 @@ def test_reader_serves_only_in_scope_email(monkeypatch, email_id):
         with harness.fake_google(main, fakes):
             return await main.get_email(email_id, None)
 
-    if email_id == "acme-04":
-        assert asyncio.run(scenario())["id"] == "acme-04"
+    if email_id == "acme-05":
+        assert asyncio.run(scenario())["id"] == "acme-05"
     else:
         with pytest.raises(HTTPException) as exc:
             asyncio.run(scenario())

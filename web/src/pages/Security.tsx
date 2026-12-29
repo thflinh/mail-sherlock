@@ -17,8 +17,8 @@ const SECTIONS: Section[] = [
     id: "storage", title: "Where your mail is stored",
     body: (
       <>
-        <p>We keep a copy of your last 14 days of mail in a database at MongoDB Atlas. It is encrypted on the disk there, and so is the connection to it. The <a href="#/privacy/store">privacy policy</a> lists everything that we store.</p>
-        <p>The best protection is not to have the data at all. That's why we don't store attached files, and why the database deletes each email 15 days after it was sent or received. If you turn on cases, short facts about your job applications stay longer, but never the text of an email.</p>
+        <p>We keep a copy of your last 7 days of mail in a database at MongoDB Atlas. It is encrypted on the disk there, and so is the connection to it. The <a href="#/privacy/store">privacy policy</a> lists everything that we store.</p>
+        <p>The best protection is not to have the data at all. That's why we don't store attached files, and why the database deletes each email 8 days after it was sent or received. If you turn on cases, short facts about your job applications stay longer, but never the text of an email.</p>
       </>
     ),
   },
@@ -100,10 +100,10 @@ const SECTIONS: Section[] = [
 
 export default function Security() {
   return (
-    <Document path="security" title="Security" date="December 28, 2026" sections={SECTIONS} short={[
+    <Document path="security" title="Security" date="December 29, 2026" sections={SECTIONS} short={[
       "Signing in only lets Sherlock read your Gmail, and we never see your password.",
       "In the chat, Sherlock can only prepare a change. It is made when you click.",
-      "We store as little as possible, and each email is deleted after 15 days.",
+      "We store as little as possible, and each email is deleted after 8 days.",
       "Emails are shown without scripts, and without loading images.",
       <>Found a problem? <a href="#/security/report">Tell us</a>.</>,
     ]} />

@@ -23,7 +23,7 @@ that was committed last. With --tries 3, each question is asked 3 times, and cou
 tries. A run that was stopped goes on where it was.
 
 The mailbox is the one of the task test plus everyday_emails.json, read at NOW by a user in New York
-with the app's own 14-day window. Two emails arrived in the evening, when it was already the next day
+with the last 14 days of mail, which is what the app kept when it was written. Two emails arrived in the evening, when it was already the next day
 in UTC. The Today tab has what the app would have saved by then: the answers in tasks.jsonl that are
 still open.
 
@@ -75,6 +75,7 @@ from evals.run_task_eval import AT_ONCE
 
 NOW = datetime(2026, 12, 25, 22, tzinfo=UTC)  # Friday, 5 PM for the user
 USER_TIME = timezone(timedelta(hours=-5))  # New York in winter
+WINDOW = timedelta(days=14)  # of this mailbox. The app itself has 7 days
 RULES = 2  # of score(). Add one when it changes, so that a comparison can warn
 MAX_COST = 0.11  # dollars, for each try
 KINDS = ("list", "count", "newest", "overview", "to do", "nothing", "several")
@@ -104,7 +105,8 @@ def load_questions() -> list[dict]:
 
 def saved_tasks(emails: list[dict]) -> list[dict]:
     """The items the app has saved by NOW if it checked every email on the day it came."""
-    keep_after_due = importlib.import_module("tasks").KEEP_AFTER_DUE
+    tasks = importlib.import_module("tasks")
+    keep_after_due, keep_without_date = tasks.KEEP_AFTER_DUE, tasks.KEEP_WITHOUT_DATE
     by_id = {e["id"]: e for e in emails}
     saved = []
     for thread in harness.load_tasks():
@@ -113,7 +115,7 @@ def saved_tasks(emails: list[dict]) -> list[dict]:
             email = by_id[email_id]
             due = next(filter(None, a.get("due", [])), None)
             expires = (datetime.combine(date.fromisoformat(due) + timedelta(days=1), time(), UTC) + keep_after_due if due
-                       else email["at"] + email_scope.MAIL_TTL)
+                       else email["at"] + keep_without_date)
             if expires <= NOW or {"optional", "ended_by", "maybe_ended_by"} & set(a):
                 continue
             saved.append({
@@ -121,7 +123,7 @@ def saved_tasks(emails: list[dict]) -> list[dict]:
                 "email_id": email_id, "sender": email["from"], "to": email.get("to", email["account"]), "subject": email["subject"],
                 "kind": "waiting" if a in thread["waiting"] else "appointment" if "kind" in a else "task",
                 "quote": quote, "what": a.get("what", quote), "why": None, "date_words": None, "due": due, "time": a.get("time"),
-                "status": "open", "created_at": email["at"], "expires_at": expires,
+                "status": "open", "created_at": email["at"], "received": email["at"], "expires_at": expires,
             })
     return saved
 
@@ -141,7 +143,7 @@ def matching(rule: dict, emails: list[dict]) -> list[str]:
                 and (bool(e.get("attachments")) or not rule.get("attachment")))
 
     return [e["id"] for e in sorted(emails, key=lambda e: e["at"], reverse=True)
-            if NOW - e["at"] <= email_scope.WINDOW and fits(e)]
+            if NOW - e["at"] <= WINDOW and fits(e)]
 
 
 def newest_first(ids: list[str], emails: list[dict]) -> bool:
@@ -325,6 +327,7 @@ async def mailbox(main, emails: list[dict] | None = None):
     db = AsyncMongoMockClient()["everyday_eval"]
     # Sorting new mail into labels would ask Claude too, and no question is about labels.
     with (mock.patch.object(email_scope, "datetime", _Clock),
+          mock.patch.object(email_scope, "WINDOW", WINDOW),
           mock.patch.object(importlib.import_module("tasks"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("mail_agent"), "datetime", _Clock),
           mock.patch.object(importlib.import_module("action_tools"), "datetime", _Clock),

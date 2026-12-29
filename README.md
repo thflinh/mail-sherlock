@@ -28,7 +28,7 @@
 - **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
 - **Only reads, unless you want drafts in Gmail.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it.
 
-It covers the last 14 days of one Gmail account per user. Only learning your style looks further back, and only when you click. Cases keep short facts for longer, but never the text of an email. There is no public version at the moment.
+It covers the last 7 days of one Gmail account per user. Only learning your style looks further back, and only when you click. Cases keep short facts for longer, but never the text of an email. There is no public version at the moment.
 
 ## How it works
 
@@ -42,7 +42,7 @@ flowchart TD
     Agent -->|"only if you ask for it"| Prepared(["A draft or a proposal,<br>each with a button"])
 
     Gmail["Gmail, read only"] -->|"every 10 minutes"| Index["Clean the text, split it into chunks,<br>turn them into vectors on the server"]
-    Index --> DB[("MongoDB:<br>the last 14 days")]
+    Index --> DB[("MongoDB:<br>the last 7 days")]
     DB -.-> Search
     DB -.-> Agent
 ```
@@ -52,7 +52,7 @@ flowchart TD
 - **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
 - **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
 - **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
-- **Tasks** are found after each sync. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date.
+- **Tasks** are found after each sync. In a long first sync, the last 3 days are checked while older mail is still coming in. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date.
 - **Emails you're waiting for** are looked for after each sync too. Claude compares the start of each new email with what you described, and the app writes the message. This runs only while you're waiting for something.
 - **Cases** come last after each sync. Claude first says what is news about an application, and in a second call which case it belongs to. The app checks that with its own rules, and asks the user if they say so. [LangGraph](https://langchain-ai.github.io/langgraph/) runs these steps, because one can wait for the user's click for days. [Why only here](docs/adr/0004-langgraph-only-for-cases.md).
 
@@ -166,7 +166,7 @@ docker compose up -d mongo                  # from the main folder, if the app i
 cd backend && python -m evals.review        # opens http://127.0.0.1:8765
 ```
 
-- **It shows** the question, the reply, and its emails side by side, the oldest first. Press R for right, W for wrong, S to skip, or N for the next one. The app deletes an email 15 days after it was sent, so do this once or twice a week.
+- **It shows** the question, the reply, and its emails side by side, the oldest first. Press R for right, W for wrong, S to skip, or N for the next one. The app deletes an email 8 days after it was sent, so do this once or twice a week.
 - **It is only on your computer.** Nothing can open it from outside, it only reads the app's database, and it asks Claude nothing. If the database has more than one account, name yours with `--account`.
 - **What you mark is in the folder `review/`,** which git ignores and the Docker image doesn't get. The text of emails is saved only for wrong replies. `python -m evals.review delete` deletes everything.
 - **Claude can read the reason you write, and nothing else,** unless you tick a reply. `python -m evals.review file` writes `review/for-claude.md` with exactly that.
@@ -235,8 +235,8 @@ While the Google project is in **Testing**, only the accounts under **Test users
 
 ## Privacy and security
 
-- **What is stored:** a copy of the last 14 days of mail, without attached files. MongoDB deletes each email 15 days after it was sent or received, and each chat message after 14 days. With cases on, also short facts about each job application, until 90 days after its last news or last date ([why](docs/adr/0003-cases-keep-facts-longer-than-emails.md)).
-- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. With cases on, the same for all mail of the last 14 days, and the saved cases if there is news about one. While you're waiting for an email, the start of each new one. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
+- **What is stored:** a copy of the last 7 days of mail, without attached files. MongoDB deletes each email 8 days after it was sent or received, and each chat message after 14 days. With cases on, also short facts about each job application, until 90 days after its last news or last date ([why](docs/adr/0003-cases-keep-facts-longer-than-emails.md)).
+- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. With cases on, the same for all mail of the last 7 days, and the saved cases if there is news about one. While you're waiting for an email, the start of each new one. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
 - **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
 - **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can save or send anything. If you ask for a draft or a proposal, you see it before you use it. The page shows emails as plain text, without scripts or remote images.
 - **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.

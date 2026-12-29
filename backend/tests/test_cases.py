@@ -289,15 +289,15 @@ def test_claude_hears_who_is_in_a_case_already(app):
     assert not any("no-reply@northlake.example wrote before" in prompt for prompt in app.jobs.asked())
 
 
-def test_the_first_time_all_14_days_are_read(app):
+def test_the_first_time_all_7_days_are_read(app):
     browser = app.user(cases_on=False)
-    app.receive("Too old", news("applied", company="Old"), hours_ago=15 * 24)
-    app.receive("Two weeks ago", news("applied"), hours_ago=13 * 24)
+    app.receive("Too old", news("applied", company="Old"), hours_ago=8 * 24)
+    app.receive("Last week", news("applied"), hours_ago=6 * 24)
     app.receive("Yesterday", news("interview"), hours_ago=24, sender=MIA)
     app.sync()
     browser.put("/cases/setting", json={"on": True})
     app.sync()
-    assert [re.search(r"Subject: (.*)", p)[1] for p in app.jobs.asked()] == ["Two weeks ago", "Yesterday"]  # the oldest first
+    assert [re.search(r"Subject: (.*)", p)[1] for p in app.jobs.asked()] == ["Last week", "Yesterday"]  # the oldest first
     assert stages(browser) == {MINE: "interview"} and messages(browser) == []
 
 

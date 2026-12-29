@@ -5,7 +5,7 @@ Real mistakes are found in a review of the owner's own mail. But each one goes i
 ## Considered options
 
 - **Real mail with the names removed.** It is less work, but dates, amounts, and small details can still show who it is about, and one missed name stays public.
-- **Real mail in a private place.** The tests would be closer to real use. But they couldn't run on GitHub, and the app promises to delete mail after 15 days.
+- **Real mail in a private place.** The tests would be closer to real use. But they couldn't run on GitHub, and the app promises to delete mail after 8 days.
 
 ## Consequences
 

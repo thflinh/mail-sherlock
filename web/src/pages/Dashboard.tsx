@@ -42,6 +42,8 @@ export default function Dashboard() {
   const [statusLoaded, setStatusLoaded] = useState(false);
   // Syncs run on the server: after signing in, every 10 minutes, and from the button. /status reports them.
   const [syncing, setSyncing] = useState(false);
+  const [mailSince, setMailSince] = useState<string | null>(null); // during a long sync: older mail isn't all there yet
+  const [tasksReady, setTasksReady] = useState(false); // and what the last days ask of the user is already found
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
   const [syncFailed, setSyncFailed] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
@@ -82,6 +84,8 @@ export default function Dashboard() {
     name?: string;
     emailCount?: number;
     syncing?: boolean;
+    mailSince: string | null;
+    tasksReady: boolean;
     lastSyncedAt?: number | null;
     syncFailed?: number;
     syncProblem?: string | null;
@@ -108,6 +112,8 @@ export default function Dashboard() {
     setGmailName(d.name ?? "");
     setEmailCount(d.emailCount ?? 0);
     setSyncing(d.syncing ?? false);
+    setMailSince(d.mailSince);
+    setTasksReady(d.tasksReady);
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
@@ -151,6 +157,11 @@ export default function Dashboard() {
       chat.refresh(); // the daily message can be waiting for this sync
     };
   }, [syncing]);
+
+  // In a long sync, the daily message only waits for the last days.
+  useEffect(() => {
+    if (tasksReady) chat.refresh();
+  }, [tasksReady]);
 
   useEffect(() => {
     function onVisibility() {
@@ -443,8 +454,9 @@ export default function Dashboard() {
             <SettingsPanel settings={settings} reload={loadStatus} showStyle={showStyle} onOpenToday={() => openView("today")} onOpenCases={() => openView("cases")} onCasesOn={handleSync}
               onClearChat={handleClearChat} onDeleteMyData={handleDeleteMyData} />
           )}
-          <ChatPanel chat={chat} query={query} setQuery={setQuery} showMessages={mainView === "chat"} onSettings={() => openView("settings")} onOpenCase={(id) => openView("cases", false, id)} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
-            canSearch={canSearch} casesOn={casesOn} name={firstName} emailCount={emailCount} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
+          <ChatPanel chat={chat} query={query} setQuery={setQuery} showMessages={mainView === "chat"} onSettings={() => openView("settings")} onOpenToday={() => openView("today")} onOpenCase={(id) => openView("cases", false, id)} openEmailId={openEmailId} setOpenEmailId={setOpenEmailId}
+            canSearch={canSearch} casesOn={casesOn} tasksOn={!!settings?.tasksOn} name={firstName} emailCount={emailCount}
+            syncing={syncing} mailSince={mailSince ? new Date(mailSince) : null} notDownloaded={syncing ? 0 : syncFailed} saved={saved} />
         </main>
 
         <EmailPanel emailId={openEmailId} onClose={() => setOpenEmailId(null)} />

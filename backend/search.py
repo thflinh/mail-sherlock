@@ -61,7 +61,7 @@ async def fetch_emails_by_ids_ordered(
     return [_strip_email_for_api(found[i], score=score) for i in ids if i in found]
 
 
-# Claude date hints narrow the 14-day window; eligible_filter clamps longer ranges to it.
+# Claude date hints narrow the 7-day window; eligible_filter clamps longer ranges to it.
 _DATE_HINTS = {"last_week": timedelta(days=7), "last_month": timedelta(days=30), "last_year": timedelta(days=365)}
 # Added to a normalized relevance score (top result = 1.0): sender matches rank first unless
 # a non-match is much more relevant. A tuning value, not a measured one.

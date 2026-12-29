@@ -51,6 +51,7 @@ _STEPS = {
 }
 _DAY_LIMIT_NOTE = (f"You've asked {mail_agent.QUESTIONS_PER_DAY} questions today that take several look-ups, and that's the limit. "
                    "You can ask them again tomorrow. Questions about a single email still work.")
+_STILL_ARRIVING = " I'm still getting your older mail, so try again in a few minutes."
 
 
 class Prepared(BaseModel):
@@ -239,10 +240,13 @@ def _step(tool: str, words: str | None = None, emails: list | None = None) -> st
     return _sse({"type": "status", "text": now, "done": done})
 
 
-async def chat_stream(db, req: ChatRequest, session_id: str):
-    """SSE generator: meta event → token events → done event, or an error event at any point."""
+async def chat_stream(db, req: ChatRequest, session_id: str, mail_since: datetime | None = None):
+    """SSE generator: meta event → token events → done event, or an error event at any point.
+
+    During a long sync, only the mail since `mail_since` is all there.
+    """
     try:
-        async for event in _chat_events(db, req, session_id):
+        async for event in _chat_events(db, req, session_id, mail_since):
             yield event
     except Exception:
         # The response has already started, so this can't become an HTTP error.
@@ -252,7 +256,7 @@ async def chat_stream(db, req: ChatRequest, session_id: str):
 
 
 async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, accounts: list[str],
-                        messages: list[dict], shown_ids: list[str], offer, follows_cases: bool):
+                        messages: list[dict], shown_ids: list[str], offer, follows_cases: bool, mail_since: datetime | None):
     """The agent's reply. Its emails are known only at the end, so here the meta event comes after the text."""
     about = {"intent": intent, "clarification": None, "gmailAuthEmail": accounts[0] if accounts else None, "accounts": accounts}
     if accounts and not await mail_agent.count_question(db, accounts[0]):
@@ -268,7 +272,7 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
     action = is_action(intent)
     discussed = req.context.active_email_id if action and shown_ids else None
     in_cases = False  # an answer from there can have no email, and new emails about them are told anyway
-    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id, action, discussed, follows_cases):
+    async for event in mail_agent.answer(db, session_id, messages, req.utc_offset, shown_ids, open_id, action, discussed, follows_cases, mail_since):
         if event["type"] == "tools":
             ids = []
             in_cases = in_cases or any(call["name"] == "get_cases" for call in event["calls"])
@@ -297,7 +301,7 @@ async def _agent_events(db, req: ChatRequest, session_id: str, intent: dict, acc
     yield _sse({"type": "done"})
 
 
-async def _chat_events(db, req: ChatRequest, session_id: str):
+async def _chat_events(db, req: ChatRequest, session_id: str, mail_since: datetime | None):
     query_text = _latest_user_message(req.messages)
     if not query_text:
         yield _sse({"type": "error", "detail": "Add at least one user message with text."})
@@ -308,6 +312,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     yield _sse({"type": "thinking"})
 
     asked_at = datetime.now(timezone.utc)
+    still_arriving = _STILL_ARRIVING if mail_since else ""
     history = [_turn(m) for m in req.messages[:-1]]
     filters = req.filters.model_dump() if req.filters else None
     prior_ok = req.context is not None and _context_matches_request(req.context, req.top_k, filters)
@@ -373,7 +378,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     for_agent = needs_agent(intent) or (uses_prior and not can_follow_up)
     if action or (for_agent and not filters):  # the agent doesn't know the request's filters
         messages = [*conversation(history), {"role": "user", "content": query_text}]
-        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids, offer, companies is not None):
+        async for event in _agent_events(db, req, session_id, intent, connected_accounts, messages, shown_ids, offer, companies is not None, mail_since):
             yield event
         return
 
@@ -441,7 +446,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
         for email_id in ids[:EVIDENCE_EMAILS]:
             doc = await search.fetch_email_doc(db, session_id, email_id, connected_accounts)
             if not doc:
-                continue  # it left the 14 days, or its account was disconnected, since the search
+                continue  # it left the 7 days, or its account was disconnected, since the search
             if doc.get("body") is None:  # synced before bodies were stored
                 doc["body"] = await gmail.fetch_body(db, session_id, email_id, doc.get("accountEmail", ""))
             evidence.append(doc)
@@ -450,7 +455,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             yield _sse({"type": "meta", "mode": mode, "results": [], "intent": intent,
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
-            yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from."})
+            yield _sse({"type": "token", "text": "I couldn't find a relevant email to answer that question from." + still_arriving})
             if item := await offer():
                 yield _sse({"type": "prepared", "item": item})
             yield _sse({"type": "done"})
@@ -498,7 +503,7 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
             yield _sse({"type": "meta", "mode": "find", "results": [], "intent": intent,
                         "clarification": None, "gmailAuthEmail": gmail_auth_email,
                         "accounts": connected_accounts, "context": ctx_dict})
-            yield _sse({"type": "token", "text": "I couldn't find any emails matching that description. Try rephrasing or adding more details."})
+            yield _sse({"type": "token", "text": "I couldn't find any emails matching that description. Try rephrasing or adding more details." + still_arriving})
             if item := await offer():
                 yield _sse({"type": "prepared", "item": item})
             yield _sse({"type": "done"})
@@ -536,6 +541,9 @@ async def _chat_events(db, req: ChatRequest, session_id: str):
     elif mode in ("answer", "extract") and said and not said.startswith(NOT_FOUND):
         yield _sse({"type": "token", "text": "\n\nI couldn't link this answer to an email, so check it before you rely on it."})
     # It can cite an email and still say that what the user asked for isn't there: "I couldn't find that. The last email from them [1] ..."
-    if mode in ("answer", "extract") and (not cited or said.startswith("I couldn't find")) and (item := await offer()):
+    not_there = said.startswith("I couldn't find")
+    if mode in ("answer", "extract") and not_there and still_arriving:
+        yield _sse({"type": "token", "text": still_arriving})
+    if mode in ("answer", "extract") and (not cited or not_there) and (item := await offer()):
         yield _sse({"type": "prepared", "item": item})
     yield _sse({"type": "done", "context": ctx_dict})

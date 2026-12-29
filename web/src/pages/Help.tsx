@@ -7,7 +7,7 @@ const SECTIONS: Section[] = [
     id: "start", title: "Getting started",
     body: (
       <>
-        <p>Sign in with the Google account whose mail you want to ask about, and allow Mail Sherlock to read your Gmail. Your mail from the last 14 days then comes in, the newest first, at about 80 emails a minute. You can ask your first question while the rest is still coming.</p>
+        <p>Sign in with the Google account whose mail you want to ask about, and allow Mail Sherlock to read your Gmail. Your mail from the last 7 days then comes in, the newest first. That takes a few minutes, but the first emails are there within seconds, and you can ask your first question while the rest is still coming.</p>
         <p>The number below the question box shows how many emails are here.</p>
       </>
     ),
@@ -142,7 +142,7 @@ const SECTIONS: Section[] = [
     id: "cases", title: "Cases: your job applications",
     body: (
       <>
-        <p>Sherlock can follow your job applications over many emails. Turn on <strong>Cases</strong> in the settings. Sherlock then reads your mail from the last 14 days and each new email, and makes a case for each application. To see them, open <strong>Cases</strong> with the briefcase icon. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</p>
+        <p>Sherlock can follow your job applications over many emails. Turn on <strong>Cases</strong> in the settings. Sherlock then reads your mail from the last 7 days and each new email, and makes a case for each application. To see them, open <strong>Cases</strong> with the briefcase icon. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</p>
         <p>A case is about one role at one company. It shows what comes next, what happened so far, and its stage:</p>
         <Table head={["Stage", "What it means"]} rows={[
           ["Applied", "You applied, or the company has your application."],
@@ -164,7 +164,7 @@ const SECTIONS: Section[] = [
         </ul>
         <p>Good to know:</p>
         <ul>
-          <li>A case can start in the middle. If you applied more than 14 days before you turned cases on, the first line can be an interview.</li>
+          <li>A case can start in the middle. If you applied more than 7 days before you turned cases on, the first line can be an interview.</li>
           <li>Anyone can write an email that looks like it comes from a company, and such an email can open a case. That's why each line shows the address of its sender. Check it before you answer or send documents.</li>
           <li>If someone new writes that an interview moved or that you were rejected, Sherlock asks you first.</li>
           <li>You get a message in the chat when an application reaches a new stage, or when a date changes.</li>
@@ -215,11 +215,11 @@ const SECTIONS: Section[] = [
         ["Google says “Access blocked”", <>Mail Sherlock is still being tested, and only invited accounts can sign in. Write to <MailLink /> if you want to try it.</>],
         ["“Reconnect” at the top", "Google has ended the access, for example because you changed your password. Click it and sign in again."],
         ["“Try again” at the top", "The last check for new mail failed. Click it. If it fails again, wait a few minutes."],
-        ["Sherlock can't find an email", "Is it older than 14 days, or in spam or trash? Then Sherlock doesn't have it. If not, name the sender or the subject in your question."],
+        ["Sherlock can't find an email", "Is it older than 7 days, or in spam or trash? Then Sherlock doesn't have it. If not, name the sender or the subject in your question."],
         ["An answer is wrong", "Open the email to check, and ask again with more details. If it stays wrong, please tell us."],
         ["You get no notification", "Mail Sherlock has to be open in a tab, and your browser has to allow notifications from it. You find that in the browser's settings for this website. The message is in the chat either way."],
         ["Task finding found nothing", "It only looks at your mail from the last 3 days and at new mail, and leaves out promotions and social mail."],
-        ["An application is missing in Cases", "Sherlock adds it when an email of the last 14 days is about it. Promotions and social mail are left out. You can also add it yourself in the Cases view."],
+        ["An application is missing in Cases", "Sherlock adds it when an email of the last 7 days is about it. Promotions and social mail are left out. You can also add it yourself in the Cases view."],
       ]} />
     ),
   },
@@ -238,7 +238,7 @@ export default function Help() {
       "Waiting for an email? Sherlock tells you when it arrives.",
       "Turn on Today to get a list of what you have to do.",
       "Turn on Cases to follow your job applications.",
-      "Sherlock answers from your last 14 days of mail. Only your cases go back further.",
+      "Sherlock answers from your last 7 days of mail. Only your cases go back further.",
     ]} />
   );
 }

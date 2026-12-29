@@ -33,7 +33,7 @@ import gmail
 from chat import _build_chat_context_dict
 from claude import SETTINGS, client, parsed
 from daily import _clock, _day, _plain
-from email_scope import WINDOW
+from email_scope import CHAT_KEPT
 from tasks import CALLS_PER_DAY, _address, _due, _mail_to_read, _prompt, _sent, _source
 
 logger = logging.getLogger(__name__)
@@ -378,7 +378,7 @@ _steps.add_edge("ask", "save")
 async def _graph(db):
     """The steps, with the place where a run that waits is saved. Making it also creates its indexes, so not for each run."""
     saver = await asyncio.to_thread(MongoDBSaver, db.delegate.client, db.name, cases.RUNS, cases.RUN_WRITES,
-                                    ttl=int(WINDOW.total_seconds()))
+                                    ttl=int(CHAT_KEPT.total_seconds()))
     return _steps.compile(checkpointer=saver)
 
 
@@ -398,7 +398,7 @@ async def _run(graph, run: str, start, context: _Context, thread: str) -> None:
         **{k: question.value[k] for k in ("reason", "company", "role", "items", "cases")},
         "news": result["news"],  # all that waits, in case a newer email in this conversation starts over
         "asked_at": context.now,
-        "expires_at": context.now + WINDOW,
+        "expires_at": context.now + CHAT_KEPT,
     })
 
 

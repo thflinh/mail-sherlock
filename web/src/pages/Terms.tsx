@@ -15,7 +15,7 @@ const SECTIONS: Section[] = [
     id: "service", title: "What Mail Sherlock does",
     body: (
       <>
-        <p>Mail Sherlock answers questions about the last 14 days of your Gmail. If you want, it also finds tasks in your mail, follows your job applications, keeps a calendar, and writes drafts of your replies.</p>
+        <p>Mail Sherlock answers questions about the last 7 days of your Gmail. If you want, it also finds tasks in your mail, follows your job applications, keeps a calendar, and writes drafts of your replies.</p>
         <p>For this, you connect a Google account and allow read-only access (<code>https://www.googleapis.com/auth/gmail.readonly</code>). If you want to save drafts in your Gmail, you also allow that (<code>https://www.googleapis.com/auth/gmail.compose</code>). Mail Sherlock never sends, changes, or deletes emails in Gmail.</p>
         <p>Using it is free at the moment. If that changes, we tell you before you have to pay anything.</p>
       </>
@@ -103,7 +103,7 @@ const SECTIONS: Section[] = [
 
 export default function Terms() {
   return (
-    <Document path="terms" title="Terms of service" date="December 28, 2026" sections={SECTIONS} short={[
+    <Document path="terms" title="Terms of service" date="December 29, 2026" sections={SECTIONS} short={[
       "Connect only a mailbox that you are allowed to use.",
       "AI can be wrong. Check the email before you rely on an answer.",
       "Your mail stays yours.",

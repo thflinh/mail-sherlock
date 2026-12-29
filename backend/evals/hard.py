@@ -36,8 +36,6 @@ import re
 from collections import Counter
 from datetime import datetime, timedelta
 
-import email_scope
-
 from evals import harness
 from evals import run_everyday_eval as everyday
 from evals.review import said_yes
@@ -129,7 +127,7 @@ def problems(questions: list[dict], emails: list[dict]) -> list[str]:
         for site in re.findall(r"@([\w.-]+)|https?://([\w.-]+)|\bwww\.([\w.-]+)", text):
             if not re.search(r"(^|\.)example(\.com|\.net|\.org)?$", "".join(site).rstrip(".")):
                 found.append(f"{name}: {''.join(site)} could be a real address")
-    found += [f"{e['id']}: outside the {email_scope.WINDOW.days} days" for e in emails if not timedelta(0) <= everyday.NOW - e["at"] <= email_scope.WINDOW]
+    found += [f"{e['id']}: outside the {everyday.WINDOW.days} days" for e in emails if not timedelta(0) <= everyday.NOW - e["at"] <= everyday.WINDOW]
 
     whole = []
     for q in questions:

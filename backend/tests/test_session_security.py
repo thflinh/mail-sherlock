@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from datetime import UTC, datetime
 from unittest import mock
 
 import agent_search
@@ -52,6 +53,15 @@ def connected(db) -> list[str]:
 def chat(browser, question: str) -> list[dict]:
     response = browser.post("/chat", json={"messages": [{"role": "user", "content": question}]})
     return [json.loads(line.removeprefix("data: ")) for line in response.text.splitlines() if line]
+
+
+def test_the_chat_knows_that_older_mail_is_still_coming(db, claude_calls, sign_in, monkeypatch):
+    browser = sign_in(ALICE)
+    owner = asyncio.run(db["gmail_accounts"].find_one({"email": ALICE}))["owner_session"]
+    monkeypatch.setitem(main._arriving, "someone-else", main._Arriving(since=datetime.now(UTC)))
+    assert "still getting" not in str(chat(browser, "Find the invoice"))
+    monkeypatch.setitem(main._arriving, owner, main._Arriving(since=datetime.now(UTC)))
+    assert "still getting your older mail" in str(chat(browser, "Find the invoice"))
 
 
 def test_logout_without_a_session_changes_nothing(db):

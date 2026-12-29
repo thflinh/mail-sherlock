@@ -25,7 +25,8 @@ LIST_UNREAD = [use("list_emails", unread=True, show=True)]
 @pytest.fixture
 def chat(monkeypatch, tmp_path):
     """Send messages one after the other, as the page does. Each is (question, intent, extra fields of the request)."""
-    def run(claude: FakeClaude, *turns: tuple, quick: QuickClaude | None = None, before=None, history=()) -> list[list[dict]]:
+    def run(claude: FakeClaude, *turns: tuple, quick: QuickClaude | None = None, before=None, history=(),
+            mail_since=None) -> list[list[dict]]:
         intents = {question: fields for question, fields, *_ in turns}
 
         async def understand(question, history=None, today=None, **_):
@@ -43,7 +44,7 @@ def chat(monkeypatch, tmp_path):
                 for question, _, *extra in turns:
                     messages.append({"role": "user", "content": question})
                     req = ChatRequest(**{"messages": messages, "context": context, "utc_offset": -300, **(extra[0] if extra else {})})
-                    events = [json.loads(e.removeprefix("data: ")) async for e in chat_stream(db, req, harness.SESSION_ID)]
+                    events = [json.loads(e.removeprefix("data: ")) async for e in chat_stream(db, req, harness.SESSION_ID, mail_since)]
                     replies.append(events)
                     messages.append({"role": "assistant", "content": text(harness.on_page(events))})
                     context = next((e["context"] for e in reversed(events) if "context" in e), None)
@@ -157,6 +158,15 @@ def test_a_request_with_filters_stays_on_the_quick_path(chat):
 def test_a_failed_look_up_is_an_error_without_details(chat):
     [events] = chat(FakeClaude([said("I can't")], stop_reason="refusal"), ("What did I miss?", {"kind": "summary"}))
     assert events[-1]["type"] == "error" and "refusal" not in events[-1]["detail"] and "meta" not in {e["type"] for e in events}
+
+
+def test_during_a_long_sync_claude_knows_which_mail_is_there(chat):
+    claude, usual = FakeClaude([said("Here.")]), FakeClaude([said("Here.")])
+    turn = ("Show my unread emails", {"kind": "list"})
+    chat(claude, turn, mail_since=everyday.NOW - timedelta(days=2))
+    chat(usual, turn)
+    [line] = set(claude.calls[0]["system"].split("\n")) - set(usual.calls[0]["system"].split("\n"))
+    assert "All mail since Wed 2026-12-23 17:00 is there" in line  # on the user's clock
 
 
 def test_the_daily_limit_is_said_and_costs_nothing(chat, monkeypatch):

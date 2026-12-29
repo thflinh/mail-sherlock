@@ -1,15 +1,16 @@
 """Which stored emails a request may read.
 
 Every read of the `emails` collection builds its query here, so ownership, account
-connection, and the rolling 14-day window are enforced in one place.
+connection, and the rolling 7-day window are enforced in one place.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-WINDOW = timedelta(days=14)
+WINDOW = timedelta(days=7)
 MAIL_TTL = WINDOW + timedelta(days=1)  # MongoDB deletes stored mail this long after it arrived
+CHAT_KEPT = timedelta(days=14)  # chat messages, ended watches, and questions about cases. None of them is mail
 
 
 def eligible_filter(

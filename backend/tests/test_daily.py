@@ -379,6 +379,21 @@ def test_when_it_waits(app, monkeypatch, minutes_ago, problem, waits):
         assert ask(browser) == NOTHING and started == []  # nothing to wait for anymore
 
 
+def test_during_a_long_first_sync_it_waits_only_for_the_last_days(app, monkeypatch):
+    browser = app.user(last_sync_at=None)
+    monkeypatch.setattr(main, "start_sync", lambda *_: None)
+    owner = app.account()["owner_session"]
+    app.task("Pay rent", 0)
+    check = asyncio.Future(loop=asyncio.new_event_loop())
+    monkeypatch.setitem(main._syncs, owner, None)
+    monkeypatch.setitem(main._arriving, owner, main._Arriving(since=Clock.at - timedelta(days=4), early_check=check))
+    assert ask(browser) == WAIT and browser.get("/status").json()["tasksReady"] is False
+    check.set_result(None)
+    assert browser.get("/status").json()["tasksReady"] is True
+    app.email("m9", tasks_checked=False)  # its conversation isn't all there yet
+    assert said(browser) == f"Today you have to **pay rent**. {INCOMPLETE}"
+
+
 def test_it_says_when_new_mail_is_not_checked(app):
     """After the daily limit of task finding, or when Claude or Gmail didn't answer for some emails."""
     alex, bob = app.user(), app.user("bob@example.com", sync_failed=2)
@@ -414,7 +429,7 @@ def test_each_email_is_shown_once_and_follow_ups_count_the_things(app):
 def test_the_emails_are_those_of_the_things_it_names(app):
     browser = app.user()
     for i in range(6):
-        app.email(f"m{i}", age_days=20 if i == 1 else 1)  # the app may not show mail older than 14 days
+        app.email(f"m{i}", age_days=20 if i == 1 else 1)  # the app may not show mail older than 7 days
         app.task(f"Task {i}", 0, f"1{i}:00", email_id=f"m{i}")
     message = ask(browser)["message"]
     assert [r["id"] for r in message["results"]] == ["m0", "m2", "m3", "m4"]

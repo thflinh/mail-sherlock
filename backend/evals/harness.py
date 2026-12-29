@@ -317,7 +317,7 @@ def clock(now: datetime):
 
 @contextlib.contextmanager
 def mail_window():
-    """Let the app read the whole test mailbox. It was written when the app kept 30 days of mail, not 14."""
+    """Let the app read the whole test mailbox. It was written when the app kept 30 days of mail, not 7."""
     with mock.patch.object(email_scope, "WINDOW", timedelta(days=WINDOW_DAYS)):
         yield
 

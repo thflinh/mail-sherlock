@@ -18,7 +18,7 @@ from test_mail_agent import FakeClaude, text, use
 main = harness.import_main()
 BOXES = evals.load_mail()
 QUESTIONS = {q["id"]: q for q in evals.load_questions()}
-MAIL = [e for e in everyday.load_emails() if everyday.NOW - e["at"] <= everyday.email_scope.WINDOW]
+MAIL = [e for e in everyday.load_emails() if everyday.NOW - e["at"] <= everyday.WINDOW]
 RIGHT = {"clear": "It's from them, and it says: ", "other": "Bad news."}
 
 

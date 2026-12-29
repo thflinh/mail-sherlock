@@ -68,7 +68,7 @@ def chat(monkeypatch):
     db = AsyncMongoMockClient()["test"]
     asyncio.run(harness.ingest(main, db, EMAILS, datetime.now(UTC)))
 
-    def send(question, intent=None, claude=None, **request):
+    def send(question, intent=None, claude=None, mail_since=None, **request):
         async def understand(text, history=None, today=None, **_):
             assert today == req.today
             return {**agent_search._fallback(text), **(intent or {})}
@@ -78,7 +78,7 @@ def chat(monkeypatch):
         req = ChatRequest(messages=[{"role": "user", "content": question}], **request)
 
         async def events():
-            return [json.loads(e.removeprefix("data: ")) async for e in chat_stream(db, req, harness.SESSION_ID)]
+            return [json.loads(e.removeprefix("data: ")) async for e in chat_stream(db, req, harness.SESSION_ID, mail_since)]
 
         return asyncio.run(events())
 
@@ -356,6 +356,26 @@ def test_an_answer_without_a_source_says_so(chat):
         assert text(chat("When is my interview?", {"mode": mode}, claude=FakeClaude([not_found]))) == not_found
     for mode in ("find", "summarize", "chitchat"):
         assert text(chat("Acme", {"mode": mode}, claude=FakeClaude(["Item [1]."]))) == "Item [1]."
+
+
+@pytest.mark.parametrize(("mode", "nothing_there", "script"), [
+    ("find", True, []), ("answer", True, []), ("answer", False, ["I couldn't find that. The last email from them is about rent [1]."])])
+def test_during_a_long_sync_it_says_that_older_mail_is_missing(chat, monkeypatch, mode, nothing_there, script):
+    async def nothing(*_args, **_kwargs):
+        return {"results": [], "accounts": ["alex.rivera@example.com"]}
+
+    if nothing_there:
+        monkeypatch.setattr("search.semantic_search", nothing)
+    question, note = "When is my interview?", " I'm still getting your older mail, so try again in a few minutes."
+    usual = text(chat(question, {"mode": mode}, claude=FakeClaude(script)))
+    assert "couldn't find" in usual and note not in usual
+    events = chat(question, {"mode": mode}, claude=FakeClaude(script), mail_since=datetime.now(UTC) - timedelta(days=2))
+    assert text(events) == usual + note and events[-1]["type"] == "done"
+
+
+def test_an_answer_that_was_found_during_a_long_sync_has_no_note(chat):
+    found = ["Tuesday [1]."]
+    assert text(chat("When is my interview?", {"mode": "answer"}, claude=FakeClaude(found), mail_since=datetime.now(UTC))) == "Tuesday."
 
 
 # ── What Claude receives ──────────────────────────────────────────────────────

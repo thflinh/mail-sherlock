@@ -28,7 +28,7 @@ export default function Guide({ initials, emailCount, syncing, syncProblem, last
   const STEPS = [
     {
       title: "Your mail comes in by itself",
-      text: "Sherlock gets your last 14 days of mail, the newest first. You can start asking right away. After that, it checks for new mail every 10 minutes.",
+      text: "Sherlock gets your last 7 days of mail, the newest first. You can start asking right away. After that, it checks for new mail every 10 minutes.",
       picture: (
         <div className="db-guide-sync" role="status">
           <Postmark lines={[(lastSyncedAt ?? new Date()).toLocaleDateString("en-US", { weekday: "short" }), clock, half]} />

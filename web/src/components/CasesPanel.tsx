@@ -13,7 +13,7 @@ import SwipeRow, { RowButtons } from "./SwipeRow";
 const STAGES = [["applied", "Applied"], ["assessment", "Assessment"], ["interview", "Interview"], ["offer", "Offer"]] as const;
 const REASONS = [["rejected", "rejected"], ["withdrawn", "withdrawn"], ["accepted", "accepted"], ["no_answer", "no answer"], ["completed", "completed"]] as const;
 const FIRST_LINES = 4;
-const STORED = 14 * 24 * 60 * 60 * 1000; // how long the app has an email. After that, only Gmail does
+const STORED = 7 * 24 * 60 * 60 * 1000; // how long the app has an email. After that, only Gmail does
 const DRAFT_PROBLEMS: Record<CaseDraftProblem, string> = {
   nobody: "Only automatic addresses wrote to you about this, so there is nobody to ask.",
   reconnect: "The app can't open your Gmail anymore. Please reconnect it at the top.",

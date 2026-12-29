@@ -83,7 +83,7 @@ _CASES = f"""The app also follows the user's job applications. get_cases has all
 
 
 def _about_the_user(name: str, accounts: list[str], now: datetime, follow_up: bool, shown: list[int], open_number: int | None,
-                    days_ahead: int, discussed: int | None) -> str:
+                    days_ahead: int, discussed: int | None, mail_since: datetime | None) -> str:
     """`shown` are the numbers of the emails on the page. The same one can be there twice."""
     # Counting weekdays is where dates go wrong, so Claude can look them up.
     days = [now.date() + timedelta(days=i) for i in range(-WINDOW.days, days_ahead + 1)]
@@ -93,6 +93,9 @@ def _about_the_user(name: str, accounts: list[str], now: datetime, follow_up: bo
         f"{today_line(now.date())} It is {now:%H:%M} for the user.",
         f"Calendar: {', '.join(f'{d:%a} {d}' for d in days)}",
     ]
+    if mail_since:
+        lines.append(f"The app is still getting the user's older mail. All mail since {mail_since:%a %Y-%m-%d %H:%M} is there, but not all mail from "
+                     "before that. If the answer could be in older mail, or needs all of it, say that it's still coming in, and that they can ask again in a few minutes.")
     if follow_up:
         lines.append("Your earlier replies in this conversation came from look-ups too, but you can't see those anymore. "
                      "A new question needs as many look-ups as the first one did.")
@@ -121,7 +124,7 @@ async def count_question(db, account: str) -> bool:
 
 async def answer(
     db, session_id: str, messages: list[dict], utc_offset: int = 0, shown: list[str] | None = None, open_id: str | None = None,
-    action: bool = False, discussed: str | None = None, follows_cases: bool = False
+    action: bool = False, discussed: str | None = None, follows_cases: bool = False, mail_since: datetime | None = None
 ) -> AsyncGenerator[dict, None]:
     """Yield the reply to the last of `messages`, in the events the page gets.
 
@@ -134,7 +137,7 @@ async def answer(
     `shown` are the emails the page showed last, and `open_id` the one that is open. The first message is the user's.
     With `action`, the last message asks for something, and Claude also gets the tools that prepare it, and the user's style
     note if there is one. It can be about `discussed`, the one email the last reply was about. With `follows_cases`, it can
-    also look up the user's job applications.
+    also look up the user's job applications. During a long sync, only the mail since `mail_since` is all there.
     """
     if not _client:
         raise RuntimeError("ANTHROPIC_API_KEY is not set")
@@ -163,7 +166,7 @@ async def answer(
     about = _about_the_user(await gmail.user_name(db, session_id, accounts), accounts, datetime.now(UTC).astimezone(mail.user_time),
                             len(messages) > 1, [mail.ids.index(i) + 1 for i in shown], mail.ids.index(open_id) + 1 if open_id else None,
                             35 if action else 7,  # an event can be weeks away
-                            mail.ids.index(discussed) + 1 if discussed else None)
+                            mail.ids.index(discussed) + 1 if discussed else None, mail_since and mail_since.astimezone(mail.user_time))
     note = await style.saved_note(db, session_id) if action else ""
     look_ups = [limited(t) for t in (mail.list_emails, mail.search_emails, mail.read_emails, mail.read_conversation, mail.get_tasks,
                                      *([mail.get_cases] if follows_cases else []))]
