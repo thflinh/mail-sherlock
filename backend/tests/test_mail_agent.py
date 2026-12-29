@@ -94,6 +94,16 @@ def test_looks_things_up_and_answers_with_sources(ask):
     assert "eye-0" not in json.dumps(claude.calls[-1]), "Claude never gets an email's ID"
 
 
+def test_each_round_starts_with_what_the_one_before_sent(ask):
+    """Only then does the caching make it cheaper."""
+    claude = FakeClaude([use("search_emails", words="eye exam moved")], [use("read_conversation", number=1)], [text("It moved.")])
+    ask(claude)
+    assert len(claude.calls) == 3 and all(c["cache_control"] == {"type": "ephemeral"} for c in claude.calls)
+    for before, after in zip(claude.calls, claude.calls[1:]):
+        assert after["messages"][:len(before["messages"])] == before["messages"]
+        assert (after["system"], after["tools"]) == (before["system"], before["tools"])
+
+
 def test_a_list_comes_from_the_database_and_not_from_claude(ask):
     right = everyday.matching(QUESTIONS["today"]["match"], EMAILS)
     looks = FakeClaude([use("list_emails", **TODAY)], [text("You got 6 emails today.")])

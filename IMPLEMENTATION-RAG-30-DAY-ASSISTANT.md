@@ -266,7 +266,7 @@ Acceptance met: q11–q14 found; scope tests pass; comparison committed against 
 
 - [x] Compared no reranker, a local cross-encoder (`cross-encoder/ms-marco-MiniLM-L-6-v2`), and Claude. Claude stays.
 - [x] Claude is told which emails the user wrote ("From: you"). It couldn't answer "what did I tell Maya?" without knowing who "I" is.
-- [x] Claude sees the best 30 results instead of 15.
+- [x] Claude sees the best 30 results instead of 15. (15 again since 2026-12-29: the app now keeps 7 days of mail, and 30 cost twice the tokens. With 200 emails, 30 had the right one in 3 more of 417 searches, with 300 emails in 6, and with 460 in 11.)
 - [x] No Claude call when the best result leads by more than 0.4: about 1 question in 5.
 - [x] Diversity measured and left out.
 - [x] Live run of the finished app on all 140 questions: 132 passed (dev 70/74, heldout 62/66), MRR 0.962. It cost $0.09.

@@ -289,7 +289,7 @@ serves it, so one server is enough for both parts.
   1. Search. Every chunk gets two scores that are added up. Meaning compares
      vectors and finds emails that say the same in other words. Keywords (BM25)
      find names and order numbers, which vectors mix up.
-  2. Order. Claude puts the best 30 emails in order. This is skipped if one
+  2. Order. Claude puts the best 15 emails in order. This is skipped if one
      email is clearly ahead.
   3. Read. Up to 5 emails, together at most 12,000 characters, go to Claude.
   4. Answer. Claude puts an email's number after each fact. The app turns it

@@ -164,9 +164,9 @@ async def semantic_search(
             if sender_hint and _is_from(email, sender_hint):
                 score += _SENDER_BOOST
             email["score"], email["passage"] = round(score, 4), passage
-        # The reranker orders the best 30 by reading each one's best chunk. Among 461 test emails, the
-        # best 15 missed the right one for 4 of 122 questions, and the best 30 never did.
-        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:30]
+        # The reranker orders the best 15 by reading each one's best chunk. The best 30 cost twice as much
+        # and rarely help: with 200 test emails they had the right one in 3 more of 417 searches, with 300 in 6.
+        pre_results = sorted(candidates, key=lambda e: e["score"], reverse=True)[:15]
 
         same = next((e for e in pre_results if e["id"] == discussed), None)
         if same and same["score"] >= _STAY_SHARE * pre_results[0]["score"]:

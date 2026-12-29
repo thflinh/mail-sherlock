@@ -42,9 +42,11 @@ from mongomock_motor import AsyncMongoMockClient
 
 from evals import harness
 
-PRICES = {"claude-haiku-5-5": {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6}}  # dollars per token
-# What a call is about. Everything else in it is the model and its settings.
-_CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_tokens"}
+# Dollars per token. "input_tokens" leaves out what is saved for the next round of the agent, and what is read from there.
+PRICES = {"claude-haiku-5-5": {"input_tokens": 0.10e-6, "output_tokens": 0.50e-6,
+                               "cache_creation_input_tokens": 0.125e-6, "cache_read_input_tokens": 0.01e-6}}
+# What a call is about, and the caching, which only changes the price. Everything else in it is the model and its settings.
+_CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_tokens", "cache_control"}
 TRY = contextvars.ContextVar("try", default=1)  # which try the calls belong to, when each question is asked several times
 SPLITS = ("dev", "heldout", "fresh")
 REMINDERS = "reminders"
@@ -94,7 +96,7 @@ class SavedAnswers:
             if self.cost >= self.max_cost:
                 raise SystemExit(f"Stopped: this run has cost ${self.cost:.3f}. Run it again to go on, the answers so far are saved.")
             response, answer = await ask()
-            usage = {k: getattr(response.usage, k) for k in price}
+            usage = {k: getattr(response.usage, k, None) or 0 for k in price}
             self.cost += sum(usage[k] * price[k] for k in price)
             # The settings and the prompt are only for people who read the file. A prompt with whole emails in it stays out.
             self.saved[key] = {"call": key, "settings": settings, "prompt": prompt if len(prompt) <= LONGEST_PROMPT else _hash(prompt),
@@ -103,7 +105,7 @@ class SavedAnswers:
                 f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
         usage = self.saved[key]["usage"]
         self.used.append(usage)
-        self.price += sum(usage[k] * price[k] for k in price)
+        self.price += sum(usage.get(k, 0) * price[k] for k in price)  # answers from before the caching have fewer counts
         if settings not in self.settings:
             self.settings.append(settings)
         return self.saved[key]
@@ -381,8 +383,8 @@ def main() -> None:
             for r in cases:
                 if r["problems"]:
                     print(f"  {r['case']}", *(f"    {p}" for p in r["problems"]), sep="\n")
-    used = {k: sum(u[k] for u in claude.used) for k in ("input_tokens", "output_tokens")}
-    print(f"\n{len(claude.used)} answers, {used['input_tokens']} tokens in, {used['output_tokens']} out, "
+    tokens_out = sum(u["output_tokens"] for u in claude.used)
+    print(f"\n{len(claude.used)} answers, {sum(sum(u.values()) for u in claude.used) - tokens_out} tokens in, {tokens_out} out, "
           f"${claude.price:.4f} in total, ${claude.price / max(len(claude.used), 1):.5f} each. This run cost ${claude.cost:.4f}.")
     harness.save_result(args.out, start, vars(args), claude, summary=summary, conversations=conversations, reminders=reminders)
 

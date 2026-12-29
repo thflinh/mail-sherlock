@@ -191,11 +191,11 @@ def test_the_reranker_knows_which_emails_the_user_wrote(db, reranker):
     assert "From: you | Subject: Trip " in reranker[0] and "From: Maya Lin <maya@example.com> | " in reranker[0]
 
 
-def test_the_reranker_sees_30_candidates(db, reranker):
-    for n in range(35):
+def test_the_reranker_sees_15_candidates(db, reranker):
+    for n in range(20):
         store(db, f"trip-{n}", "Trip", f"The trip is on Friday, says number {n}.")
     search(db, "trip friday")
-    assert "ID 29: " in reranker[0] and "ID 30: " not in reranker[0]
+    assert "ID 14: " in reranker[0] and "ID 15: " not in reranker[0]
 
 
 def test_a_clear_winner_needs_no_reranker(reranker):

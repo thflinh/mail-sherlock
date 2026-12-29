@@ -177,6 +177,7 @@ async def answer(
         messages=messages,
         tools=[*look_ups, *(map(beta_async_tool, (mail.write_draft, mail.propose_event, mail.propose_done, mail.get_watches, mail.propose_watch, mail.propose_stop)) if action else [])],
         max_iterations=ROUNDS + 1,  # the last one is for the answer
+        cache_control={"type": "ephemeral"},  # each round sends everything before it again, and this makes that part cheaper
         thread=False,  # otherwise Anthropic keeps the conversation, emails included, for up to an hour
         stream=True,
     )

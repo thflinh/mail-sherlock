@@ -124,6 +124,14 @@ def test_a_model_without_a_price_is_never_asked(tmp_path):
     assert not real.calls
 
 
+def test_cached_tokens_count_with_their_own_price(tmp_path):
+    real = Claude()
+    real.usage = SimpleNamespace(input_tokens=0, output_tokens=0, cache_creation_input_tokens=1_000_000, cache_read_input_tokens=10_000_000)
+    saved = SavedAnswers(real, tmp_path / "answers.jsonl", max_cost=1)
+    asyncio.run(_ask(saved, "stream", CALL))
+    assert saved.cost == saved.price == pytest.approx(0.125 + 0.10)
+
+
 @pytest.mark.parametrize("path", OLD_FILES, ids=lambda p: p.stem)
 def test_the_answers_from_before_are_never_played(path):
     with pytest.raises(SystemExit, match=path.name):
