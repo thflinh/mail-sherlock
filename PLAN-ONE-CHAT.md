@@ -103,7 +103,7 @@ One commit each. Deploy steps 3 to 5 together, or the old chats are missing unti
    - **Done on the local database (2026-12-26), not on the server yet.** `migrate_accounts.py` had to run first. Before that, chats written with the last version before step 3 were moved with the real command in an empty MongoDB, and then opened in the new page. The dry run gives the same numbers as the real run, and a second run changes nothing.
      - The newest chat is the newest one with a question in it. Old versions also saved chats with only a greeting, and those would have won.
      - In a chat from before and after December 26, the messages without a time get the time of the next message that has one. With the time of the last save, they would come after it.
-     - The commands are in `DEPLOYMENT.md`, step 19. Until the script has run, old chats are stored but not shown.
+     - The commands are at the end of `DEPLOYMENT.md`. Until the script has run, old chats are stored but not shown.
 
 ## Decisions
 

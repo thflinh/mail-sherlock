@@ -122,38 +122,100 @@ jobs:
               print(f"  ✓ {f}")
           print("All files parse OK")
           EOF
-  deploy:
-    name: Deploy - AWS EC2
+
+  build-image:
+    name: Build - Docker image
     runs-on: ubuntu-latest
-    environment: ec2-production
     needs: [lint-backend, test-backend, typecheck-frontend, build-frontend, syntax-check-backend]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+      GHCR_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      # The last image is the cache, so the server only downloads the parts that changed.
+      - name: Build the image and store it on GitHub
+        run: |
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build \
+            --cache-from "$IMAGE:latest" \
+            --build-arg BUILDKIT_INLINE_CACHE=1 \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" .
+          docker push --all-tags "$IMAGE"
+
+  deploy:
+    name: Deploy - AWS Lightsail
+    runs-on: ubuntu-latest
+    environment: ec2-production
+    needs: build-image
+    permissions:
+      packages: read
+    # One release at a time.
+    concurrency: production
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.0.3
         env:
-          GH_PAT: ${{ secrets.GH_PAT }}
+          IMAGE: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
         with:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: GH_PAT
+          envs: IMAGE,GHCR_TOKEN,GHCR_USER
+          command_timeout: 20m
+          # These logs are public, so the script never prints the app's own logs.
           script: |
             set -e
-            cd mail-sherlock
-            git pull https://thflinh:$GH_PAT@github.com/thflinh/mail-sherlock.git main
-            docker build -t mail-sherlock .
-            docker stop mail-sherlock || true
-            docker rm mail-sherlock || true
-            docker run -d \
+            exists() { docker container inspect "$1" > /dev/null 2>&1; }
+            healthy() {  # The app answers, and it reaches the database.
+              for i in $(seq 1 18); do
+                sleep 10
+                curl -sf -o /dev/null http://localhost:8000/health && return 0
+                echo "Not ready yet ($i/18)"
+              done
+              return 1
+            }
+
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker pull -q "$IMAGE"
+            docker logout ghcr.io
+
+            # Keep the running version until the new one works. If there already is an old one,
+            # the last release was cut off, and the old one is the version that worked.
+            if exists mail-sherlock-old; then
+              docker rm -f mail-sherlock || true
+            elif exists mail-sherlock; then
+              docker stop mail-sherlock
+              docker rename mail-sherlock mail-sherlock-old
+            fi
+
+            if docker run -d \
               --name mail-sherlock \
               --restart unless-stopped \
-              --env-file backend/.env \
-              -p 8000:8000 \
-              mail-sherlock
-            for i in $(seq 1 12); do
-              sleep 10
-              curl -sf http://localhost:8000/ready && break
-              echo "Attempt $i/12 failed, retrying..."
-              if [ "$i" -eq 12 ]; then echo "App failed to start"; exit 1; fi
-            done
+              --env-file "$HOME/mail-sherlock/.env" \
+              -p 127.0.0.1:8000:8000 \
+              "$IMAGE" && healthy; then
+              echo "The new version is running."
+              docker rm -f mail-sherlock-old mail-sherlock-failed > /dev/null 2>&1 || true
+              docker image prune -af > /dev/null
+              exit 0
+            fi
+
+            echo "The new version didn't start. To see why, run on the server: docker logs mail-sherlock-failed"
+            docker rm -f mail-sherlock-failed > /dev/null 2>&1 || true
+            if exists mail-sherlock; then
+              docker stop mail-sherlock
+              docker rename mail-sherlock mail-sherlock-failed
+            fi
+            if exists mail-sherlock-old; then
+              docker rename mail-sherlock-old mail-sherlock
+              docker start mail-sherlock
+              if healthy; then echo "The previous version is running again."; else echo "The previous version doesn't work either."; fi
+            fi
+            exit 1

@@ -223,13 +223,13 @@ web/src/
 
 ## Running it on a server
 
-[DEPLOYMENT.md](DEPLOYMENT.md) goes through a setup with AWS EC2, nginx, Let's Encrypt, Cloudflare, and MongoDB Atlas. The main points:
+[DEPLOYMENT.md](DEPLOYMENT.md) goes through a setup with AWS Lightsail, nginx, Let's Encrypt, Cloudflare, and MongoDB Atlas. The main points:
 
 - Use at least 2 GB of memory. The vector model and PyTorch need about 800 MB.
 - Turn off response buffering in the proxy, as in [nginx.conf](nginx.conf), or replies arrive all at once.
 - Run one server process. It keeps track of running syncs in its own memory.
 - `GET /ready` says that the server is up. `GET /health` also checks the database.
-- Keep the Docker image private. It can contain your keys.
+- The Docker image has no keys in it. They are in a settings file on the server.
 
 While the Google project is in **Testing**, only the accounts under **Test users** can sign in. To open it to everyone, Google has to [verify the app](https://support.google.com/cloud/answer/9110914), because reading Gmail and saving drafts are restricted permissions.
 

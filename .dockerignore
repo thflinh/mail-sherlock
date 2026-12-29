@@ -1,0 +1,21 @@
+# Only what the app needs goes into the image. Keys never do: the server passes them in when the app starts.
+*
+!web
+!backend
+
+**/.env*
+**/*.pem
+backend/credentials.json
+backend/token.json
+
+**/node_modules
+**/.venv
+**/venv
+**/env
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+# Built again inside the image
+backend/static
+backend/evals
+backend/tests

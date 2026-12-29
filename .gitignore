@@ -27,7 +27,7 @@ docs/*
 .claude/
 skills-lock.json
 
-mail-sherlock.pem
+*.pem
 
 # The owner's review of real replies (backend/evals/review.py). It has text from real mail, so it never goes to GitHub.
 /review/

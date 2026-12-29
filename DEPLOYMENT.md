@@ -2,7 +2,7 @@
 
 Production: **https://mailsherlock.space**
 
-## Architecture
+## How it runs
 
 ```
               Browser
@@ -11,136 +11,103 @@ Production: **https://mailsherlock.space**
               Cloudflare (proxy, SSL mode: Full (strict))
                  │ HTTPS
                  ▼
-              AWS EC2 (t3.small, Ubuntu 24.04, Elastic IP)
+              AWS Lightsail (2 GB, Ubuntu 24.04, static IP)
               ┌─────────────────────────────┐
               │  nginx (port 80/443)        │  ← Let's Encrypt cert (certbot)
               │    ↓                        │
-              │  Docker: FastAPI Backend    │  ← port 8000
-              │  + serves React SPA         │  ← Vite builds to backend/static/
+              │  Docker: FastAPI backend    │  ← port 8000, only reachable from the server itself
+              │  + serves the React page    │
               └────────┬────────────────────┘
                        │
-              MongoDB Atlas   +   Anthropic Claude AI
+              MongoDB Atlas   +   Anthropic Claude
 ```
 
----
+GitHub builds the app on every push to `main`, and the server downloads and starts it. The code is never copied to the server or built there. [CICD.md](CICD.md) describes this part.
 
-## Instance Recommendation
+**Cost:** $12 a month for the server, with the address and a 60 GB disk included. The Atlas database is free. Claude is paid by use.
 
-| Instance | RAM | vCPU | Cost | Notes |
-|---|---|---|---|---|
-| t2.micro | 1 GB | 1 | Free (12 mo) | Risky — torch may OOM |
-| **t3.small** | **2 GB** | **2** | **~$15/mo** | **Recommended** |
-| t3.medium | 4 GB | 2 | ~$30/mo | Comfortable headroom |
-
-Use **t3.small** minimum. `torch` + `sentence-transformers` alone consume ~800 MB at runtime.
+**Size:** 2 GB of memory is the minimum, because the search model and PyTorch need about 800 MB. The app also has to run as one process that is always on, since it checks for new mail every 10 minutes.
 
 ---
 
-## Pre-Deploy Checklist
+## Set up a new server
 
-### 1. Dockerfile builds the frontend ✓ Done
-
-The `Dockerfile` has a Node stage that builds `web/` into `backend/static/`, then copies it into the Python image.
-
-### 2. Fix hardcoded MongoDB URI ✓ Done
-
-`backend/db.py` hardcoded fallback has been removed. `MONGODB_URI` must be set via env var.
-
-### 3. CORS ✓ Done
-
-`allow_origins=["*"]` — no changes needed.
-
----
-
-## Step-by-Step: Deploy to AWS EC2
-
-Commands on your PC are for **Git Bash** on Windows. Use forward slashes (`~/.ssh/mail-sherlock.pem`) — backslashes get eaten.
-
-Check the prompt before running anything:
+Commands on your PC are for **Git Bash** on Windows. Check the prompt before you run anything:
 - `<you>@<pc> MINGW64` → your PC
 - `ubuntu@ip-...` → the server
 
-### Step 1 — Launch the instance (AWS console)
+`<STATIC-IP>` is the server's fixed public address from Step 2. `<KEY>` is the name of your key file.
 
-1. Pick a region (top-right of the console).
-2. EC2 → **Launch instance**:
-   - **Name**: `mail-sherlock`
-   - **AMI**: **Ubuntu Server 24.04 LTS (HVM), SSD Volume Type**, architecture **64-bit (x86)**. Not the Ubuntu Pro, SQL Server, or Deep Learning images.
-   - **Instance type**: `t3.small`. Double-check it — the default is `t3.micro` (1 GB), which runs out of memory.
-   - **Key pair**: create new → RSA → `.pem`. Save it as `~/.ssh/mail-sherlock.pem`, never inside the repo. It can't be re-downloaded.
-   - **Storage**: 30 GiB gp3 (Docker images + build cache need the room).
+### Step 1: Create the server (Lightsail)
 
-### Step 2 — Security group
+[lightsail.aws.amazon.com](https://lightsail.aws.amazon.com) → **Create instance**:
+- **Region:** the same one as the database, or close to it
+- **Image:** Linux operating system → **Ubuntu 24.04 LTS**
+- **Plan:** General purpose, Dual-stack, **2 GB ($12)**. The smaller plans run out of memory.
+- **Name:** `mail-sherlock`. You can't change it later.
+- **Advanced settings → SSH key:** create a new one and save it in `~/.ssh/`, never in the project folder.
 
-In **Network settings → Edit**, create a security group with:
+Leave automatic snapshots off. They cost extra, and all user data is in Atlas.
 
-| Type | Port | Source | Purpose |
-|---|---|---|---|
-| SSH | 22 | 0.0.0.0/0 | SSH. Must be open to anywhere: the GitHub Actions deploy job connects from changing IPs. Login is key-only. |
-| HTTP | 80 | 0.0.0.0/0 | Web traffic + certbot challenge |
-| HTTPS | 443 | 0.0.0.0/0 | HTTPS traffic |
+### Step 2: Fixed address and firewall (Lightsail)
 
-Port 8000 stays closed — nginx proxies to it locally.
+On the server's **Networking** tab:
+1. **Attach static IP.** It's free while it is attached. Use the **public** address, not the private one that starts with `172.`.
+2. The firewall needs these rules:
 
-### Step 3 — Attach an Elastic IP
+| Application | Port | Why |
+|---|---|---|
+| SSH | 22 | Open to everyone, because GitHub connects from changing addresses. Only the key can log in. |
+| HTTP | 80 | Needed for the certificate |
+| HTTPS | 443 | The site. Add this rule yourself. |
 
-EC2 → **Elastic IPs** → **Allocate Elastic IP address** → **Actions → Associate** → Instance: `mail-sherlock`. Leave **Private IP address** blank and **Reassociation** unchecked.
-
-A fixed IP means the DNS record, Atlas allowlist, and GitHub secret survive instance stop/start. It's written as `<ELASTIC-IP>` below.
-
-> Wrong instance type? **Instance state → Stop** → **Actions → Instance settings → Change instance type** → **Start**. Disk and Elastic IP are kept.
-
-### Step 4 — SSH in (Git Bash, your PC)
+### Step 3: Install the software (server)
 
 ```bash
-chmod 400 ~/.ssh/mail-sherlock.pem
-ssh -i ~/.ssh/mail-sherlock.pem ubuntu@<ELASTIC-IP>
+ssh -i ~/.ssh/<KEY> ubuntu@<STATIC-IP>
 ```
 
-On the server, confirm the size:
-```bash
-free -h    # Mem total ≈ 1.9Gi on t3.small (≈ 911Mi means t3.micro)
-```
-
-### Step 5 — Add 2 GB swap (server)
-
-Safety margin so the torch install and model load don't OOM.
-
+Add 2 GB of swap, in case memory runs short:
 ```bash
 sudo fallocate -l 2G /swapfile
 sudo chmod 600 /swapfile
 sudo mkswap /swapfile
 sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-free -h    # Swap: 2.0Gi
 ```
 
-### Step 6 — Install Docker, nginx, certbot (server)
-
+Install Docker, nginx, and certbot, then restart:
 ```bash
 sudo apt update && sudo DEBIAN_FRONTEND=noninteractive apt upgrade -y
-sudo apt install -y docker.io git nginx certbot python3-certbot-nginx
+sudo apt install -y docker.io nginx certbot python3-certbot-nginx
 sudo systemctl enable --now docker
 sudo usermod -aG docker ubuntu
 sudo reboot
 ```
 
-Wait ~30 s, SSH in again (Step 4), then:
+Wait about 30 seconds, log in again, and check:
 ```bash
-docker ps    # empty table, no "permission denied"
+docker ps    # an empty table, no "permission denied"
+free -h      # Swap: 2.0Gi
 ```
 
-### Step 7 — Clone the repo (server)
+### Step 4: Database (MongoDB Atlas)
+
+1. Create a free cluster (**M0**) on AWS, in the server's region.
+2. Create a database user with read and write access. Use a long password with only letters and numbers, because symbols can break the connection link.
+3. **Network Access → Add IP Address** → `<STATIC-IP>`. Leave the temporary switch off, and don't allow `0.0.0.0/0`.
+4. **Connect → Drivers** → copy the link that starts with `mongodb+srv://`, and put the password in it.
+
+Atlas pauses a free cluster after 30 days without connections. **Resume** wakes it up.
+
+### Step 5: Settings file (server)
 
 ```bash
-cd ~ && git clone https://github.com/thflinh/mail-sherlock.git
+mkdir -p ~/mail-sherlock
+touch ~/mail-sherlock/.env
+chmod 600 ~/mail-sherlock/.env
+nano ~/mail-sherlock/.env
 ```
-
-It must live at `~/mail-sherlock` — the CI deploy job runs `cd mail-sherlock`.
-
-### Step 8 — Create `backend/.env` (server)
-
-`backend/.env` is gitignored, so it has to be created on the server:
 
 ```env
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
@@ -151,195 +118,135 @@ GOOGLE_CREDENTIALS_JSON={"web":{...}}
 BACKEND_URL=https://mailsherlock.space
 ```
 
-- **No quotes around values.** `docker run --env-file` passes quotes through literally.
-- **`BACKEND_URL`** must be the public HTTPS domain. The OAuth redirect is built as `BACKEND_URL + /auth/callback`, and `https://` makes the sign-in cookies `Secure`.
-- **`MONGODB_URI`**: Atlas → **Database → Clusters → Connect → Drivers** → copy the `mongodb+srv://` string. Replace `<db_password>` with the *database user's* password (reset it under **Security → Database Access**). URL-encode special characters, or use a letters-and-numbers password.
-- **`GOOGLE_CREDENTIALS_JSON`**: the whole OAuth client JSON on one line.
+- **No quotes around the values.** Docker would pass them on as part of the value.
+- **`BACKEND_URL`** has to be the public HTTPS address. Google sends users back to `BACKEND_URL` + `/auth/callback`, and `https://` makes the sign-in cookies `Secure`.
+- **`GOOGLE_CREDENTIALS_JSON`** is the whole OAuth client file on one line.
+- Leave `ALLOW_SEED` out. It's only for local tests.
 
-Either paste it in with `nano ~/mail-sherlock/backend/.env`, or prepare the file on your PC (outside the repo) and upload it:
-
-```bash
-# Git Bash, your PC
-scp -i ~/.ssh/mail-sherlock.pem path/to/prod.env ubuntu@<ELASTIC-IP>:~/mail-sherlock/backend/.env
-```
-
-Verify on the server:
+Check it, without showing the values:
 ```bash
 cd ~/mail-sherlock
-sed -i 's/\r$//' backend/.env      # strip Windows line endings
-chmod 600 backend/.env
-cut -d= -f1 backend/.env           # expect the 6 names above
-grep -cE '=["'\'']' backend/.env    # expect 0 (no quoted values)
-grep '^GOOGLE_CREDENTIALS_JSON=' backend/.env | cut -d= -f2- | python3 -m json.tool > /dev/null && echo JSON OK
+sed -i 's/\r$//' .env          # remove Windows line endings
+cut -d= -f1 .env               # the 6 names above
+grep -cE '=["'\'']' .env        # 0 (no quoted values)
+grep '^GOOGLE_CREDENTIALS_JSON=' .env | cut -d= -f2- | python3 -m json.tool > /dev/null && echo JSON OK
 ```
 
-### Step 9 — MongoDB Atlas network access
+### Step 6: nginx
 
-Atlas → **Network Access** → **Add IP Address** → `<ELASTIC-IP>/32`. If the cluster shows **Paused**, click **Resume**.
-
-Do this before Step 10, or the container can't reach the database.
-
-### Step 10 — Build and run (server)
-
+From the project folder on your PC. [nginx.conf](nginx.conf) turns off buffering, so replies appear while they are written:
 ```bash
-tmux                               # keeps the build alive if SSH drops; reattach with: tmux attach
-cd ~/mail-sherlock
-docker build -t mail-sherlock .    # ~10 min the first time
-docker run -d \
-  --name mail-sherlock \
-  --restart unless-stopped \
-  --env-file backend/.env \
-  -p 8000:8000 \
-  mail-sherlock
-docker logs -f mail-sherlock       # wait for "Uvicorn running on http://0.0.0.0:8000", then Ctrl+C
-curl -i http://localhost:8000/ready    # expect 200
+scp -i ~/.ssh/<KEY> nginx.conf ubuntu@<STATIC-IP>:/tmp/mail-sherlock.conf
 ```
 
-### Step 11 — nginx reverse proxy (server)
-
-Use the repo's `nginx.conf` (disables buffering for SSE streaming, 120 s timeouts for Claude calls):
-
+On the server:
 ```bash
-sudo cp ~/mail-sherlock/nginx.conf /etc/nginx/sites-available/mail-sherlock
-sudo sed -i 's/server_name _;/server_name mailsherlock.space;/' /etc/nginx/sites-available/mail-sherlock
+sudo sed 's/server_name _;/server_name mailsherlock.space;/' /tmp/mail-sherlock.conf | sudo tee /etc/nginx/sites-available/mail-sherlock > /dev/null
 sudo ln -s /etc/nginx/sites-available/mail-sherlock /etc/nginx/sites-enabled/
 sudo rm /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
-curl -i -H "Host: mailsherlock.space" http://localhost/ready    # expect 200
 ```
 
-### Step 12 — Point Cloudflare DNS at the server (DNS only for now)
+### Step 7: Point the domain at the server (Cloudflare)
 
-Cloudflare → `mailsherlock.space` → **DNS → Records**:
-- **A** record `mailsherlock.space` → `<ELASTIC-IP>`, Proxy status **DNS only (grey cloud)**.
-- Delete any other A/AAAA records for the root domain.
+`mailsherlock.space` → **DNS → Records**:
+- **A** record `mailsherlock.space` → `<STATIC-IP>`, with the proxy off (**DNS only**, grey cloud).
+- Delete all other A and AAAA records for the main domain.
 
-It must be grey for now: with the orange cloud on, Cloudflare redirects HTTP → HTTPS before the request reaches the server, and certbot's check fails.
+It has to be grey for now. With the orange cloud, Cloudflare sends HTTP visitors to HTTPS before they reach the server, and the certificate check in the next step fails.
 
-Verify from your PC:
+Check from your PC:
 ```bash
-nslookup mailsherlock.space 1.1.1.1     # expect only <ELASTIC-IP>; 104.21.x / 172.67.x means still proxied
-curl -i http://mailsherlock.space/ready # expect 200 with "Server: nginx"
+nslookup mailsherlock.space 1.1.1.1    # only <STATIC-IP>; 104.21.x or 172.67.x means the proxy is still on
+curl -I http://mailsherlock.space      # "Server: nginx"; 502 is right until the app runs
 ```
 
-### Step 13 — HTTPS certificate (server)
+### Step 8: HTTPS certificate (server)
 
 ```bash
 sudo certbot --nginx -d mailsherlock.space --redirect --agree-tos --register-unsafely-without-email -n
-sudo certbot renew --dry-run    # expect "all simulated renewals succeeded"
+sudo certbot renew --dry-run    # "all simulated renewals succeeded"
 ```
 
-Certbot renews automatically. The email is optional (Let's Encrypt no longer sends expiry emails). If you pass `-m`, it must be on a real domain — `example.com` is rejected.
+It renews by itself.
 
-### Step 14 — Turn the Cloudflare proxy back on
+### Step 9: Turn the Cloudflare proxy on
 
-1. **SSL/TLS → Overview** → encryption mode **Full (strict)**.
-2. **DNS** → the A record → **Proxied (orange cloud)**.
+1. **SSL/TLS → Overview** → **Full (strict)**.
+2. **DNS** → the A record → **Proxied** (orange cloud).
 
-```bash
-curl -i https://mailsherlock.space/ready    # expect HTTP/2 200
-```
+### Step 10: Google sign-in
 
-### Step 15 — Google OAuth redirect URI
-
-Google Cloud Console → **APIs & Services → Credentials** → your OAuth client → **Authorized redirect URIs** must include:
+Google Cloud Console → **APIs & Services → Credentials** → your OAuth client → **Authorized redirect URIs** needs:
 ```
 https://mailsherlock.space/auth/callback
 ```
-Keep `http://localhost:8000/auth/callback` for local dev.
+Keep `http://localhost:8000/auth/callback` for your PC. Only the people under [Test users](#step-3-add-test-users) can sign in.
 
-### Step 16 — GitHub Actions deploy secrets (Git Bash, your PC)
+### Step 11: Let GitHub deploy
 
-Run from the repo folder. Setting secrets needs admin access on the repo.
+Sign in to GitHub as the repo's owner. Open **Settings → Environments → ec2-production** and set these secrets. The names are from the first server, which was on EC2:
 
-```bash
-gh secret set EC2_HOST    --env ec2-production --repo thflinh/mail-sherlock --body <ELASTIC-IP>
-gh secret set EC2_SSH_KEY --env ec2-production --repo thflinh/mail-sherlock < ~/.ssh/mail-sherlock.pem
-gh secret set EC2_USER    --env ec2-production --repo thflinh/mail-sherlock --body ubuntu
-```
+| Secret | Value |
+|---|---|
+| `EC2_HOST` | `<STATIC-IP>` |
+| `EC2_USER` | `ubuntu` |
+| `EC2_SSH_KEY` | everything in the key file, with the `BEGIN` and `END` lines |
 
-`GH_PAT` (used by the deploy job's `git pull`) expires. If a deploy fails on `git pull` with an auth error, create a new token and update that secret.
+### Step 12: First release
 
-### Step 17 — Test the deploy
+Push to `main`, or run the last run again under **Actions**. Then check:
 
-- [ ] `https://mailsherlock.space/ready` returns 200
-- [ ] `https://mailsherlock.space` loads the app
-- [ ] Connect Gmail → Google login → back to the app (`redirect_uri_mismatch` → see Step 15)
-- [ ] Emails sync correctly
-- [ ] AI query returns results
+- [ ] `https://mailsherlock.space/health` says `"database":"up"`
+- [ ] `https://mailsherlock.space` shows the page
+- [ ] You can connect Gmail, and your mail appears
+- [ ] A question gets an answer
 
-### Step 18 — Move old accounts (once, only if the database was used before December 24, 2026)
+### Step 13: Get an email when the site goes down
 
-Users used to be browsers, and now they are Google accounts. This moves stored chats, events, and mail to the right account, and **permanently deletes** what it can't match. Start with the dry run, which only counts:
-
-```bash
-docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts --dry-run
-docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts
-```
-
-Everyone has to sign in with Google again after this update. The order doesn't matter: people who sign in before you run it get their old data added.
-
-### Step 19 — Keep everyone's newest chat (once, only if the database was used before December 26, 2026)
-
-Users used to have up to 20 chats, and now they have one. Until this has run, old chats are stored but not shown. It moves the last 14 days of each user's newest chat, and **permanently deletes** all other chats. If Step 18 applies too, do that first. Start with the dry run, which only counts:
-
-```bash
-docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat --dry-run
-docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat
-```
+Let a free uptime service, like UptimeRobot, open `https://mailsherlock.space/health` every few minutes and email you when it fails. This address also checks the database.
 
 ---
 
-## Updating the App
+## Changing things later
 
-### Automatic (default)
-
-Every push or merge to `main` runs `.github/workflows/ci.yml`. If lint, typecheck, frontend build, and syntax check pass, the `deploy` job SSHes into `EC2_HOST` and runs `git pull` → `docker build` → replaces the container → polls `/ready` for up to 2 minutes.
-
-Watch a run:
-```bash
-gh run watch --repo thflinh/mail-sherlock
-```
-
-- **Downtime:** ~1–2 min per deploy. The old container stops before the new one is ready.
-- **Only code deploys.** `backend/.env` and the nginx config on the server are edited by hand:
-  - After editing `backend/.env`, recreate the container (stop, rm, run — see Manual below). `docker restart` does **not** re-read `--env-file`.
-  - After editing nginx config: `sudo nginx -t && sudo systemctl reload nginx`.
-- **Disk:** each build leaves the previous image behind as `<none>`. Usually tens of MB; ~2–3 GB when `requirements.txt` changes (new torch layer). Free it with `docker image prune -f`, check with `df -h /`.
-
-### Manual (if CI is broken)
-
-```bash
-ssh -i ~/.ssh/mail-sherlock.pem ubuntu@<ELASTIC-IP>
-cd ~/mail-sherlock
-git pull
-docker build -t mail-sherlock .
-docker stop mail-sherlock && docker rm mail-sherlock
-docker run -d \
-  --name mail-sherlock \
-  --restart unless-stopped \
-  --env-file backend/.env \
-  -p 8000:8000 \
-  mail-sherlock
-docker image prune -f
-```
-
-> See `CICD.md` for how the GitHub Actions pipeline is set up.
+- **New version:** push to `main`. The site is away for about a minute while the new version starts. If it doesn't start, the previous version comes back. See [CICD.md](CICD.md).
+- **Settings file:** edit `~/mail-sherlock/.env` on the server, then run the last **Deploy** job again under **Actions**. `docker restart` is not enough, because it keeps the old settings.
+- **nginx:** edit `/etc/nginx/sites-available/mail-sherlock`, then `sudo nginx -t && sudo systemctl reload nginx`.
+- **Logs:** `docker logs --tail 100 mail-sherlock`. They can have text from real mail, so don't share them.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Cause | Fix |
+| Problem | Cause | Fix |
 |---|---|---|
-| `Identity file /c/Users/<you>.sshmail-sherlock.pem not accessible` | Backslashes in Git Bash | Use `~/.ssh/mail-sherlock.pem` |
-| `docker ps` → `npipe:////./pipe/dockerDesktopLinuxEngine` | Ran on your PC, not the server | SSH in first; prompt must be `ubuntu@...` |
-| `free -h` shows ~911Mi | Instance is `t3.micro` | Change instance type (note under Step 3) |
-| `curl http://mailsherlock.space/...` → `301` with `Server: cloudflare` | Cloudflare proxy still on | Step 12: grey cloud |
-| Cloudflare error 522 | Origin unreachable | Instance running? A record = Elastic IP? Ports 80/443 open? |
-| certbot: "invalid email address" | Placeholder email | Use `--register-unsafely-without-email` |
-| Container logs show MongoDB timeout | Atlas allowlist missing or cluster paused | Step 9 |
-| Google `redirect_uri_mismatch` | Redirect URI missing or wrong `BACKEND_URL` | Steps 15 and 8 |
+| Cloudflare error 522 | The server can't be reached | Is it running? Is the A record the static IP? Are ports 80 and 443 open? |
+| Error 502 | nginx runs, but the app doesn't | `docker ps -a`, then `docker logs --tail 100 mail-sherlock` |
+| The deploy job says `i/o timeout` | GitHub can't reach the server | Check `EC2_HOST` and port 22 |
+| The deploy job says "The new version didn't start" | See the log | `docker logs mail-sherlock-failed` on the server |
+| The log has a MongoDB timeout | Atlas blocks the server, or the cluster is paused | Step 4 |
+| Google says `redirect_uri_mismatch` | The address is missing, or `BACKEND_URL` is wrong | Steps 10 and 5 |
+| `curl http://mailsherlock.space` shows `Server: cloudflare` | The Cloudflare proxy is still on | Step 7 |
+| `docker ps` says `dockerDesktopLinuxEngine` | You ran it on your PC | Log in to the server first |
+
+---
+
+## Databases used before December 26, 2026
+
+Skip this with a new database. Both scripts **permanently delete** what they can't match, so start with the dry run, which only counts.
+
+**Used before December 24:** users were browsers then, and now they are Google accounts. This moves chats, events, and mail to the right account. Everyone has to sign in with Google again.
+```bash
+docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts --dry-run
+docker exec -w /app/backend mail-sherlock python -m scripts.migrate_accounts
+```
+
+**Used before December 26:** users had up to 20 chats, and now they have one. This keeps the last 14 days of each user's newest chat and deletes the others. Run it second.
+```bash
+docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat --dry-run
+docker exec -w /app/backend mail-sherlock python -m scripts.keep_newest_chat
+```
 
 ---
 
@@ -388,7 +295,7 @@ These users can log in with no warning. Anyone not on the list gets:
 1. In Google Cloud Console → **Credentials** → click your OAuth client
 2. Click **Download JSON**
 3. Open the file and copy the entire contents
-4. Add to `backend/.env` on the EC2 server:
+4. Add to `~/mail-sherlock/.env` on the server:
    - Key: `GOOGLE_CREDENTIALS_JSON`
    - Value: paste the full JSON on one line
 
