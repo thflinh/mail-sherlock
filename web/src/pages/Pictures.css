@@ -14,7 +14,6 @@
 
 .ls-rows { display: flex; flex-direction: column; gap: 10px; color: var(--ink); }
 .ls-rows.waiting { color: var(--primary); }
-.ls-rows .db-today-body > .db-today-more { margin-right: 0; } /* no × beside it here */
 .ls-rows .db-today-main, .ls-calendar .db-today-main { cursor: default; }
 
 .ls-calendar { display: flex; flex-direction: column; gap: 14px; }

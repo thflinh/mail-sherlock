@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   addCase, answerQuestion, changeCase, deleteCase, getCases, writeCaseDraft,
   type Case, type CaseDraft, type CaseDraftProblem, type CaseLine, type CaseList, type CaseNews, type CaseQuestion,
@@ -8,13 +8,11 @@ import { formatDay, nameOfDay, toLocalDateStr } from "../dates";
 import type { Saved } from "../prepared";
 import Draft from "./Draft";
 import Postmark from "./Postmark";
-import { Tick } from "./Reply";
+import SwipeRow, { RowButtons } from "./SwipeRow";
 
 const STAGES = [["applied", "Applied"], ["assessment", "Assessment"], ["interview", "Interview"], ["offer", "Offer"]] as const;
 const REASONS = [["rejected", "rejected"], ["withdrawn", "withdrawn"], ["accepted", "accepted"], ["no_answer", "no answer"], ["completed", "completed"]] as const;
 const FIRST_LINES = 4;
-const SWIPE_STARTS = 12; // pixels. Less is a tap that wasn't quite still
-const SWIPE_COUNTS = 90; // and from here on, letting go does it
 const STORED = 14 * 24 * 60 * 60 * 1000; // how long the app has an email. After that, only Gmail does
 const DRAFT_PROBLEMS: Record<CaseDraftProblem, string> = {
   nobody: "Only automatic addresses wrote to you about this, so there is nobody to ask.",
@@ -108,39 +106,13 @@ function Quiet({ item, saved, save }: { item: Case; saved: Saved; save: (change:
   );
 }
 
-const Bin = () => <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 5.5h13M8 5.2V3.5h4v1.7M5.2 5.5l.7 11h8.2l.7-11M8.4 8.7v4.8M11.6 8.7v4.8" /></svg>;
-
-/** On a phone, a case follows the finger to the left or right. Up and down still scrolls, see `touch-action` in the CSS. */
-function useSwipe(onRight: () => void, onLeft: () => void) {
-  const [by, setBy] = useState(0);
-  const from = useRef<number | null>(null);
-  const far = (e: PointerEvent) => {
-    const x = e.clientX - from.current!;
-    return Math.sign(x) * Math.max(Math.abs(x) - SWIPE_STARTS, 0);
-  };
-  return {
-    by,
-    onPointerDown(e: PointerEvent) { if (e.pointerType === "touch" && e.isPrimary) from.current = e.clientX; },
-    onPointerMove(e: PointerEvent) { if (e.isPrimary && from.current !== null) setBy(far(e)); },
-    onPointerCancel() { from.current = null; setBy(0); },
-    onPointerUp(e: PointerEvent) {
-      if (!e.isPrimary || from.current === null) return;
-      const moved = far(e);
-      from.current = null;
-      if (moved >= SWIPE_COUNTS) onRight();
-      if (moved <= -SWIPE_COUNTS) onLeft();
-      setBy(0);
-    },
-  };
-}
-
 function CaseCard({ item, saved, save, ...email }: { item: Case; saved: Saved; save: (change: () => Promise<unknown>) => Promise<boolean> } & OpenEmail) {
   const [showAll, setShowAll] = useState(false);
   const { next } = item;
   const lines = showAll ? item.lines : item.lines.slice(0, FIRST_LINES);
   const hidden = item.lines.length - lines.length;
   const isClosed = item.stage === "closed";
-  const { by, ...swipe } = useSwipe(complete, remove);
+  const actions = { name: nameOf(item), isDone: isClosed, onDone: complete, onDelete: remove };
 
   function complete() {
     save(() => changeCase(item.id, { stage: isClosed ? "open" : "completed" }));
@@ -151,19 +123,11 @@ function CaseCard({ item, saved, save, ...email }: { item: Case; saved: Saved; s
   }
 
   return (
-    <div className={`db-case-row${by ? " moving" : ""}`} {...swipe}>
-      {by !== 0 && (
-        <div className={`db-case-under ${by > 0 ? "complete" : "delete"}${Math.abs(by) >= SWIPE_COUNTS ? " far" : ""}`} aria-hidden="true">
-          {by > 0 ? <><Tick />{isClosed ? "Open again" : "Completed"}</> : <>Delete<Bin /></>}
-        </div>
-      )}
-      <article id={`case-${item.id}`} className={`db-watch db-case${isClosed ? " ended" : ""}`} style={{ translate: by ? `${by}px` : undefined }} aria-label={`Case: ${nameOf(item)}`} tabIndex={-1}>
+    <SwipeRow actions={actions}>
+      <article id={`case-${item.id}`} className={`db-watch db-case${isClosed ? " ended" : ""}`} aria-label={`Case: ${nameOf(item)}`} tabIndex={-1}>
         <div className="db-watch-top">
           <strong>{item.company}{item.role && <small>{item.role}</small>}</strong>
-          <div className="db-case-actions">
-            <input type="checkbox" checked={isClosed} onChange={complete} aria-label={`Completed: ${nameOf(item)}`} title={isClosed ? "Open again" : "Mark as completed"} />
-            <button type="button" onClick={remove} aria-label={`Delete: ${nameOf(item)}`} title="Delete"><Bin /></button>
-          </div>
+          <RowButtons {...actions} />
           <span className="db-today-when">{stageName(item)}</span>
         </div>
         {next && <p className="next">Next: <b>{next.what}</b>{next.due && ` · ${formatDay(next.due, next.time)}`}</p>}
@@ -188,7 +152,7 @@ function CaseCard({ item, saved, save, ...email }: { item: Case; saved: Saved; s
         </ol>
         {item.lines.length === 0 && <p>Nothing here yet. News from your mail will be listed here.</p>}
       </article>
-    </div>
+    </SwipeRow>
   );
 }
 
@@ -300,7 +264,7 @@ export default function CasesPanel({ syncing, lastSyncedAt, saved, account, open
               <button type="submit">Add</button>
             </form>
           )}
-          {cases.length > 0 && <p className="db-case-swipe">Swipe a case right when it's completed, or left to delete it.</p>}
+          {cases.length > 0 && <p className="db-swipe-hint">Swipe a case right when it's completed, or left to delete it.</p>}
           {open.map(card)}
           {open.length === 0 && <p className="db-case-none">{syncing && unchecked > 0 ? "Sherlock is still reading your mail." : "None yet. When a company confirms your application or invites you, it is listed here."}</p>}
         </section>

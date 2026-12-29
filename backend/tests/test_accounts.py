@@ -115,6 +115,16 @@ def test_an_event_from_an_email_can_only_be_deleted_by_its_owner(db, sign_in):
     assert alice.get("/events").json()["events"] == []
 
 
+def test_an_event_can_be_ticked_and_unticked_by_its_owner(db, sign_in):
+    alice, bob = sign_in(ALICE), sign_in(BOB)
+    event = alice.post("/events", json={"title": "Doctor visit", "date": "2026-12-24"}).json()["event"]
+    for done in (True, False):
+        assert alice.put(f"/events/{event['id']}/done", json={"done": done}).json() == {"ok": True}
+        assert bob.put(f"/events/{event['id']}/done", json={"done": not done}).status_code == 404
+        [saved] = alice.get("/events").json()["events"]
+        assert saved == {**event, "done": done}
+
+
 def test_sessions_expire(sign_in, monkeypatch):
     # No indexes here, because MongoDB can take a minute to delete an expired session.
     db = AsyncMongoMockClient()["test"]
@@ -139,6 +149,7 @@ def test_an_owner_id_is_not_a_way_in(db, sign_in):
 @pytest.mark.parametrize(("method", "path", "body"), [
     ("GET", "/events", None),
     ("POST", "/events", {"title": "x", "date": "2026-12-24"}),
+    ("PUT", "/events/1/done", {"done": True}),
     ("DELETE", "/events/1", None),
     ("GET", "/tasks", None),
     ("PUT", "/tasks/setting", {"on": True}),

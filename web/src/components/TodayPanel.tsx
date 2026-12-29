@@ -4,6 +4,7 @@ import { getTasks, setTaskFinding, setTaskStatus, type Task, type TaskStatus } f
 import { addressOf, findEvent, googleLink, type Dated } from "../calendar";
 import { formatDay, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
+import SwipeRow, { RowButtons } from "./SwipeRow";
 
 type Row = Task & { status: TaskStatus };
 
@@ -73,6 +74,13 @@ function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean;
     </>
   );
 }
+
+const AppointmentIcon = () => (
+  <svg viewBox="0 0 14 14" fill="none" role="img" aria-label="Appointment">
+    <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
+    <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+  </svg>
+);
 
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
 export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail, onOpenCase }: {
@@ -175,6 +183,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
       )}
       {on && unchecked === 0 && visible.length === 0 && !problem && <div className="db-today-empty"><Postmark lines={stampOf("Today")} />Nothing to do</div>}
 
+      {visible.length > 0 && <p className="db-swipe-hint">Swipe right when it's completed, or left to delete it.</p>}
       {GROUPS.map((group) => {
         const inGroup = visible.filter((r) => groupOf(r) === group);
         return inGroup.length > 0 && (
@@ -184,59 +193,42 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
               <h2>{group}</h2>
               <span className="db-waves" />
             </div>
-            {inGroup.map((r) => (
-              <div key={r.id} className={`db-today-item${r.status === "open" ? "" : " closed"}`}
-                style={{ "--i": Math.min(visible.indexOf(r), 12) } as CSSProperties}>
-                {r.kind !== "appointment" ? (
-                  <input
-                    type="checkbox"
-                    checked={r.status === "done"}
-                    disabled={r.status === "removed"}
-                    onChange={() => change(r, r.status === "done" ? "open" : "done")}
-                    aria-label={`${r.kind === "waiting" ? "Answered" : "Done"}: ${r.what}`}
-                  />
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" role="img" aria-label="Appointment">
-                    <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
-                    <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-                  </svg>
-                )}
-                <div className="db-today-body">
-                  <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email">
-                    <span className="db-today-title">
-                      <span><strong>{r.what}</strong></span>
-                      {whenOf(r) && <span className="db-today-when">{whenOf(r)}</span>}
-                    </span>
-                    <span className="db-today-more">
+            {inGroup.map((r) => {
+              const isOpen = r.status === "open";
+              const actions = { name: r.what, isDone: false, onDone: () => change(r, "done"), onDelete: () => change(r, "removed") };
+              return (
+                <SwipeRow key={r.id} actions={isOpen ? actions : null}>
+                  <div className={`db-today-item${isOpen ? "" : " closed"}`} style={{ "--i": Math.min(visible.indexOf(r), 12) } as CSSProperties}>
+                    <div className="db-today-title">
+                      <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email"><strong>{r.what}</strong></button>
+                      {isOpen ? <RowButtons {...actions} /> : <button type="button" className="db-today-undo" onClick={() => change(r, "open")}>Undo</button>}
+                      {(whenOf(r) || r.kind === "appointment") && <span className="db-today-when">{r.kind === "appointment" && <AppointmentIcon />}{whenOf(r)}</span>}
+                    </div>
+                    <div className="db-today-more">
                       <span>
                         {r.why && <span>{r.why}</span>}
                         <q>{r.quote}</q>
                         <small>{r.to ? `To ${r.to.join(", ")}` : addressOf(r.sender)}</small>
                       </span>
-                    </span>
-                  </button>
-                  {(AHEAD.includes(group) || r.case) && (
-                    <div className="db-today-more">
-                      <span className="db-today-calendar">
-                        {AHEAD.includes(group) && (
-                          <CalendarButtons
-                            task={r}
-                            added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
-                            onAdded={onEventAdded}
-                          />
-                        )}
-                        {r.case && <button type="button" className="case" onClick={() => onOpenCase(r.case!.id)} title="Open the case">Case: {r.case.company}</button>}
-                      </span>
                     </div>
-                  )}
-                </div>
-                {r.status === "open" ? (
-                  <button type="button" className="db-today-remove" onClick={() => change(r, "removed")} aria-label={`Remove: ${r.what}`} title="Remove">×</button>
-                ) : (
-                  <button type="button" className="db-today-undo" onClick={() => change(r, "open")}>Undo</button>
-                )}
-              </div>
-            ))}
+                    {(AHEAD.includes(group) || r.case) && (
+                      <div className="db-today-more">
+                        <span className="db-today-calendar">
+                          {AHEAD.includes(group) && (
+                            <CalendarButtons
+                              task={r}
+                              added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
+                              onAdded={onEventAdded}
+                            />
+                          )}
+                          {r.case && <button type="button" className="case" onClick={() => onOpenCase(r.case!.id)} title="Open the case">Case: {r.case.company}</button>}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </SwipeRow>
+              );
+            })}
           </section>
         );
       })}

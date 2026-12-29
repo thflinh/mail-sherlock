@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import "./Dashboard.css";
-import { deleteEvent, getEvents, type CalendarEvent, type NewEvent } from "../api/events";
+import { deleteEvent, getEvents, setEventDone, type CalendarEvent, type NewEvent } from "../api/events";
 import { deleteMyData, SIGNED_IN_AS_KEY, signOut } from "../api/auth";
 import { apiFetch, leaveDashboard } from "../api/http";
 import { getTasks } from "../api/tasks";
@@ -12,6 +12,7 @@ import EventForm from "../components/EventForm";
 import Guide, { HIDE_GUIDE_KEY } from "../components/Guide";
 import NavBar from "../components/NavBar";
 import SettingsPanel, { type Settings } from "../components/SettingsPanel";
+import SwipeRow, { RowButtons } from "../components/SwipeRow";
 import TodayPanel from "../components/TodayPanel";
 import ViewButtons, { type View } from "../components/ViewButtons";
 import WatchPanel from "../components/WatchPanel";
@@ -295,12 +296,23 @@ export default function Dashboard() {
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
   }
 
-  async function handleDeleteEvent(eventId: string) {
+  async function handleEventDone({ id, done }: CalendarEvent) {
     try {
-      await deleteEvent(eventId);
+      await setEventDone(id, !done);
+      setCalendarEvents((all) => all && all.map((e) => (e.id === id ? { ...e, done: !done } : e)));
+      setCalendarError(null);
+    } catch {
+      setCalendarError("Couldn't save that. Please try again.");
+    }
+  }
+
+  async function handleDeleteEvent({ id, title }: CalendarEvent) {
+    if (!window.confirm(`Delete the event “${title}”?\n\nThis can't be undone.`)) return;
+    try {
+      await deleteEvent(id);
       await loadCalendarEvents();
     } catch {
-      // Keep UI stable even if delete fails.
+      setCalendarError("Couldn't delete that. Please try again.");
     }
   }
 
@@ -381,22 +393,28 @@ export default function Dashboard() {
                     {calendarLoading && <div className="db-side-empty">Loading events...</div>}
                     {calendarError && <div className="db-side-empty">{calendarError}</div>}
                     {visibleEvents.length === 0 && <div className="db-side-empty">No events</div>}
-                    {visibleEvents.map((e) => (
-                      <div key={e.id} className="db-side-event">
-                        <button
-                          type="button"
-                          className="db-side-event-open"
-                          disabled={!e.source_email_id}
-                          title={e.source_email_id && "Open the email"}
-                          onClick={() => { setOpenEmailId(e.source_email_id!); setCalendarOpen(false); }}
-                        >
-                          <strong>{e.title}</strong>
-                          {e.description && <small className="notes">{e.description}</small>}
-                          <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email"].filter(Boolean).join(" · ")}</small>
-                        </button>
-                        <button type="button" className="db-today-remove" onClick={() => handleDeleteEvent(e.id)} aria-label={`Delete the event: ${e.title}`} title="Delete">×</button>
-                      </div>
-                    ))}
+                    {visibleEvents.length > 0 && <p className="db-swipe-hint">Swipe right when it's completed, or left to delete it.</p>}
+                    {visibleEvents.map((e) => {
+                      const actions = { name: e.title, isDone: !!e.done, onDone: () => handleEventDone(e), onDelete: () => handleDeleteEvent(e) };
+                      return (
+                        <SwipeRow key={e.id} actions={actions}>
+                          <div className={`db-side-event${e.done ? " done" : ""}`}>
+                            <button
+                              type="button"
+                              className="db-side-event-open"
+                              disabled={!e.source_email_id}
+                              title={e.source_email_id && "Open the email"}
+                              onClick={() => { setOpenEmailId(e.source_email_id!); setCalendarOpen(false); }}
+                            >
+                              <strong>{e.title}</strong>
+                              {e.description && <small className="notes">{e.description}</small>}
+                              <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email"].filter(Boolean).join(" · ")}</small>
+                            </button>
+                            <RowButtons {...actions} />
+                          </div>
+                        </SwipeRow>
+                      );
+                    })}
                   </div>
                   <button type="button" className="db-side-add-event" onClick={() => setShowAddEventModal(true)}>
                     <svg viewBox="0 0 18 18" aria-hidden><path d="M9 3.5v11M3.5 9h11" /></svg>

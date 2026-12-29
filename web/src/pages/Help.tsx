@@ -116,8 +116,10 @@ const SECTIONS: Section[] = [
         <p>The Today view lists what you have to do, sorted by date. Open it with the checklist icon, and choose <strong>Turn on</strong> the first time. Sherlock then checks your mail from the last 3 days and each new email. The <a href="#/privacy/ai">privacy policy</a> says what is sent to Claude for this.</p>
         <TasksPicture rows={2} />
         <ul>
-          <li>Tick a task when it's done. If a new email shows that it's done, Sherlock removes it for you.</li>
-          <li>Remove a wrong one with the ×. <strong>Undo</strong> brings it back until you leave the Today view.</li>
+          <li><strong>On a computer:</strong> move the mouse over a task. A tickbox and a bin appear, to mark it as completed or to delete it.</li>
+          <li><strong>On a phone:</strong> swipe a task to the right to complete it, or to the left to delete it.</li>
+          <li>If a new email shows that a task is done, Sherlock removes it for you.</li>
+          <li><strong>Undo</strong> brings a completed or deleted task back until you leave the Today view.</li>
           <li>Click a task to open its email.</li>
           <li>A reminder doesn't add a task again. But if someone else's email names another day, you see both, so check who sent it.</li>
           <li>Under <strong>Waiting for a reply</strong> you find people who haven't answered you for 3 days or more.</li>
@@ -181,7 +183,7 @@ const SECTIONS: Section[] = [
       <>
         <p>The calendar icon opens a small calendar on top of the page. <strong>Add to calendar</strong> at a task or an appointment saves it there. <strong>Google Calendar</strong> opens Google's calendar with everything filled in, and you save it there yourself. You can also <a href="#/help/prepare">ask for an event in the chat</a>.</p>
         <CalendarPicture />
-        <p>Click a day to see only its events. Click an event that came from an email to open that email.</p>
+        <p>Click a day to see only its events. Click an event that came from an email to open that email. You complete or delete an event the same way as <a href="#/help/today">a task</a>. A completed event stays in the calendar, crossed out. A deleted one can't be brought back.</p>
       </>
     ),
   },

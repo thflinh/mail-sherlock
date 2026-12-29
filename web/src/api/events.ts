@@ -9,6 +9,7 @@ export interface CalendarEvent {
   source: "manual" | "from_email";
   source_email_id?: string;
   proposal_id?: string | null; // the proposal in the chat that it comes from
+  done?: boolean; // ticked by the user
 }
 
 /** What the server needs for a new event. */
@@ -42,6 +43,11 @@ export async function createEvent(input: NewEvent): Promise<CalendarEvent> {
 /** Give it another day and time. */
 export async function moveEvent(id: string, date: string, time: string | null): Promise<void> {
   const res = await apiFetch(`/events/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ date, time }) });
+  if (!res.ok) throw new Error(`Failed to change event (${res.status})`);
+}
+
+export async function setEventDone(id: string, done: boolean): Promise<void> {
+  const res = await apiFetch(`/events/${id}/done`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ done }) });
   if (!res.ok) throw new Error(`Failed to change event (${res.status})`);
 }
 

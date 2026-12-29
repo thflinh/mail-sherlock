@@ -129,6 +129,19 @@
   flex: 1;
   min-height: 0;
   display: flex;
+  --muted: #5d5370; /* a little darker, so small gray text stays readable on the colors */
+  /* Soft spots of color, because glass over a single color is only gray. */
+  background:
+    radial-gradient(42% 46% at 4% 10%, rgba(183, 148, 232, 0.42), transparent),
+    radial-gradient(38% 44% at 88% 6%, rgba(240, 176, 214, 0.42), transparent),
+    radial-gradient(46% 50% at 74% 78%, rgba(190, 164, 240, 0.36), transparent),
+    radial-gradient(40% 46% at 16% 92%, rgba(247, 190, 214, 0.4), transparent);
+}
+
+/* Glass: see-through white with a bright edge. It doesn't blur what is behind it, because that is only the soft color. */
+.db {
+  --glass: linear-gradient(150deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.38) 55%, rgba(255, 255, 255, 0.58));
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.85), 0 0 0 1px rgba(155, 114, 207, 0.16);
 }
 
 /* ── Sidebar ───────────────────────────────────── */
@@ -136,9 +149,7 @@
   position: relative;
   z-index: 200; /* the calendar floats over the page */
   flex-shrink: 0;
-  width: 53px;
-  background: var(--surface);
-  border-right: 1px solid var(--border);
+  width: 60px;
 }
 
 .db-sidebar-section { margin-bottom: 24px; }
@@ -374,7 +385,6 @@
   min-height: 0;
   padding: 0;
   overflow: hidden;
-  background: var(--bg);
 }
 
 /* ── Chat ──────────────────────────────────────── */
@@ -1105,7 +1115,12 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding-top: 16px;
+  width: 50px;
+  margin: 16px 0 0 10px;
+  padding: 5px 0;
+  border-radius: 19px;
+  background: var(--glass);
+  box-shadow: var(--glass-edge), 0 18px 34px -18px rgba(61, 42, 92, 0.4);
 }
 .db-sidebar-tabrail button { display: grid; place-items: center; width: 40px; height: 40px; border: none; border-radius: 14px; background: transparent; color: var(--muted); transition: background 0.2s, color 0.2s, transform 0.3s var(--spring); }
 .db-sidebar-tabrail button:hover { color: var(--primary); transform: scale(1.08); }
@@ -1115,7 +1130,8 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 
 /* The calendar is a glass bubble. Two small ones rise from its button to it. */
 .db-calendar-backdrop { position: fixed; inset: 0; }
-.db-calendar { position: absolute; z-index: 1; top: 16px; left: calc(100% + 26px); width: 312px; }
+.db-calendar { --at: 159px; position: absolute; z-index: 1; top: 16px; left: calc(100% + 26px); width: 312px; }
+.db-sidebar:has(.cases) .db-calendar { --at: 205px; }
 .db-calendar::before, .db-calendar::after, .db-calendar-bubble {
   background: linear-gradient(150deg, rgba(255, 255, 255, 0.55), rgba(243, 234, 255, 0.28) 55%, rgba(255, 228, 243, 0.45));
   backdrop-filter: blur(7px) contrast(0.5) brightness(1.34) saturate(1.6); /* lightens what is dark, so the dates stay readable */
@@ -1123,8 +1139,8 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   animation: db-popup-in 0.34s var(--spring) both;
 }
 .db-calendar::before, .db-calendar::after { content: ""; position: absolute; border-radius: 50%; }
-.db-calendar::before { top: 109px; left: -22px; width: 8px; height: 8px; }
-.db-calendar::after { top: 99px; left: -13px; width: 13px; height: 13px; animation-delay: 0.05s; }
+.db-calendar::before { top: var(--at); left: -22px; width: 8px; height: 8px; }
+.db-calendar::after { top: calc(var(--at) - 10px); left: -13px; width: 13px; height: 13px; animation-delay: 0.05s; }
 .db-calendar-bubble {
   display: flex;
   flex-direction: column;
@@ -1133,7 +1149,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   padding: 18px 16px 16px;
   overflow-y: auto;
   border-radius: 34px;
-  transform-origin: 0 100px;
+  transform-origin: 0 var(--at);
   animation-delay: 0.1s;
 }
 .db-calendar-bubble > * { flex-shrink: 0; }
@@ -1163,15 +1179,16 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-side-cal-day.today { box-shadow: inset 0 0 0 1.5px var(--primary); font-weight: 700; }
 .db-side-cal-day.sel { background: var(--primary); color: #fff; }
 .db-side-cal-day em { width: 4px; height: 4px; border-radius: 50%; background: currentColor; margin-top: 2px; }
-.db-side-events { display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow: auto; }
+.db-side-events { --round: 20px; display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow: auto; }
 .db-side-event { display: flex; align-items: center; flex-shrink: 0; gap: 4px; padding-right: 8px; border-radius: 20px; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.9); transition: background 0.2s; }
 .db-side-event:has(.db-side-event-open:enabled:hover) { background: #fff; }
 .db-side-event-open { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 0 10px 16px; border: none; background: transparent; color: var(--text); text-align: left; line-height: 1.3; }
-.db-side-event-open:disabled { cursor: default; }
 .db-side-event-open strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .db-side-event-open small { font-size: 12.5px; color: var(--muted); }
 .db-side-event-open .notes { color: var(--text2); white-space: pre-line; overflow-wrap: anywhere; }
-.db-side-event .db-today-remove { margin-top: 0; }
+.db-side-event-open:disabled { pointer-events: none; } /* or a swipe that starts on it wouldn't count */
+.db-side-event.done .db-side-event-open { opacity: 0.6; }
+.db-side-event.done strong { text-decoration: line-through; }
 .db-side-add-event { align-self: center; display: flex; align-items: center; gap: 7px; padding: 8px 18px 8px 13px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13.5px; font-weight: 600; transition: background 0.2s, transform 0.35s var(--spring); }
 .db-side-add-event svg { width: 16px; height: 16px; stroke-width: 2; }
 .db-side-add-event:hover { background: var(--primary-hover); transform: translateY(-2px); }
@@ -1223,53 +1240,30 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 }
 
 .db-today-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  position: relative;
   border: 1px solid var(--border);
   background: var(--surface);
   border-radius: 18px;
   padding: 10px 14px;
-  animation: db-rise 0.5s calc(var(--i) * 45ms) cubic-bezier(0.16, 1, 0.3, 1) both;
-  transition: border-color 0.2s, box-shadow 0.25s, translate 0.35s var(--spring), opacity 0.3s;
-}
-.db-today-item:not(.closed):hover { border-color: var(--accent); box-shadow: 0 12px 32px rgba(61, 42, 92, 0.1); translate: 0 -3px; }
-:is(.db-today-item, .db-case-actions) > input, .db-today-item > svg { width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%; }
-.db-today-item > svg { padding: 5px; background: var(--primary-soft); color: var(--ink); }
-:is(.db-today-item, .db-case-actions) > input {
-  appearance: none;
-  display: grid;
-  place-items: center;
-  border: 2px solid var(--accent);
-  cursor: pointer;
-  transition: background 0.2s, border-color 0.2s, transform 0.35s var(--spring);
-}
-:is(.db-today-item, .db-case-actions) > input:hover { background: var(--primary-soft); border-color: var(--primary); transform: scale(1.1); }
-:is(.db-today-item, .db-case-actions) > input:checked { background: var(--primary); border-color: var(--primary); }
-:is(.db-today-item, .db-case-actions) > input::before {
-  content: "";
-  width: 10px;
-  height: 6px;
-  margin-top: -4px;
-  border: solid #fff;
-  border-width: 0 0 2px 2px;
-  rotate: -45deg;
-  clip-path: inset(-2px 100% -2px -2px);
-  transition: clip-path 0.3s 0.05s ease-out;
-}
-:is(.db-today-item, .db-case-actions) > input:checked::before { clip-path: inset(-2px); }
-
-.db-today-body { flex: 1; min-width: 0; }
-.db-today-main {
-  width: 100%;
-  border: none;
-  background: transparent;
-  text-align: left;
   font-size: 14px;
   line-height: 1.5;
   color: var(--text2);
   overflow-wrap: anywhere;
+  animation: db-rise 0.5s calc(var(--i) * 45ms) cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition: border-color 0.2s, box-shadow 0.25s, translate 0.35s var(--spring), opacity 0.3s;
 }
+.db-today-item:not(.closed):hover { border-color: var(--accent); box-shadow: 0 12px 32px rgba(61, 42, 92, 0.1); translate: 0 -3px; }
+.db-today-main {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.db-today-main::after { content: ""; position: absolute; inset: 0; } /* a click anywhere on the card opens the email */
+:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar) { position: relative; z-index: 1; }
 .db-today-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .db-today-title strong {
   font-size: 15.5px;
@@ -1280,12 +1274,13 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   transition: background-size 0.35s ease-out, color 0.2s;
 }
 .db-today-when { border-radius: 999px; padding: 2px 10px; background: var(--primary-soft); color: var(--ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.db-today-when svg { width: 13px; height: 13px; margin-right: 6px; vertical-align: -2px; }
 .overdue .db-today-when { background: #fbeaea; color: #a32d2d; }
 .db-today-more { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 0.35s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s, visibility 0.35s; }
 .db-today-more > span { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; }
 .db-today-more > span::before { content: ""; height: 1px; }
 /* The email's own words are in serif; what Sherlock says is not. */
-.db-today-main q {
+.db-today-more q {
   font-family: var(--serif);
   font-size: 16.5px;
   line-height: 1.3;
@@ -1296,7 +1291,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   -webkit-line-clamp: 3;
   overflow: hidden;
 }
-.db-today-main small { font-size: 12.5px; color: var(--muted); }
+.db-today-more small { font-size: 12.5px; color: var(--muted); }
 .db-today-more > .db-today-calendar { flex-flow: row wrap; align-items: center; gap: 0 14px; }
 .db-today-calendar::before { display: none; }
 .db-today-calendar > * { margin-top: 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
@@ -1307,16 +1302,69 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-today-calendar a { padding: 4px 0; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-today-calendar a:hover { text-decoration-color: currentColor; }
 .db .db-today-calendar :focus-visible { outline-offset: -3px; } /* the box around them hides what is outside it */
-.db-today-remove, .db-today-undo { border: none; background: transparent; color: var(--muted); font-size: 13px; }
-.db-today-remove { flex-shrink: 0; width: 26px; height: 26px; margin-top: -2px; padding-bottom: 3px; border-radius: 50%; font-size: 20px; line-height: 1; transition: background 0.2s, color 0.2s, transform 0.35s var(--spring); }
-.db-today-remove:hover { background: #fbeaea; color: #a32d2d; transform: rotate(90deg); }
-.db-today-undo { color: var(--ink); font-weight: 700; padding: 3px 6px; animation: db-rise 0.3s both; }
+/* Cards, labels, and small buttons are glass */
+.db-today .db-today-item, .db-watch, .db-today-offer, .db-settings section { border: 1px solid transparent; background: var(--glass); box-shadow: var(--glass-edge), 0 16px 30px -22px rgba(61, 42, 92, 0.28); }
+.db-today .db-today-item:not(.closed):hover { box-shadow: var(--glass-edge), 0 18px 36px -16px rgba(61, 42, 92, 0.4); }
+.db-today .db-today-when, .db-today .db-today-head .add { border-color: transparent; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px rgba(155, 114, 207, 0.28), 0 5px 10px -7px rgba(61, 42, 92, 0.45); }
+.db-today .db-today-calendar button { border: 1px solid rgba(155, 114, 207, 0.32); background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px #fff; } /* the box around them hides what is outside it */
+.db-today .db-today-calendar button.added { background: var(--primary-soft); box-shadow: none; }
+.db-today .db-today-calendar button:enabled:hover, .db-today .db-today-head .add:hover { background: #fff; }
+.db-today-undo { border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 700; padding: 3px 6px; animation: db-rise 0.3s both; }
 .db-today-item.closed { opacity: 0.65; }
 .db-today-item.closed strong { background-size: 100% 1.5px; }
 .db-today-item.closed .db-today-more { grid-template-rows: 0fr; opacity: 0; visibility: hidden; }
 
+/* ── The tickbox and the bin of a task, an event, or a case ──
+   They show under the mouse, or when the keyboard gets there. With a finger, the row slides away over what that does. */
+.db-swipe { position: relative; flex-shrink: 0; touch-action: pan-y pinch-zoom; }
+.db-swipe-card { position: relative; transition: translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+.db-swipe.moving { overflow: hidden; border-radius: var(--round, 18px); }
+.db-swipe.moving .db-swipe-card { border-radius: inherit; background: var(--surface); transition: none; }
+.db-row-buttons { display: flex; flex-shrink: 0; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
+.db-row-buttons:has(:focus-visible) { opacity: 1; pointer-events: auto; }
+@media (hover: hover) { .db-swipe:hover .db-row-buttons { opacity: 1; pointer-events: auto; } }
+.db-row-buttons input {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.35s var(--spring);
+}
+.db-row-buttons input:hover { background: var(--primary-soft); border-color: var(--primary); transform: scale(1.1); }
+.db-row-buttons input:checked { background: var(--primary); border-color: var(--primary); }
+.db-row-buttons input::before {
+  content: "";
+  width: 10px;
+  height: 6px;
+  margin-top: -4px;
+  border: solid #fff;
+  border-width: 0 0 2px 2px;
+  rotate: -45deg;
+  clip-path: inset(-2px 100% -2px -2px);
+  transition: clip-path 0.3s 0.05s ease-out;
+}
+.db-row-buttons input:checked::before { clip-path: inset(-2px); }
+.db-row-buttons button { display: grid; place-items: center; width: 24px; height: 24px; border: none; border-radius: 50%; background: transparent; color: var(--muted); transition: background 0.2s, color 0.2s; }
+.db-row-buttons button:hover { background: #fbeaea; color: #a32d2d; }
+:is(.db-row-buttons, .db-swipe-under) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.db-swipe-under { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: inherit; font-size: 13.5px; font-weight: 700; transition: background 0.15s, color 0.15s; }
+.db-swipe-under .db-tick { margin: 0; }
+.db-swipe-under.complete { background: var(--primary-soft); color: var(--ink); }
+.db-swipe-under.complete.far { background: var(--primary); color: #fff; }
+.db-swipe-under.delete { justify-content: flex-end; background: #fbeaea; color: #a32d2d; }
+.db-swipe-under.delete.far { background: #a32d2d; color: #fff; }
+.db-swipe-hint { display: none; font-size: 13px; color: var(--muted); }
+@media (hover: none) {
+  .db-swipe-hint { display: block; }
+  .db-swipe .db-row-buttons { position: absolute; top: 10px; right: 12px; padding: 2px 4px; background: var(--surface); } /* only a keyboard shows it here */
+}
+
 /* ── Watching: what happened to each watch, on a line like the way of a parcel ── */
-.db-watch { padding: 14px 16px 12px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); font-size: 14px; line-height: 1.5; color: var(--text2); animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.db-watch { padding: 14px 16px 12px; border-radius: 18px; font-size: 14px; line-height: 1.5; color: var(--text2); animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .db-watch-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 4px 16px; }
 .db-watch-top strong { flex: 1 1 200px; min-width: 0; font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--text); overflow-wrap: anywhere; }
 .db-watch-top strong::first-letter { text-transform: uppercase; }
@@ -1332,7 +1380,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-watch li.now::after { border-style: dashed; animation: db-watch-now 2.4s ease-in-out infinite; }
 .db-watch li.clear > div { font-weight: 600; color: var(--ink); }
 .db-watch small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
-.db-watch .email { display: block; width: 100%; margin-top: 4px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); text-align: left; line-height: 1.4; color: var(--text); transition: border-color 0.2s; }
+.db-watch .email { display: block; width: 100%; margin-top: 4px; padding: 7px 12px; border: 1px solid var(--border2); border-radius: 12px; background: rgba(255, 255, 255, 0.6); text-align: left; line-height: 1.4; color: var(--text); transition: border-color 0.2s; }
 .db-watch .email:is(:hover, [aria-pressed="true"]) { border-color: var(--primary); }
 .db-watch .email strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .db-watch .more { padding: 0; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
@@ -1360,29 +1408,6 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-case button[type="submit"], .db-today-head .add { flex-shrink: 0; height: 38px; padding: 0 16px; border: 1.5px solid var(--border2); border-radius: 999px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
 .db-today-head .add { height: 32px; padding: 0 14px; }
 :is(.db-case button[type="submit"], .db-today-head .add):hover { background: var(--primary-soft); border-color: var(--primary); }
-/* With a mouse or the keyboard, a case shows its tickbox and bin. With a finger, it slides away over what that does. */
-.db-case-row { position: relative; touch-action: pan-y pinch-zoom; }
-.db-case-row .db-case { position: relative; transition: translate 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
-.db-case-actions { display: flex; align-items: center; gap: 8px; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
-.db-case-actions:focus-within { opacity: 1; pointer-events: auto; }
-@media (hover: hover) { .db-case:hover .db-case-actions { opacity: 1; pointer-events: auto; } }
-.db-case-actions > input { width: 18px; height: 18px; border-radius: 6px; }
-.db-case-actions button { display: grid; place-items: center; width: 24px; height: 24px; border: none; border-radius: 50%; background: transparent; color: var(--muted); transition: background 0.2s, color 0.2s; }
-.db-case-actions button:hover { background: #fbeaea; color: #a32d2d; }
-:is(.db-case-actions, .db-case-under) svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.db-case-row.moving { overflow: hidden; border-radius: 18px; }
-.db-case-row.moving .db-case { background: var(--surface); transition: none; }
-.db-case-under { position: absolute; inset: 0; display: flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 18px; font-size: 13.5px; font-weight: 700; transition: background 0.15s, color 0.15s; }
-.db-case-under .db-tick { margin: 0; }
-.db-case-under.complete { background: var(--primary-soft); color: var(--ink); }
-.db-case-under.complete.far { background: var(--primary); color: #fff; }
-.db-case-under.delete { justify-content: flex-end; background: #fbeaea; color: #a32d2d; }
-.db-case-under.delete.far { background: #a32d2d; color: #fff; }
-.db-case-swipe { display: none; font-size: 13px; color: var(--muted); }
-@media (hover: none) {
-  .db-case-swipe { display: block; }
-  .db-case-actions { position: absolute; top: 12px; right: 12px; padding: 2px 4px; background: var(--surface); } /* only a keyboard shows it here */
-}
 .db-case-none { font-size: 14.5px; color: var(--text2); }
 .db-case-closed summary { padding: 4px 0; font-family: var(--serif); font-size: 22px; color: var(--ink); cursor: pointer; }
 .db-case-closed section { margin-top: 8px; }
@@ -1398,9 +1423,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   align-items: flex-start;
   gap: 10px;
   padding: 20px 24px;
-  border: 1px solid var(--border);
   border-radius: 22px;
-  background: var(--surface);
   font-size: 14.5px;
   color: var(--text2);
   animation: db-rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -1416,14 +1439,14 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-settings h2, .db-settings h3 { font-family: var(--serif); font-weight: 400; line-height: 1.1; letter-spacing: -0.3px; color: var(--ink); }
 .db-settings h2 { font-size: 32px; }
 .db-settings h3 { font-size: 24px; }
-.db-settings section { align-items: flex-start; gap: 10px; padding: 20px 24px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); font-size: 14.5px; color: var(--text2); scroll-margin-top: 16px; }
+.db-settings section { align-items: flex-start; gap: 10px; padding: 20px 24px; border-radius: 22px; font-size: 14.5px; color: var(--text2); scroll-margin-top: 16px; }
 .db-settings button + p { margin-top: 10px; }
 .db-settings-head { align-self: stretch; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .db-settings fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: none; transition: opacity 0.2s; }
 .db-settings fieldset:disabled { opacity: 0.5; }
-.db-settings :is(label, button:not(.link)) { padding: 8px 16px; border: 1.5px solid var(--border2); border-radius: 999px; background: transparent; color: var(--ink); font-size: 14px; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
+.db-settings :is(label, button:not(.link)) { padding: 8px 16px; border: 1px solid rgba(155, 114, 207, 0.32); border-radius: 999px; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px #fff; color: var(--ink); font-size: 14px; font-weight: 600; transition: background 0.2s, border-color 0.2s; }
 .db-settings label { display: flex; align-items: center; gap: 8px; }
-.db-settings label:has(:checked) { background: var(--primary-soft); border-color: var(--primary); }
+.db-settings label:has(:checked) { background: var(--primary-soft); border-color: var(--primary); box-shadow: none; }
 .db-settings label input { width: 16px; height: 16px; accent-color: var(--primary); }
 .db-settings button:not(.link):enabled:hover { background: var(--primary-soft); border-color: var(--primary); }
 .db-settings button.danger { color: #a32d2d; }
@@ -1435,7 +1458,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-settings textarea::placeholder { color: var(--muted); opacity: 1; }
 .db-style-state { align-self: stretch; display: flex; justify-content: space-between; gap: 12px; min-height: 20px; font-size: 13px; color: var(--muted); }
 .db-style-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.db-settings button.main { border-color: var(--ink); background: var(--ink); color: #fff; }
+.db-settings button.main { border-color: var(--ink); background: var(--ink); box-shadow: none; color: #fff; }
 .db-settings button.main:enabled:hover { border-color: var(--primary-hover); background: var(--primary-hover); }
 .db-settings [role="switch"] { appearance: none; flex-shrink: 0; width: 48px; height: 28px; padding: 3px; border-radius: 999px; background: var(--muted); transition: background 0.2s; }
 .db-settings [role="switch"]::before { content: ""; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate 0.35s var(--spring); }
@@ -1462,7 +1485,6 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   .db-watch li:not(:last-child)::before { left: 77px; }
   .db-watch li::after { left: 73px; }
   .db-case.edit input { font-size: 16px; } /* a smaller one makes an iPhone zoom in */
-  .db-today-body > .db-today-more { margin-right: -38px; } /* also uses the space below the × */
   .db-today-more > .db-today-calendar { column-gap: 12px; }
   .db-input-wrap input { text-overflow: ellipsis; }
   .db-reading { padding: 0 4px 6px 12px; }

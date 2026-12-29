@@ -5,6 +5,7 @@ import { toLocalDateStr } from "../dates";
 import { dayName, DEMO_MAIL } from "../demoMail";
 import Postmark from "./Postmark";
 import { Envelope, nameOf, Tick } from "./Reply";
+import SwipeRow, { RowButtons } from "./SwipeRow";
 
 function inDays(days: number): Date {
   const now = new Date();
@@ -17,19 +18,22 @@ export function stampFor(days: number, top?: string): string[] {
   return [top ?? day.toLocaleDateString("en-US", { weekday: "short" }), String(day.getDate()), day.toLocaleDateString("en-US", { month: "short" })];
 }
 
-/** A row of the Today view that can be ticked. */
+/** A row of the Today view that can be completed or deleted. */
 function TaskRow({ what, when, why, quote, from }: { what: string; when: string; why?: string; quote: string; from: string }) {
-  const [done, setDone] = useState(false);
+  const [isOpen, setOpen] = useState(true);
+  const close = () => setOpen(false);
+  const actions = { name: what, isDone: false, onDone: close, onDelete: close };
   return (
-    <div className={`db-today-item${done ? " closed" : ""}`}>
-      <input type="checkbox" checked={done} onChange={() => setDone(!done)} aria-label={`Done: ${what}`} />
-      <div className="db-today-body">
-        <div className="db-today-main">
-          <span className="db-today-title"><span><strong>{what}</strong></span><span className="db-today-when">{when}</span></span>
-          <span className="db-today-more"><span>{why && <span>{why}</span>}<q>{quote}</q><small>{from}</small></span></span>
+    <SwipeRow actions={isOpen ? actions : null}>
+      <div className={`db-today-item${isOpen ? "" : " closed"}`}>
+        <div className="db-today-title">
+          <div className="db-today-main"><strong>{what}</strong></div>
+          {isOpen ? <RowButtons {...actions} /> : <button type="button" className="db-today-undo" onClick={() => setOpen(true)}>Undo</button>}
+          <span className="db-today-when">{when}</span>
         </div>
+        <div className="db-today-more"><span>{why && <span>{why}</span>}<q>{quote}</q><small>{from}</small></span></div>
       </div>
-    </div>
+    </SwipeRow>
   );
 }
 
@@ -64,19 +68,20 @@ export function CalendarPicture() {
   return (
     <div className="ls-calendar">
       <div className="db-today-item">
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-          <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
-          <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-        </svg>
-        <div className="db-today-body">
-          <div className="db-today-main">
-            <span className="db-today-title"><span><strong>Dentist, Dr. Osei</strong></span><span className="db-today-when">{dayName(6, "short")} · 10:30</span></span>
-          </div>
-          <div className="db-today-more">
-            <span className="db-today-calendar">
-              <button type="button" className={added ? "added" : ""} onClick={() => setAdded(!added)}>{added ? "✓ In your calendar" : "+ Add to calendar"}</button>
-            </span>
-          </div>
+        <div className="db-today-title">
+          <div className="db-today-main"><strong>Dentist, Dr. Osei</strong></div>
+          <span className="db-today-when">
+            <svg viewBox="0 0 14 14" fill="none" aria-hidden="true">
+              <rect x="1.7" y="2.6" width="10.6" height="9.7" rx="2" stroke="currentColor" strokeWidth="1.3" />
+              <path d="M1.7 5.2h10.6M4.6 1.5v2.2M9.4 1.5v2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+            </svg>
+            {dayName(6, "short")} · 10:30
+          </span>
+        </div>
+        <div className="db-today-more">
+          <span className="db-today-calendar">
+            <button type="button" className={added ? "added" : ""} onClick={() => setAdded(!added)}>{added ? "✓ In your calendar" : "+ Add to calendar"}</button>
+          </span>
         </div>
       </div>
       <div className="db-calendar-bubble">

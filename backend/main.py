@@ -799,6 +799,7 @@ async def get_events(request: Request):
             "source": 1,
             "source_email_id": 1,
             "proposal_id": 1,
+            "done": 1,
             "created_at": 1,
         },
     ).to_list(length=1000)
@@ -808,6 +809,20 @@ async def get_events(request: Request):
         events.append(e)
     events.sort(key=lambda e: ((e.get("date") or ""), (e.get("time") or ""), (e.get("title") or "")))
     return {"events": events}
+
+
+class EventDone(BaseModel):
+    done: bool
+
+
+@app.put("/events/{event_id}/done")
+async def complete_event(event_id: str, change: EventDone, request: Request):
+    """Tick an event, or undo that. It stays in the calendar."""
+    session_id = await _resolve_session(request)
+    result = await get_db()["events"].update_one({"_id": event_id, "owner_session": session_id}, {"$set": {"done": change.done}})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="This event no longer exists.")
+    return {"ok": True}
 
 
 @app.delete("/events/{event_id}")
