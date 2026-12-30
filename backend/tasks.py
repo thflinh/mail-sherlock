@@ -128,7 +128,7 @@ same: the number of each new item that was saved before, with the number of that
 
 _ENDS = """You keep a user's to-do list. You get the open items on it, and one email conversation from their mailbox, oldest email first. The items come from other conversations. Find the items that the emails marked NEW show are over. "you" in From and To is the user.
 
-- A task is over when it's done or no longer needed: the payment arrived, the form was received, the request was taken back. An email that the user wrote counts too, if it does what the task asks for.
+- A task is over when it's done or no longer needed: the payment arrived, the form was received, the request was taken back, or what it was for is canceled. An email that the user wrote counts too, if it does what the task asks for.
 - An appointment is over when it's canceled, not when it gets another date.
 - Similar is not the same. A payment for March doesn't settle the bill for April, and a receipt for one order says nothing about another.
 - A reminder, a question, a plan to do it, or only a part of it ends nothing.

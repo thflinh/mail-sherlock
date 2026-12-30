@@ -75,10 +75,11 @@ Tested in December 2026 with real Claude calls on a made-up mailbox:
 | Questions about a fact or a topic, and follow-ups | 156 of 161 right |
 | Drafts and proposals | 19 of 20 right |
 | Drafts with a style note that sound more like the user, picked blind by a person | 6 of 7 |
-| Tasks found | 52 of 52 |
+| Tasks found | 51 of 52 |
 | Appointments found | 20 of 22 |
-| Dates of tasks and appointments | 69 of 72 right |
-| Tasks and appointments shown by mistake | 2 of 75 |
+| Dates of tasks and appointments | 69 of 71 right |
+| Tasks and appointments shown by mistake | 2 of 73 |
+| Small mailboxes where an email in another conversation ends a task, or only seems to | 27 of 28 right |
 | Emails the user waits for that were noticed | 25 of 25 |
 | Other emails that caused a message about it | 2 of 69 |
 | Asking Sherlock to watch for an email, and when it offers that | 32 of 32 right |
@@ -88,7 +89,7 @@ Tested in December 2026 with real Claude calls on a made-up mailbox:
 
 These are single runs scored by a script, so a difference of a few questions can be chance. The script is also kinder than a person: read by hand, 44 of the 52 everyday replies had no mistake. That's why every answer links to its emails. The one miss in drafts and proposals is a draft in Spanish, the language of the request, to someone who writes in English.
 
-The 213 questions cost $0.24 together, about $0.001 each. A draft or a proposal costs about $0.003. Finding tasks costs around $0.10 per user per month for 500 emails, looking for an email you're waiting for about $0.06, and following job applications about $0.07 to $0.10.
+The 213 questions cost $0.24 together, about $0.001 each. A draft or a proposal costs about $0.003. Finding and closing tasks costs around $0.15 per user per month for 500 emails, looking for an email you're waiting for about $0.06, and following job applications about $0.07 to $0.10.
 
 ## Development
 
@@ -114,7 +115,7 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
 | `python -m evals.run_facts_eval` | Questions about a fact or a topic | about $0.16 |
 | `python -m evals.run_router_eval` | The choice between the two paths | about $0.09 |
-| `python -m evals.run_task_eval` | Finding and closing tasks | about $0.15 |
+| `python -m evals.run_task_eval` | Finding and closing tasks | about $0.17 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 | `python -m evals.run_watch_eval mail chat` | Emails you're waiting for | about $0.08 |

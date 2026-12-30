@@ -694,5 +694,212 @@
     "time": null
    }
   ]
+ },
+ {
+  "case": "a tour, and what the user had to send for it",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-hk-1",
+    "sent": "2026-12-16T10:00Z",
+    "from": "Harbor Kayak <tours@harborkayak.example>",
+    "subject": "Your kayak tour",
+    "text": "Hi Alex,\n\nYou're booked for the winter tour on Saturday, January 9, at 9:00 AM. Please send us your shoe size by January 4, so we can put boots aside for you.\n\nHarbor Kayak"
+   },
+   {
+    "id": "e-hk-2",
+    "sent": "2026-12-23T10:00Z",
+    "from": "Harbor Kayak <tours@harborkayak.example>",
+    "subject": "Storm damage",
+    "text": "Hi Alex,\n\nThe storm broke our pier, so the winter tour on January 9 is off. You'll get your money back within a week.\n\nHarbor Kayak"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-hk-1"
+    ],
+    "due": null,
+    "time": null,
+    "closed_by": "e-hk-2"
+   }
+  ]
+ },
+ {
+  "case": "a course, and what to bring",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-tb-1",
+    "sent": "2026-12-17T10:00Z",
+    "from": "Tilly's Bakery <courses@tillysbakery.example>",
+    "subject": "Bread course",
+    "text": "Hi Alex,\n\nYour bread course is on Sunday, January 10, at 11:00 AM. Please bring an apron and a large bowl.\n\nTilly"
+   },
+   {
+    "id": "e-tb-2",
+    "sent": "2026-12-22T10:00Z",
+    "from": "Tilly's Bakery <courses@tillysbakery.example>",
+    "subject": "Our oven is broken",
+    "text": "Hi Alex,\n\nI'm so sorry, but I have to cancel the bread course in January. The new oven comes in March, and I'll write to you then.\n\nTilly"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-tb-1"
+    ],
+    "due": null,
+    "time": null,
+    "closed_by": "e-tb-2"
+   }
+  ]
+ },
+ {
+  "case": "a lesson is canceled, but the fee is still due",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-sg-1",
+    "sent": "2026-12-15T10:00Z",
+    "from": "Studio Gala <office@studiogala.example>",
+    "subject": "Your first lesson",
+    "text": "Hi Alex,\n\nYour first tango lesson is on Friday, January 8, at 6:00 PM.\n\nStudio Gala"
+   },
+   {
+    "id": "e-sg-2",
+    "sent": "2026-12-16T10:00Z",
+    "from": "Studio Gala <office@studiogala.example>",
+    "subject": "Yearly fee",
+    "text": "Hi Alex,\n\nThe yearly fee of $60 is due on January 9. You can pay it online.\n\nStudio Gala"
+   },
+   {
+    "id": "e-sg-3",
+    "sent": "2026-12-23T10:00Z",
+    "from": "Studio Gala <office@studiogala.example>",
+    "subject": "No lesson on January 8",
+    "text": "Hi Alex,\n\nYour teacher is at a contest, so there is no tango lesson on January 8. The lessons start a week later, and we'll send you the plan soon.\n\nStudio Gala"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-sg-1"
+    ],
+    "due": null,
+    "time": null,
+    "closed_by": "e-sg-3"
+   },
+   {
+    "emails": [
+     "e-sg-2"
+    ],
+    "due": "2027-01-09",
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "a stay is canceled, but the key has to go back",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-pi-1",
+    "sent": "2026-12-14T10:00Z",
+    "from": "Pine Hollow Inn <desk@pinehollowinn.example>",
+    "subject": "The key of room 12",
+    "text": "Dear Alex,\n\nYou took the key of room 12 home with you. Please mail it to us by January 7. A new lock costs $80.\n\nPine Hollow Inn"
+   },
+   {
+    "id": "e-pi-2",
+    "sent": "2026-12-16T10:00Z",
+    "from": "Pine Hollow Inn <desk@pinehollowinn.example>",
+    "subject": "Your next stay",
+    "text": "Dear Alex,\n\nYour room is booked for Friday, January 15. You can arrive from 3:00 PM.\n\nPine Hollow Inn"
+   },
+   {
+    "id": "e-pi-3",
+    "sent": "2026-12-22T10:00Z",
+    "from": "Pine Hollow Inn <desk@pinehollowinn.example>",
+    "subject": "Canceled",
+    "text": "Dear Alex,\n\nAs you wished, we canceled your stay on January 15. It costs you nothing.\n\nPine Hollow Inn"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-pi-1"
+    ],
+    "due": "2027-01-07",
+    "time": null
+   },
+   {
+    "emails": [
+     "e-pi-2"
+    ],
+    "due": null,
+    "time": null,
+    "closed_by": "e-pi-3"
+   }
+  ]
+ },
+ {
+  "case": "only the room changes",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-lc-1",
+    "sent": "2026-12-17T18:00Z",
+    "from": "Lakeside Choir <choir@lakesidechoir.example>",
+    "subject": "Rehearsal in January",
+    "text": "Hi Alex,\n\nour first rehearsal is on Tuesday, January 12, at 7:00 PM in the old school. Please learn the first song until then.\n\nLakeside Choir"
+   },
+   {
+    "id": "e-lc-2",
+    "sent": "2026-12-23T18:00Z",
+    "from": "Lakeside Choir <choir@lakesidechoir.example>",
+    "subject": "The old school is closed",
+    "text": "Hi Alex,\n\nthe old school is closed in January, so we can't sing there on January 12. We'll meet in the library instead, at the same time.\n\nLakeside Choir"
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-lc-1"
+    ],
+    "due": null,
+    "time": null
+   }
+  ]
+ },
+ {
+  "case": "a guest says that the dinner is off",
+  "split": "fresh",
+  "emails": [
+   {
+    "id": "e-dn-1",
+    "sent": "2026-12-18T18:00Z",
+    "from": "Omar Haddad <omar@mail.example>",
+    "subject": "Dinner!",
+    "text": "Hey Alex, dinner at my place on Friday, January 8, at 7 PM! Could you bring a salad?"
+   },
+   {
+    "id": "e-dn-2",
+    "sent": "2026-12-23T18:00Z",
+    "from": "Priya Nair <priya@nair-studio.example>",
+    "subject": "January 8",
+    "text": "Hi Alex, Omar lost his voice and asked me to tell everyone: the dinner at his place on January 8 isn't happening."
+   }
+  ],
+  "items": [
+   {
+    "emails": [
+     "e-dn-1"
+    ],
+    "due": null,
+    "time": null,
+    "asked_by": "e-dn-2"
+   }
+  ]
  }
 ]

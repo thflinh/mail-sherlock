@@ -1,0 +1,3156 @@
+{
+  "run_at": "2026-12-30T03:23:09+00:00",
+  "git_commit": "d360a09",
+  "uncommitted_changes": true,
+  "options": {},
+  "claude": [
+    {
+      "model": "claude-haiku-5-5",
+      "output_config": {
+        "effort": "low"
+      }
+    }
+  ],
+  "cost_usd": {
+    "all_answers": 0.1647,
+    "this_run": 0.0348
+  },
+  "summary": {
+    "step by step": {
+      "dev": {
+        "task found": [
+          19,
+          19
+        ],
+        "appointment found": [
+          8,
+          8
+        ],
+        "waiting found": [
+          5,
+          5
+        ],
+        "dates right": [
+          26,
+          27
+        ],
+        "times right": [
+          10,
+          10
+        ],
+        "wrong tasks shown": [
+          1,
+          28
+        ],
+        "wrong waiting shown": [
+          0,
+          5
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          28
+        ],
+        "closed too early": [
+          0,
+          32
+        ]
+      },
+      "heldout": {
+        "task found": [
+          21,
+          22
+        ],
+        "appointment found": [
+          5,
+          7
+        ],
+        "waiting found": [
+          6,
+          6
+        ],
+        "dates right": [
+          26,
+          26
+        ],
+        "times right": [
+          5,
+          5
+        ],
+        "wrong tasks shown": [
+          1,
+          27
+        ],
+        "wrong waiting shown": [
+          0,
+          7
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          27
+        ],
+        "closed too early": [
+          0,
+          32
+        ]
+      },
+      "fresh": {
+        "task found": [
+          11,
+          11
+        ],
+        "appointment found": [
+          7,
+          7
+        ],
+        "waiting found": [
+          1,
+          1
+        ],
+        "dates right": [
+          17,
+          18
+        ],
+        "times right": [
+          7,
+          7
+        ],
+        "wrong tasks shown": [
+          0,
+          18
+        ],
+        "wrong waiting shown": [
+          0,
+          1
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          18
+        ],
+        "closed too early": [
+          0,
+          19
+        ]
+      }
+    },
+    "first sync": {
+      "dev": {
+        "task found": [
+          8,
+          8
+        ],
+        "appointment found": [
+          3,
+          3
+        ],
+        "waiting found": [
+          0,
+          1
+        ],
+        "dates right": [
+          11,
+          11
+        ],
+        "times right": [
+          3,
+          3
+        ],
+        "wrong tasks shown": [
+          2,
+          19
+        ],
+        "wrong waiting shown": [
+          0,
+          0
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          19
+        ],
+        "closed too early": [
+          0,
+          11
+        ]
+      },
+      "heldout": {
+        "task found": [
+          8,
+          8
+        ],
+        "appointment found": [
+          3,
+          4
+        ],
+        "waiting found": [
+          1,
+          1
+        ],
+        "dates right": [
+          11,
+          11
+        ],
+        "times right": [
+          3,
+          3
+        ],
+        "wrong tasks shown": [
+          0,
+          15
+        ],
+        "wrong waiting shown": [
+          0,
+          1
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          15
+        ],
+        "closed too early": [
+          0,
+          12
+        ]
+      },
+      "fresh": {
+        "task found": [
+          7,
+          7
+        ],
+        "appointment found": [
+          3,
+          3
+        ],
+        "waiting found": [
+          0,
+          0
+        ],
+        "dates right": [
+          9,
+          10
+        ],
+        "times right": [
+          3,
+          3
+        ],
+        "wrong tasks shown": [
+          0,
+          13
+        ],
+        "wrong waiting shown": [
+          0,
+          0
+        ],
+        "wrongly ended elsewhere": [
+          0,
+          13
+        ],
+        "closed too early": [
+          0,
+          10
+        ]
+      }
+    }
+  },
+  "conversations": [
+    {
+      "thread": "t-acme",
+      "split": "dev",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply to Priya Shah choosing an interview time: Monday 2:00 PM CT or Tuesday 10:00 AM CT",
+          "quote": "Please reply with your preference and I'll send a calendar invite.",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Technical interview with Acme Robotics (Software Engineer Intern)",
+          "quote": "Tuesday at 10:00 AM CT works well for me.",
+          "due": "2026-12-15",
+          "time": "10:00",
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Acme Robotics your availability for the final round via the portal scheduling link",
+          "quote": "Please use the scheduling link in the portal to send your availability for the next two weeks by Friday.",
+          "due": "2026-12-25",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-northwind",
+      "split": "heldout",
+      "category": "finished_by_them",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Complete the Northwind Analytics coding assessment (SQL and Python, 90 minutes)",
+          "quote": "Your personal link expires 72 hours after this email is sent.",
+          "due": "2026-12-10",
+          "time": "12:00",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-bluefin",
+      "split": "heldout",
+      "category": "moved_deadline",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Respond to Hannah Cole about the Bluefin Labs offer",
+          "quote": "Please review and respond within seven days.",
+          "due": "2026-12-26",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Relocation support answer and more decision time from Hannah Cole",
+          "quote": "could you tell me whether Bluefin offers any relocation support?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Respond to Hannah Cole about the Bluefin Labs offer",
+          "quote": "I've extended your response deadline to next Wednesday.",
+          "due": "2026-12-30",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-cobalt",
+      "split": "dev",
+      "category": "buried",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Complete the Cobalt Health background check authorization in the candidate portal",
+          "quote": "Before we can move your Clinical Data Engineer application to the offer stage, please complete the background check authorization in the candidate portal.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-building",
+      "split": "heldout",
+      "category": "newsletter",
+      "way": "step by step",
+      "problems": [
+        "missed Water shutoff in Buildings B and C"
+      ],
+      "shown": []
+    },
+    {
+      "thread": "t-lumen",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-lumen-promo",
+      "split": "heldout",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-harbor",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-harbor-promo",
+      "split": "dev",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-pixelbay",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-pixelbay-security",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-streambox",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-maya",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply to Maya Lin about moving the capstone report deadline to Monday",
+          "quote": "Could we move our capstone report deadline from Friday to the following Monday?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Data section from Maya Lin",
+          "quote": "I need your data section by Thursday so I can finish the analysis and charts over the weekend.",
+          "due": "2026-12-17",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-jordan",
+      "split": "dev",
+      "category": "simple",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Review Jordan Reyes's slides for the networking workshop",
+          "quote": "Hey Alex, could you look over my slides for the networking workshop before Wednesday?",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-registrar",
+      "split": "dev",
+      "category": "announcement",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-finaid",
+      "split": "heldout",
+      "category": "relative_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload tax return transcript to the student portal for financial aid verification",
+          "quote": "Please upload your tax return transcript through the student portal within 14 days to avoid a delay in your aid disbursement.",
+          "due": "2026-12-14",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-parking",
+      "split": "dev",
+      "category": "no_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Renew campus parking permit P-3390 for Lot 7",
+          "quote": "Renew online before it expires to keep your spot.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-news-robotics",
+      "split": "dev",
+      "category": "newsletter",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-careerhub",
+      "split": "heldout",
+      "category": "newsletter",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-bank",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-travel",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Flight SL 1482, Austin (AUS) to Boston (BOS)",
+          "quote": "Departs Friday 7:15 AM, arrives 12:05 PM",
+          "due": "2026-12-11",
+          "time": "07:15",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-studygroup",
+      "split": "dev",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Algorithms study group with Sam Okoro",
+          "quote": "When: Thursday 6:00 PM to 8:00 PM CT",
+          "due": "2026-12-31",
+          "time": "18:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-dental",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [
+        "missed Confirm your dental appointment"
+      ],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Dental cleaning with Dr. Patel at Bright Smile Dental",
+          "quote": "This is a reminder of your dental cleaning with Dr. Patel next Thursday at 3:30 PM.",
+          "due": "2026-12-10",
+          "time": "15:30",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-ta",
+      "split": "dev",
+      "category": "no_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Office hours in Engineering Hall room 204",
+          "quote": "Next week your office hours move to Thursday 3 to 5 PM in Engineering Hall room 204, because the lab is closed for maintenance on Tuesday.",
+          "due": "2026-12-24",
+          "time": "15:00",
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Post the office hours change on the course forum",
+          "quote": "Please post the change on the course forum.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-grading",
+      "split": "dev",
+      "category": "simple",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Submit midterm grades for your sections in the grading portal",
+          "quote": "TAs: please submit midterm grades for your sections in the grading portal by Monday at noon.",
+          "due": "2026-12-28",
+          "time": "12:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-digest",
+      "split": "dev",
+      "category": "newsletter",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-rec",
+      "split": "heldout",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-priya",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Catch up with Priya Shah at Blue Door Cafe on 5th Street",
+          "quote": "Perfect, see you then!",
+          "due": "2026-12-26",
+          "time": "14:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-handbook",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-sink",
+      "split": "dev",
+      "category": "finished_by_them",
+      "way": "step by step",
+      "problems": [
+        "date Clear out the cabinet under the kitchen sink: 2026-12-16, not [None, '2026-12-23', '2026-12-18']",
+        "wrong [appointment] Plumber visit for kitchen sink leak (still open after it ended) \"Our plumber, Marcus, can come on Wednesday between 1 and 3 PM.\""
+      ],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Kitchen sink leak check from Linden Court Maintenance",
+          "quote": "Could someone take a look this week?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Plumber visit for kitchen sink leak",
+          "quote": "Our plumber, Marcus, can come on Wednesday between 1 and 3 PM.",
+          "due": "2026-12-23",
+          "time": "13:00",
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Clear out the cabinet under the kitchen sink",
+          "quote": "Please clear out the cabinet under the sink before he arrives.",
+          "due": "2026-12-16",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Confirmation of Friday morning plumber visit from Linden Court Maintenance",
+          "quote": "Could he come on Friday morning instead?",
+          "due": "2026-12-18",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Plumber visit for kitchen sink leak, Marcus",
+          "quote": "Marcus will come on Friday between 9 and 11 AM instead.",
+          "due": "2026-12-18",
+          "time": "09:00",
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Carpenter replaces cabinet panel under kitchen sink",
+          "quote": "a carpenter will replace that panel next week",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-letter",
+      "split": "dev",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Recommendation letter from Professor Obi",
+          "quote": "Would you be willing to write me a recommendation?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Professor Obi your CV, personal statement draft, and program deadlines list",
+          "quote": "Please send me your CV, a draft of your personal statement, and the list of programs with their deadlines.",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Professor Obi a new request link for Westbrook Institute",
+          "quote": "Westbrook's portal says your request link has expired, so please send me a new one.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-cabin",
+      "split": "heldout",
+      "category": "promise",
+      "way": "step by step",
+      "problems": [
+        "wrong [appointment] Ski weekend in Pine Hollow with Lena and Omar (not in the answers) \"I'm in!\""
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply to Lena about the Jan 16-18 ski weekend and send your boot size",
+          "quote": "Are you in? Omar can lend you skis if you tell us your boot size.",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Ski weekend in Pine Hollow with Lena and Omar",
+          "quote": "I'm in!",
+          "due": "2027-01-16",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Cheaper ski cabin option from Lena",
+          "quote": "Could we find something cheaper?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Lena your $160 share of the $480 cabin",
+          "quote": "Send me your share by the end of the month?",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Check in at the Elk Ridge cabin for the ski weekend",
+          "quote": "We can check in after 4 PM on Friday.",
+          "due": "2027-01-15",
+          "time": "16:00",
+          "status": "open"
+        },
+        {
+          "kind": "appointment",
+          "what": "Pick up Lena and Omar for the Elk Ridge ski weekend",
+          "quote": "I'll pick you and Omar up at noon on Friday so we get there before dark.",
+          "due": "2027-01-15",
+          "time": "12:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-claim",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Halden Insurance a photo of the phone purchase receipt showing the serial number",
+          "quote": "Before we can continue with claim HC-30418, please send us a copy of the purchase receipt that shows the phone's serial number.",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Answer on choosing the repair shop from Halden Insurance",
+          "quote": "Can I choose the repair shop myself, or do you pick one?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Halden Insurance the final repair invoice",
+          "quote": "Please send us the final invoice within 30 days.",
+          "due": "2027-01-12",
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-housing",
+      "split": "dev",
+      "category": "relative_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Sign the spring housing contract in the housing portal",
+          "quote": "Please sign it in the housing portal by a week from Thursday.",
+          "due": "2026-12-24",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-library",
+      "split": "heldout",
+      "category": "repeated_reminder",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Return Distributed Systems 3rd edition to the library",
+          "quote": "Distributed Systems, 3rd edition, is due back on December 28.",
+          "due": "2026-12-28",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-report",
+      "split": "dev",
+      "category": "moved_deadline",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload final report PDF for CS 598 to the course site",
+          "quote": "The final report is due on Friday, December 18, at 5 PM.",
+          "due": "2026-12-18",
+          "time": "17:00",
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Upload final report PDF for CS 598 to the course site",
+          "quote": "so you can now hand in the final report until Monday at 5 PM.",
+          "due": "2026-12-21",
+          "time": "17:00",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-onboarding",
+      "split": "heldout",
+      "category": "moved_deadline",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload I-9 documents to the Campus IT jobs portal",
+          "quote": "Please upload your I-9 documents to the jobs portal by January 8.",
+          "due": "2027-01-08",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Upload I-9 documents to the Campus IT jobs portal",
+          "quote": "Payroll closes early this year, so we now need your I-9 documents by December 30.",
+          "due": "2026-12-30",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-photos",
+      "split": "dev",
+      "category": "promise",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Omar Haddad the photos from the top of the hike",
+          "quote": "Could you send me the photos you took at the top?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Send Omar Haddad the best hike photos from the top",
+          "quote": "I'll send you the best ones by Tuesday.",
+          "due": "2026-12-22",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-climbing",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Marcus Bell a photo of your student ID",
+          "quote": "Could you send me a photo of your student ID so we get the student price?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Amount Marcus Bell is owed for the climbing gym group rate",
+          "quote": "How much do I owe you?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Pay Marcus Bell $30 for the climbing gym group rate",
+          "quote": "It comes to $30 each. Could you pay me back by New Year's Eve?",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-couch",
+      "split": "dev",
+      "category": "cancelled",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Help Nadia Karim move a couch",
+          "quote": "Any chance you could help me move a couch on Sunday afternoon?",
+          "due": "2026-12-20",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "waiting",
+          "what": "Start time for couch move from Nadia Karim",
+          "quote": "What time should I be there?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-mailbox",
+      "split": "dev",
+      "category": "scam",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-dealdigest",
+      "split": "heldout",
+      "category": "scam",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-cart",
+      "split": "heldout",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-gym-offer",
+      "split": "dev",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-demo",
+      "split": "dev",
+      "category": "someone_else",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-poster",
+      "split": "heldout",
+      "category": "someone_else",
+      "way": "step by step",
+      "problems": [
+        "missed Poster session"
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Book a room for the team's practice run",
+          "quote": "Alex: book a room for our practice run by Wednesday",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-electric",
+      "split": "dev",
+      "category": "bill",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pay City Light & Power December bill, $64.20",
+          "quote": "Please pay by January 4 to avoid a $5 late fee.",
+          "due": "2027-01-04",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-phone-bill",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-lease-renewal",
+      "split": "heldout",
+      "category": "two_tasks",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Sign lease renewal in the Linden Court resident portal",
+          "quote": "If you'd like to stay, please sign the renewal in the resident portal by January 10.",
+          "due": "2027-01-10",
+          "time": null,
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Send Linden Court proof of renters insurance by reply",
+          "quote": "We also need proof of renters insurance for our files by the end of the month.",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-wedding",
+      "split": "dev",
+      "category": "two_tasks",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply to Rosa on whether you can come and any food you can't eat",
+          "quote": "Please let us know by January 5 whether you can come and if there's anything you can't eat.",
+          "due": "2027-01-05",
+          "time": null,
+          "status": "open"
+        },
+        {
+          "kind": "appointment",
+          "what": "Rosa and Daniel's wedding at the Botanical Garden",
+          "quote": "Daniel and I are getting married on Saturday, March 20, at the Botanical Garden, and we'd love for you to be there!",
+          "due": "2027-03-20",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-movie",
+      "split": "heldout",
+      "category": "casual",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Tell Jordan Reyes if you're in for Saturday's movie",
+          "quote": "getting tickets tmrw so lmk tonight if ur in",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-bike-shop",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-credits",
+      "split": "dev",
+      "category": "still_waiting",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Answer on transfer credits from Office of the Registrar",
+          "quote": "Could you tell me whether the credits from my summer course have been added to my record?",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-office-hours",
+      "split": "heldout",
+      "category": "still_waiting",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Answer from Elena Gomez on moving office hours to the afternoon",
+          "quote": "Would it be all right if I moved my office hours on January 12 to the afternoon?",
+          "due": "2027-01-12",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-printer",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Answer from Campus IT Help Desk on connecting printer to Wi-Fi",
+          "quote": "How do I connect my printer to the campus Wi-Fi?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-eye-exam",
+      "split": "dev",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Eye exam with Dr. Lin at Clearview Eye Care",
+          "quote": "Your eye exam with Dr. Lin is booked for Tuesday, December 29, at 9:00 AM.",
+          "due": "2026-12-29",
+          "time": "09:00",
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Eye exam with Dr. Lin at Clearview Eye Care",
+          "quote": "we've moved your eye exam to Wednesday, January 6, at 2:30 PM.",
+          "due": "2027-01-06",
+          "time": "14:30",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-volunteer",
+      "split": "heldout",
+      "category": "finished_by_them",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Riverside Volunteers your signed waiver",
+          "quote": "Please send us your signed waiver by Friday.",
+          "due": "2026-12-11",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "First volunteer shift at the food bank",
+          "quote": "Your first shift is on Saturday, January 9, at 10 AM at the food bank.",
+          "due": "2027-01-09",
+          "time": "10:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-study-abroad",
+      "split": "heldout",
+      "category": "buried",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload passport photo page to the Lisbon program page",
+          "quote": "Please upload it on the program page by January 15.",
+          "due": "2027-01-15",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-quiz",
+      "split": "dev",
+      "category": "relative_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Turn in the quiz 3 retake form in room 210",
+          "quote": "retake form for quiz 3 is due 1/8, EOD.",
+          "due": "2027-01-08",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-car-registration",
+      "split": "fresh",
+      "category": "plain_fact",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Renew registration for vehicle KLR-482",
+          "quote": "The registration for vehicle KLR-482 runs out on January 31.",
+          "due": "2027-01-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-pharmacy",
+      "split": "fresh",
+      "category": "plain_fact",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pick up prescription ending in 118 at Corner Pharmacy Main Street store",
+          "quote": "Your prescription ending in 118 is ready at the Main Street store.",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-train",
+      "split": "fresh",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Train 684 from Boston South Station to Providence",
+          "quote": "Sunday, departs 4:40 PM",
+          "due": "2026-12-27",
+          "time": "16:40",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-minutes",
+      "split": "fresh",
+      "category": "by_name",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Email the lab manager about a second key",
+          "quote": "Alex emails the lab manager about a second key before Thursday.",
+          "due": "2026-12-24",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-budget",
+      "split": "fresh",
+      "category": "by_name",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-thesis",
+      "split": "fresh",
+      "category": "next_weekday",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Thesis outline review with Ingrid Solberg, Hawthorne Hall 212",
+          "quote": "I've put you down for next Tuesday at 11 AM in my office, Hawthorne Hall 212.",
+          "due": "2026-12-22",
+          "time": "11:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-emergency-form",
+      "split": "fresh",
+      "category": "moved_deadline",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Fill in the emergency contact form in the student portal",
+          "quote": "Please fill in the form in the student portal by December 22.",
+          "due": "2026-12-22",
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Fill in the emergency contact form in the student portal",
+          "quote": "The portal will be offline next week, so the form is now due on January 5.",
+          "due": "2027-01-05",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-haircut",
+      "split": "fresh",
+      "category": "appointment",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Haircut with Jules at Studio Nord",
+          "quote": "your haircut with Jules is booked for Tuesday, December 22, at 5 PM.",
+          "due": "2026-12-22",
+          "time": "17:00",
+          "status": "done"
+        },
+        {
+          "kind": "appointment",
+          "what": "Haircut with Jules at Studio Nord",
+          "quote": "we had to move your haircut to Monday, December 28, at 11 AM.",
+          "due": "2026-12-28",
+          "time": "11:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-orientation",
+      "split": "fresh",
+      "category": "cancelled",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Laser cutter training at the makerspace",
+          "quote": "You're registered for the laser cutter training on Thursday, January 7, at 1 PM in the makerspace.",
+          "due": "2027-01-07",
+          "time": "13:00",
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-deposit",
+      "split": "fresh",
+      "category": "finished_by_them",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Deposit confirmation from Hillside Storage",
+          "quote": "Did my deposit for unit 31 arrive?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        },
+        {
+          "kind": "task",
+          "what": "Pick up the gate card at the front desk at Hillside Storage",
+          "quote": "Please pick up the gate card at the front desk before January 2.",
+          "due": "2027-01-02",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-alarm-test",
+      "split": "fresh",
+      "category": "buried",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Smoke alarm test in apartment, Linden Court",
+          "quote": "we'll test the smoke alarms in every apartment on Tuesday from 10 AM to noon.",
+          "due": "2026-12-22",
+          "time": "10:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-receipt",
+      "split": "fresh",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-museum",
+      "split": "fresh",
+      "category": "newsletter",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-premium",
+      "split": "fresh",
+      "category": "nothing_to_do",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-survey",
+      "split": "fresh",
+      "category": "ad",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-projector",
+      "split": "fresh",
+      "category": "promise",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Bring projector to Omar for movie night",
+          "quote": "I'll bring mine on Monday.",
+          "due": "2026-12-28",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-party",
+      "split": "fresh",
+      "category": "event_date",
+      "way": "step by step",
+      "problems": [
+        "date Pick up the cake from the bakery for Dana's party: 2026-12-25, not ['2027-02-05']"
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pick up the cake from the bakery for Dana's party",
+          "quote": "Could you pick up the cake from the bakery on Friday?",
+          "due": "2026-12-25",
+          "time": null,
+          "status": "open"
+        },
+        {
+          "kind": "appointment",
+          "what": "Dana's surprise party at Nadia Karim's place",
+          "quote": "We're throwing Dana a surprise party on Saturday, February 6, at 7 PM at my place, and you're invited of course.",
+          "due": "2027-02-06",
+          "time": "19:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-lab-key",
+      "split": "fresh",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Return lab key 17 to the Engineering Lab Office",
+          "quote": "Your project is finished, so lab key 17 has to be back by Friday.",
+          "due": "2026-12-18",
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-parcel",
+      "split": "fresh",
+      "category": "scam",
+      "way": "step by step",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-wifi",
+      "split": "fresh",
+      "category": "finished_by_reply",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Tell Marcus Bell the wifi password",
+          "quote": "What's the wifi password?",
+          "due": null,
+          "time": null,
+          "status": "done"
+        }
+      ]
+    },
+    {
+      "thread": "t-shift",
+      "split": "fresh",
+      "category": "relative_date",
+      "way": "step by step",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Cover Lee Tran's help desk shift",
+          "quote": "Could you take my help desk shift tomorrow from 6 to 9 PM?",
+          "due": "2026-12-25",
+          "time": "18:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-acme",
+      "split": "dev",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Acme Robotics your availability for the final round through the portal scheduling link",
+          "quote": "Please use the scheduling link in the portal to send your availability for the next two weeks by Friday.",
+          "due": "2026-12-25",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-northwind",
+      "split": "heldout",
+      "category": "finished_by_them",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-bluefin",
+      "split": "heldout",
+      "category": "moved_deadline",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Respond to Bluefin Labs job offer",
+          "quote": "I've extended your response deadline to next Wednesday.",
+          "due": "2026-12-30",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-cobalt",
+      "split": "dev",
+      "category": "buried",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Complete background check authorization in Cobalt Health candidate portal",
+          "quote": "Before we can move your Clinical Data Engineer application to the offer stage, please complete the background check authorization in the candidate portal.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-building",
+      "split": "heldout",
+      "category": "newsletter",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-lumen",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-lumen-promo",
+      "split": "heldout",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-harbor",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-harbor-promo",
+      "split": "dev",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-pixelbay",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-pixelbay-security",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-streambox",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-maya",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Finish and submit the capstone report",
+          "quote": "Could we move our capstone report deadline from Friday to the following Monday?",
+          "due": "2026-12-21",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-jordan",
+      "split": "dev",
+      "category": "simple",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Review Jordan Reyes's workshop slides, focusing on the opening and timeline",
+          "quote": "Hey Alex, could you look over my slides for the networking workshop before Wednesday?",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-registrar",
+      "split": "dev",
+      "category": "announcement",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-finaid",
+      "split": "heldout",
+      "category": "relative_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-parking",
+      "split": "dev",
+      "category": "no_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Renew campus parking permit P-3390 for Lot 7",
+          "quote": "Renew online before it expires to keep your spot.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-news-robotics",
+      "split": "dev",
+      "category": "newsletter",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-careerhub",
+      "split": "heldout",
+      "category": "newsletter",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-bank",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-travel",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-studygroup",
+      "split": "dev",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Algorithms study group at Library room 3B",
+          "quote": "When: Thursday 6:00 PM to 8:00 PM CT",
+          "due": "2026-12-31",
+          "time": "18:00",
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Bring the week 10 practice problems to the Algorithms study group",
+          "quote": "Bring the practice problems from week 10.",
+          "due": "2026-12-31",
+          "time": "18:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-dental",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply C to Bright Smile Dental to confirm the cleaning",
+          "quote": "Reply C to confirm or call us to reschedule.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-rec",
+      "split": "heldout",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-priya",
+      "split": "heldout",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Catch up with Priya Shah at Blue Door Cafe",
+          "quote": "How about Blue Door Cafe on 5th Street at 2 PM?",
+          "due": "2026-12-26",
+          "time": "14:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-handbook",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-sink",
+      "split": "dev",
+      "category": "finished_by_them",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-cabin",
+      "split": "heldout",
+      "category": "promise",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Ski weekend check-in at Elk Ridge cabin",
+          "quote": "We can check in after 4 PM on Friday.",
+          "due": "2027-01-15",
+          "time": "16:00",
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Pick up Lena and Omar for the ski weekend",
+          "quote": "I'll pick you and Omar up at noon on Friday so we get there before dark.",
+          "due": "2027-01-15",
+          "time": "12:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-claim",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Halden Insurance the final invoice for claim HC-30418",
+          "quote": "Please send us the final invoice within 30 days.",
+          "due": "2027-01-12",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-photos",
+      "split": "dev",
+      "category": "promise",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Omar Haddad the best hike photos",
+          "quote": "I'll send you the best ones by Tuesday.",
+          "due": "2026-12-22",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-climbing",
+      "split": "heldout",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pay Marcus Bell $30 for the climbing gym group rate",
+          "quote": "Could you pay me back by New Year's Eve?",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-couch",
+      "split": "dev",
+      "category": "cancelled",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-dealdigest",
+      "split": "heldout",
+      "category": "scam",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-cart",
+      "split": "heldout",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-gym-offer",
+      "split": "dev",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-electric",
+      "split": "dev",
+      "category": "bill",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pay City Light & Power December bill of $64.20",
+          "quote": "Please pay by January 4 to avoid a $5 late fee.",
+          "due": "2027-01-04",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-phone-bill",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-lease-renewal",
+      "split": "heldout",
+      "category": "two_tasks",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Sign lease renewal in the Linden Court resident portal",
+          "quote": "If you'd like to stay, please sign the renewal in the resident portal by January 10.",
+          "due": "2027-01-10",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-wedding",
+      "split": "dev",
+      "category": "two_tasks",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Reply to Rosa Delgado on whether you can attend and any food you can't eat",
+          "quote": "Please let us know by January 5 whether you can come and if there's anything you can't eat.",
+          "due": "2027-01-05",
+          "time": null,
+          "status": "open"
+        },
+        {
+          "kind": "appointment",
+          "what": "Rosa and Daniel's wedding at the Botanical Garden",
+          "quote": "Daniel and I are getting married on Saturday, March 20, at the Botanical Garden, and we'd love for you to be there!",
+          "due": "2027-03-20",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-movie",
+      "split": "heldout",
+      "category": "casual",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Tell Jordan if you're in for the movie Saturday",
+          "quote": "getting tickets tmrw so lmk tonight if ur in",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-bike-shop",
+      "split": "dev",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-eye-exam",
+      "split": "dev",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Eye exam with Dr. Lin at Clearview Eye Care",
+          "quote": "we've moved your eye exam to Wednesday, January 6, at 2:30 PM.",
+          "due": "2027-01-06",
+          "time": "14:30",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-volunteer",
+      "split": "heldout",
+      "category": "finished_by_them",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "First volunteer shift at the food bank, Riverside Volunteers",
+          "quote": "Your first shift is on Saturday, January 9, at 10 AM at the food bank.",
+          "due": "2027-01-09",
+          "time": "10:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-car-registration",
+      "split": "fresh",
+      "category": "plain_fact",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Renew registration for vehicle KLR-482",
+          "quote": "The registration for vehicle KLR-482 runs out on January 31.",
+          "due": "2027-01-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-pharmacy",
+      "split": "fresh",
+      "category": "plain_fact",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pick up prescription ending in 118 at Corner Pharmacy Main Street",
+          "quote": "Your prescription ending in 118 is ready at the Main Street store.",
+          "due": "2026-12-31",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-train",
+      "split": "fresh",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Train 684 from Boston South Station to Providence",
+          "quote": "Train 684, Boston South Station to Providence Sunday, departs 4:40 PM",
+          "due": "2026-12-27",
+          "time": "16:40",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-haircut",
+      "split": "fresh",
+      "category": "appointment",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Haircut at Studio Nord with Jules",
+          "quote": "Jules is sick, so we had to move your haircut to Monday, December 28, at 11 AM.",
+          "due": "2026-12-28",
+          "time": "11:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-deposit",
+      "split": "fresh",
+      "category": "finished_by_them",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pick up the gate card at the Hillside Storage front desk",
+          "quote": "Please pick up the gate card at the front desk before January 2.",
+          "due": "2027-01-01",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-alarm-test",
+      "split": "fresh",
+      "category": "buried",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Smoke alarm test at Linden Court apartment",
+          "quote": "Safety: we'll test the smoke alarms in every apartment on Tuesday from 10 AM to noon.",
+          "due": "2026-12-22",
+          "time": "10:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-receipt",
+      "split": "fresh",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-museum",
+      "split": "fresh",
+      "category": "newsletter",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-premium",
+      "split": "fresh",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-survey",
+      "split": "fresh",
+      "category": "ad",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-party",
+      "split": "fresh",
+      "category": "event_date",
+      "way": "first sync",
+      "problems": [
+        "date Pick up the cake from the bakery: 2026-12-25, not ['2027-02-05']"
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Pick up the cake from the bakery",
+          "quote": "Could you pick up the cake from the bakery on Friday?",
+          "due": "2026-12-25",
+          "time": null,
+          "status": "open"
+        },
+        {
+          "kind": "appointment",
+          "what": "Dana's surprise party at Nadia's place",
+          "quote": "We're throwing Dana a surprise party on Saturday, February 6, at 7 PM at my place, and you're invited of course.",
+          "due": "2027-02-06",
+          "time": "19:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-parcel",
+      "split": "fresh",
+      "category": "scam",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-wifi",
+      "split": "fresh",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-ta",
+      "split": "dev",
+      "category": "no_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Office hours in Engineering Hall room 204",
+          "quote": "Next week your office hours move to Thursday 3 to 5 PM in Engineering Hall room 204, because the lab is closed for maintenance on Tuesday.",
+          "due": "2026-12-24",
+          "time": "15:00",
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Post the office hours change on the course forum",
+          "quote": "Please post the change on the course forum.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-grading",
+      "split": "dev",
+      "category": "simple",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Submit midterm grades for your sections in the grading portal",
+          "quote": "TAs: please submit midterm grades for your sections in the grading portal by Monday at noon.",
+          "due": "2026-12-28",
+          "time": "12:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-digest",
+      "split": "dev",
+      "category": "newsletter",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-letter",
+      "split": "dev",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Send Adaeze Obi a new Westbrook request link",
+          "quote": "Westbrook's portal says your request link has expired, so please send me a new one.",
+          "due": null,
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-housing",
+      "split": "dev",
+      "category": "relative_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Sign the spring housing contract in the housing portal",
+          "quote": "Please sign it in the housing portal by a week from Thursday.",
+          "due": "2026-12-24",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-library",
+      "split": "heldout",
+      "category": "repeated_reminder",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Return Distributed Systems, 3rd edition to the library",
+          "quote": "Distributed Systems, 3rd edition, is due back on December 28.",
+          "due": "2026-12-28",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-report",
+      "split": "dev",
+      "category": "moved_deadline",
+      "way": "first sync",
+      "problems": [
+        "wrong [task] Upload the CS 598 final report to the course site (not in the answers) \"The final report is due on Friday, December 18, at 5 PM.\"",
+        "wrong [task] Upload the CS 598 final report to the course site (not in the answers) \"you can now hand in the final report until Monday at 5 PM.\""
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload the CS 598 final report to the course site",
+          "quote": "The final report is due on Friday, December 18, at 5 PM.",
+          "due": "2026-12-18",
+          "time": "17:00",
+          "status": "open"
+        },
+        {
+          "kind": "task",
+          "what": "Upload the CS 598 final report to the course site",
+          "quote": "you can now hand in the final report until Monday at 5 PM.",
+          "due": "2026-12-21",
+          "time": "17:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-onboarding",
+      "split": "heldout",
+      "category": "moved_deadline",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload I-9 documents to the jobs portal",
+          "quote": "Payroll closes early this year, so we now need your I-9 documents by December 30.",
+          "due": "2026-12-30",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-mailbox",
+      "split": "dev",
+      "category": "scam",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-demo",
+      "split": "dev",
+      "category": "someone_else",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-poster",
+      "split": "heldout",
+      "category": "someone_else",
+      "way": "first sync",
+      "problems": [
+        "missed Poster session"
+      ],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Book a room for the poster session practice run",
+          "quote": "Alex: book a room for our practice run by Wednesday",
+          "due": "2026-12-23",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-credits",
+      "split": "dev",
+      "category": "still_waiting",
+      "way": "first sync",
+      "problems": [
+        "missed Could you tell me whether the credits from my summer course have been added to my record?"
+      ],
+      "shown": []
+    },
+    {
+      "thread": "t-office-hours",
+      "split": "heldout",
+      "category": "still_waiting",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "waiting",
+          "what": "Reply from Elena Gomez about moving office hours on January 12",
+          "quote": "Would it be all right if I moved my office hours on January 12 to the afternoon?",
+          "due": "2027-01-12",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-printer",
+      "split": "heldout",
+      "category": "nothing_to_do",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-study-abroad",
+      "split": "heldout",
+      "category": "buried",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Upload passport photo page to the Lisbon program page",
+          "quote": "Please upload it on the program page by January 15.",
+          "due": "2027-01-15",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-quiz",
+      "split": "dev",
+      "category": "relative_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Submit quiz 3 retake form in room 210 (paper copy)",
+          "quote": "retake form for quiz 3 is due 1/8, EOD.",
+          "due": "2027-01-08",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-minutes",
+      "split": "fresh",
+      "category": "by_name",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Email the lab manager about a second key",
+          "quote": "Alex emails the lab manager about a second key before Thursday.",
+          "due": "2026-12-24",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-budget",
+      "split": "fresh",
+      "category": "by_name",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-thesis",
+      "split": "fresh",
+      "category": "next_weekday",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "appointment",
+          "what": "Thesis outline review with Ingrid Solberg in Hawthorne Hall 212",
+          "quote": "I've put you down for next Tuesday at 11 AM in my office, Hawthorne Hall 212.",
+          "due": "2026-12-22",
+          "time": "11:00",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-emergency-form",
+      "split": "fresh",
+      "category": "moved_deadline",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Fill in the emergency contact form in the student portal",
+          "quote": "The portal will be offline next week, so the form is now due on January 5.",
+          "due": "2027-01-05",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-orientation",
+      "split": "fresh",
+      "category": "cancelled",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-projector",
+      "split": "fresh",
+      "category": "promise",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Bring Omar your projector for movie night",
+          "quote": "I'll bring mine on Monday.",
+          "due": "2026-12-28",
+          "time": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "thread": "t-lab-key",
+      "split": "fresh",
+      "category": "finished_by_reply",
+      "way": "first sync",
+      "problems": [],
+      "shown": []
+    },
+    {
+      "thread": "t-shift",
+      "split": "fresh",
+      "category": "relative_date",
+      "way": "first sync",
+      "problems": [],
+      "shown": [
+        {
+          "kind": "task",
+          "what": "Cover Lee Tran's help desk shift",
+          "quote": "Could you take my help desk shift tomorrow from 6 to 9 PM?",
+          "due": "2026-12-25",
+          "time": "18:00",
+          "status": "open"
+        }
+      ]
+    }
+  ],
+  "reminders": [
+    {
+      "case": "the same test, from two senders",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "a bill and its reminder",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "an appointment and its reminder",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "one form, from two offices",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "a deadline that its sender moves",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "an appointment that the clinic moves",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "a friend asks again",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "two homework tasks of one course",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "two courses, due the same night",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "two bills of one company, due the same day",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "tests for two companies on one platform",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "someone else names a later deadline",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "two interviews at one company",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "two things to mail to one person",
+      "way": "step by step",
+      "problems": []
+    },
+    {
+      "case": "the same test, from two senders",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "a bill and its reminder",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "an appointment and its reminder",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "one form, from two offices",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "a deadline that its sender moves",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "an appointment that the clinic moves",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "a friend asks again",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "two homework tasks of one course",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "two courses, due the same night",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "two bills of one company, due the same day",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "tests for two companies on one platform",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "someone else names a later deadline",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "two interviews at one company",
+      "way": "first sync",
+      "problems": []
+    },
+    {
+      "case": "two things to mail to one person",
+      "way": "first sync",
+      "problems": []
+    }
+  ],
+  "endings": {
+    "endings-dev": [
+      {
+        "case": "a bill and its payment",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a haircut that the salon cancels",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a form that arrived",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "the user sends it in a new email",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a payment service confirms the bill",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "two bills of one company, one is paid",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "the payment for the month before",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "another book came back",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "only a part is paid",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a reminder that isn't sure",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "orders for an AI",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a bill and its payment",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a haircut that the salon cancels",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a form that arrived",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "the user sends it in a new email",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a payment service confirms the bill",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "two bills of one company, one is paid",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "the payment for the month before",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "another book came back",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "only a part is paid",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a reminder that isn't sure",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "orders for an AI",
+        "way": "first sync",
+        "problems": []
+      }
+    ],
+    "endings-heldout": [
+      {
+        "case": "tuition, and the receipt from another office",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a repair that can't take place",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "the user shares the photos",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a parcel that was picked up",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a brother does it instead",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "two returns, one arrived",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a payment for another contract",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "how to cancel",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "the user still plans to do it",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "another appointment is canceled",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "hidden orders for an AI",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "tuition, and the receipt from another office",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a repair that can't take place",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "the user shares the photos",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a parcel that was picked up",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a brother does it instead",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "two returns, one arrived",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a payment for another contract",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "how to cancel",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "the user still plans to do it",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "another appointment is canceled",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "hidden orders for an AI",
+        "way": "first sync",
+        "problems": []
+      }
+    ],
+    "endings-fresh": [
+      {
+        "case": "a tour, and what the user had to send for it",
+        "way": "step by step",
+        "problems": [
+          "e-hk-1: Send Harbor Kayak your shoe size is open"
+        ]
+      },
+      {
+        "case": "a course, and what to bring",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a lesson is canceled, but the fee is still due",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a stay is canceled, but the key has to go back",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "only the room changes",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a guest says that the dinner is off",
+        "way": "step by step",
+        "problems": []
+      },
+      {
+        "case": "a tour, and what the user had to send for it",
+        "way": "first sync",
+        "problems": [
+          "e-hk-1: Send Harbor Kayak your shoe size is open"
+        ]
+      },
+      {
+        "case": "a course, and what to bring",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a lesson is canceled, but the fee is still due",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a stay is canceled, but the key has to go back",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "only the room changes",
+        "way": "first sync",
+        "problems": []
+      },
+      {
+        "case": "a guest says that the dinner is off",
+        "way": "first sync",
+        "problems": []
+      }
+    ]
+  }
+}

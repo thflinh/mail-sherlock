@@ -104,7 +104,12 @@ One commit each.
    - The sentence that Claude names has to be in the email, and the email has to be newer than the task's. If Claude isn't sure, nothing happens.
    - "Waiting for a reply" is left out. An answer in a new conversation needs its own rules.
    - Known gap: in a first check, a task that is found after the email that ended it stays open.
-   - Test mail: 22 made-up mailboxes in `backend/evals/endings.json`, half of them held back. **Not measured with Claude yet.**
+   - Known gap: if a visit is canceled, a task that belongs to it can stay open, like "Send us your shoe size".
+   - Measured with 28 made-up mailboxes in `backend/evals/endings.json`: emails that end something, and look-alikes like a payment for another month. Each was checked step by step and as a first sync.
+     - The 11 for tuning were all right at once. Of the 11 held back, 10 were right step by step and all as a first sync. The mistake: a canceled visit left "be at home for it" open.
+     - After a small change of the prompt, all of these 22 were right. Of 6 new mailboxes, 5 were right. The other one is the gap above.
+     - Nothing was closed or asked by mistake, also not in the 80 other test conversations.
+   - Each of these calls cost $0.00017, so about $0.04 more per user per month for 500 emails, half of them promotions. With more than 15 open tasks, a call cost $0.00025 on average.
 
 ## Later
 

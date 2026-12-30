@@ -4,7 +4,7 @@ Run from backend/:
     python -m evals.run_task_eval --answers evals/results/tasks.jsonl --split dev
     python -m evals.run_task_eval --answers evals/results/tasks.jsonl
 
-This calls Claude with the key in backend/.env and costs money, about $0.15 for all of it. It sends
+This calls Claude with the key in backend/.env and costs money, about $0.17 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file and used again if everything
 sent is the same, also the model, so scoring a finished run again is free. It stops at --max-cost.
 The result is written to evals/results/tasks.json.
@@ -15,7 +15,7 @@ Each conversation goes through `tasks.check_new_mail` in two ways:
   found is also compared with the items of the others
 
 The mailboxes in reminders.json go through both ways too (--split reminders for only these), and so do
-those in endings.json (--split endings-dev or endings-heldout).
+those in endings.json (--split endings-dev, endings-heldout, or endings-fresh).
 
 An item is matched to an answer in tasks.jsonl by its email and quote. It's wrong if it matches none
 that is open at that moment, repeats one, or stays open after an email that ends it.
@@ -51,7 +51,7 @@ _CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_
 TRY = contextvars.ContextVar("try", default=1)  # which try the calls belong to, when each question is asked several times
 SPLITS = ("dev", "heldout", "fresh")
 REMINDERS = "reminders"
-ENDINGS = {"endings-dev": "dev", "endings-heldout": "heldout"}
+ENDINGS = {f"endings-{split}": split for split in SPLITS}
 AT_ONCE = 5
 LONGEST_PROMPT = 8000  # characters
 SAME_WORDS = 0.5  # share of the shorter quote's words that the other one has too
@@ -314,14 +314,14 @@ def ending_problems(case: dict, saved: list[dict]) -> list[str]:
         # One that another item replaced is done too, but nothing closed it.
         found = [i for i in saved if {i["email_id"], *(e["email_id"] for e in i.get("other_emails", []))} & set(right["emails"])
                  and i["kind"] != "waiting" and (i["status"] == "open" or "closed" in i)]
-        if len(found) != 1:
-            problems.append(f"{name}: found {len(found)} times")
-        for i in found:
+        if not found:
+            problems.append(f"{name}: not found")
+        for i in found:  # one email can ask for two things, like a visit and to be at home for it
             closed_by = i["closed"]["email"]["email_id"] if "closed" in i else None
             asked_by = i["question"]["email_id"] if "question" in i else None
             if (closed_by, asked_by) != (right.get("closed_by"), right.get("asked_by")):
                 state = f"closed by {closed_by}" if closed_by else f"asked about because of {asked_by}" if asked_by else "open"
-                problems.append(f"{name}: {state}")
+                problems.append(f"{name}: {i['what']} is {state}")
     return problems
 
 

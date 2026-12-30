@@ -63,7 +63,7 @@ def test_endings_are_made_up_and_complete():
             [end] = [item[k] for k in ("closed_by", "asked_by") if k in item] or [None]
             assert item["emails"][0] in ages and (end is None or ages[end] < ages[item["emails"][0]])
             half[c["split"]]["ends" if end else "stays open"] += 1
-    assert set(half) == {"dev", "heldout"} and all(n >= 6 for counts in half.values() for n in counts.values()), half
+    assert set(half) == {"dev", "heldout", "fresh"} and all(half[s][k] >= 6 for s in ("dev", "heldout") for k in ("ends", "stays open")), half
 
 
 def test_answers_use_known_fields():

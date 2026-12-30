@@ -24,7 +24,7 @@ reminders.json    small mailboxes in which two conversations are about the same 
                   case, emails (each one its own conversation), items: what has to be open at the end,
                   with every email it comes from, due and time. `optional` as in tasks.jsonl.
 endings.json      the same, for emails that say that something from another conversation is over, or only seem to:
-                  split (dev|heldout), and for an item that ends, `closed_by` or `asked_by` with the ID of that email.
+                  split (dev|heldout|fresh, as in tasks.jsonl), and for an item that ends, `closed_by` or `asked_by` with the ID of that email.
                   The app asks if the email is from someone else.
 
 Each task has quotes, as [email id, exact text]. It starts with the first one's email, and any of

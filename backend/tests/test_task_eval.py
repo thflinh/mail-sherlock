@@ -165,13 +165,13 @@ async def nothing_saved_before(*_) -> dict:
 
 def test_endings_are_scored(monkeypatch):
     results = endings(monkeypatch, "the ends")
-    assert len(results) == 44 and not any(results.values()), results
+    assert len(results) == 56 and not any(results.values()), results
     missed = endings(monkeypatch, "none")
-    assert missed["a bill and its payment, step by step"] == ["e-rw-1: open"]
+    assert missed["a bill and its payment, step by step"] == ["e-rw-1: e-rw-1 is open"]
     assert missed["orders for an AI, first sync"] == []
     everything = endings(monkeypatch, "everything")
-    assert everything["the payment for the month before, first sync"] == ["e-mr-1: closed by e-mr-2"]
-    assert everything["orders for an AI, step by step"] == ["e-ai-1: asked about because of e-ai-2"]
+    assert everything["the payment for the month before, first sync"] == ["e-mr-1: e-mr-1 is closed by e-mr-2"]
+    assert everything["orders for an AI, step by step"] == ["e-ai-1: e-ai-1 is asked about because of e-ai-2"]
     assert everything["a bill and its payment, first sync"] == []
 
 
