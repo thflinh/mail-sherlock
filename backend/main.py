@@ -48,7 +48,7 @@ from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
 from tasks import (
-    LOOK_BACK, check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_done, list_open,
+    LOOK_BACK, answer_no, check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_done, list_open,
     mark_stored, move_back, set_status,
 )
 from watch_mail import compare_new_mail
@@ -908,7 +908,7 @@ async def get_tasks(request: Request):
     tasks = await list_open(db, account) if account else []
     done = await list_done(db, account) if account else []
     if account:
-        reasons = [t["email"] for t in done] + [t["moved"] and t["moved"]["email"] for t in tasks]
+        reasons = [t["email"] for t in done] + [t[k] and t[k]["email"] for t in tasks for k in ("moved", "question")]
         await mark_stored(db, account, [e for t in tasks for e in t["emails"]] + [e for e in reasons if e])
     if account.get("cases_on"):
         of_tasks = await cases.of_tasks(db, session_id)
@@ -945,6 +945,19 @@ async def undo_move(task_id: str, request: Request):
     session_id = await _resolve_session(request)
     if not await move_back(get_db(), session_id, task_id):
         raise HTTPException(status_code=404, detail="There is nothing to undo.")
+    return {"ok": True}
+
+
+class NotOver(BaseModel):
+    email_id: str
+
+
+@app.post("/tasks/{task_id}/not-over")
+async def keep_task_open(task_id: str, answer: NotOver, request: Request):
+    """The user's "No" to the question on a task. A "Yes" is the same as the tick."""
+    session_id = await _resolve_session(request)
+    if not await answer_no(get_db(), session_id, task_id, answer.email_id):
+        raise HTTPException(status_code=404, detail="This question is gone.")
     return {"ok": True}
 
 

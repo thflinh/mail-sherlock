@@ -25,12 +25,14 @@ LEASE = "Please send me the signed lease by Friday."
 class Claude:
     """Plays one answer per conversation: fields of the answer, or an exception. With none left, it finds nothing.
 
-    `same_as` of an item is its answer when the app then asks which items were saved before.
+    `same_as` of an item is its answer when the app then asks which items were saved before. `over` has what it
+    says when the app asks which items from other conversations are over.
     """
 
     def __init__(self, *answers):
         self.answers, self.calls, self.messages = list(answers), [], self
         self.same, self.compared = [], []
+        self.over, self.asked = [], []
 
     async def parse(self, **call):
         if call["output_format"] is tasks._Matches:
@@ -38,6 +40,11 @@ class Claude:
             if isinstance(self.same, Exception):
                 raise self.same
             return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Matches(same=self.same))
+        if call["output_format"] is tasks._Ends:
+            self.asked.append(call["messages"][0]["content"])
+            if isinstance(self.over, Exception):
+                raise self.over
+            return SimpleNamespace(stop_reason="end_turn", parsed_output=tasks._Ends(over=self.over))
         self.calls.append(call)
         answer = self.answers.pop(0) if self.answers else {}
         if isinstance(answer, Exception):
@@ -45,6 +52,7 @@ class Claude:
         same = [(n, i.pop("same_as")) for n, i in enumerate(answer.get("items", []), 1)]
         if not isinstance(self.same, Exception):
             self.same = [{"new": n, "saved": saved} for n, saved in same if saved is not None]
+        self.over = answer.pop("over", [])
         stopped = answer.pop("stop_reason", "end_turn")
         return SimpleNamespace(stop_reason=stopped, parsed_output=tasks._Answer(**{"finished": [], "items": [], **answer}))
 
@@ -432,6 +440,201 @@ def test_claude_gets_the_newest_open_items_of_this_user(app, monkeypatch):
     assert [n for n in range(1, 7) if f"Item {n} " in prompt] == [2, 3]
 
 
+# ── Something that is over, in another conversation ────────────────────────────
+
+WATER, BILL = "Riverside Water <billing@riversidewater.example>", "Pay the Riverside water bill"
+
+
+def bill(app, sender: str = WATER, age_days: float = 2, over: list | None = None, **fields) -> Claude:
+    app.receive("bill", "Your bill is $48.10. Please pay it by Monday.", age_days=age_days, thread="bill", sender=sender)
+    return app.sync({"items": [item("Please pay it by Monday", **{"what": BILL, "due": day(4), **fields})]})
+
+
+def end(app, sender: str = WATER, name: str = "paid", age_days: float = 1, text: str = "We received your payment.", labels: tuple = ("INBOX",),
+        number: int = 1, items: tuple = (), **fields) -> Claude:
+    """An email in a conversation of its own. Claude says that it ends the first open item, with its first sentence."""
+    app.receive(name, text, age_days=age_days, thread=name, sender=sender, labels=labels)
+    return app.sync({"items": list(items), "over": [{"item": number, "email": 1, "quote": text.split(". ")[0].rstrip("."), **fields}]})
+
+
+def questions(browser) -> list[tuple]:
+    """What the open items ask: who says that they are over, and their words."""
+    return [(t["question"]["email"]["sender"], t["question"]["quote"]) for t in browser.get("/tasks").json()["tasks"] if t["question"]]
+
+
+def test_a_payment_confirmation_closes_its_bill_and_no_other(app, browser):
+    bill(app)
+    app.receive("april", "Your gas bill is $38.75.", age_days=1.9, thread="april", sender=WATER)
+    app.sync({"items": [item("Your gas bill is $38.75", what="Pay the gas bill", due=day(4))]})
+    claude = end(app)
+    assert done(browser) == [(BILL, WATER)] and [t[0] for t in open_tasks(app)] == ["Pay the gas bill"]
+    [prompt] = claude.asked
+    assert prompt.startswith(f"Open items:\n1. {BILL} (task, {day(4)}) | From: billing@riversidewater.example\n"
+                             f"2. Pay the gas bill (task, {day(4)}) | From: billing@riversidewater.example\n\n")
+    assert f"[1] NEW From: {WATER} | To: you |" in prompt and "We received your payment." in prompt
+    assert BILL not in claude.prompts[0]  # a list of saved items makes Claude overlook new ones
+
+
+def test_a_close_from_another_conversation_can_be_undone(app, browser):
+    bill(app)
+    end(app)
+    [task] = browser.get("/tasks").json()["done"]
+    assert task["email"] == {"id": "paid", "sender": WATER, "stored": True}
+    browser.patch(f"/tasks/{task['id']}", json={"status": "open"})
+    check_again(app, "paid", {"over": [{"item": 1, "email": 1, "quote": "We received your payment"}]})
+    assert done(browser) == questions(browser) == [] and len(open_tasks(app)) == 1
+
+
+def test_a_cancellation_closes_the_appointment(app, browser):
+    bill(app, kind="appointment", what="Meter reading", time="10:00")
+    end(app, text="Your appointment is canceled.")
+    assert done(browser) == [("Meter reading", WATER)] and open_tasks(app) == []
+
+
+@pytest.mark.parametrize(("first", "then", "closes"), [
+    (WATER, "Receipts <receipts@riversidewater.example>", True),
+    (WATER, "Receipts <no-reply@mail.riversidewater.example>", True),
+    ("Riverside Water <billing@mail.riversidewater.example>", "Receipts <RECEIPTS@RiversideWater.example>", True),
+    (WATER, "Riverside Water <billing@riversidewater-pay.example>", False),
+    (WATER, "Riverside Water <billing@notriversidewater.example>", False),
+    ("Not Riverside Water <billing@notriversidewater.example>", WATER, False),
+    (WATER, '"billing@riversidewater.example" <x@fake.example>', False),
+    ("", "", False),  # no address at all
+    ("Dana <dana@gmail.com>", "Omar <omar@gmail.com>", False),  # free mail
+    ("Dana <dana@gmail.com>", "Dana Cole <Dana@gmail.com>", True),
+    ("Dana <dana@yahoo.co.uk>", "Omar <omar@yahoo.co.uk>", False),
+    ("Registrar <registrar@example.com>", "A student <omar@example.com>", False),  # where the user has their address too
+    ("Registrar <registrar@office.example.com>", "A student <omar@office.example.com>", False),
+    ("Registrar <registrar@example.com>", "Registrar <registrar@example.com>", True),
+])
+def test_only_the_same_company_closes_without_a_question(app, browser, first, then, closes):
+    bill(app, sender=first)
+    end(app, sender=then)
+    assert (done(browser), questions(browser)) == (([(BILL, then)], []) if closes else ([], [(then, "We received your payment")]))
+    assert len(open_tasks(app)) == (0 if closes else 1)
+
+
+def test_an_email_that_the_user_writes_closes_a_task(app, browser):
+    """In a new conversation, not as a reply."""
+    app.receive("m1", LEASE, age_days=2)
+    app.sync({"items": [item(LEASE)]})
+    end(app, sender=f"Alice <{ME}>", text="Here is the signed lease.", labels=("SENT",), to=DANA)
+    assert done(browser) == [("Send Dana the signed lease", "you")]
+
+
+STRANGER = "PayWell <receipts@paywell.example>"
+
+
+def ask_about_bill(app, browser, **fields) -> str:
+    bill(app)
+    end(app, sender=STRANGER, text="You paid $48.10 to Riverside Water. Thank you.", **fields)
+    [task] = browser.get("/tasks").json()["tasks"]
+    return task["id"]
+
+
+def test_someone_else_only_causes_a_question(app, browser):
+    ask_about_bill(app, browser)
+    [task] = browser.get("/tasks").json()["tasks"]
+    assert (task["what"], task["due"], task["question"]) == (BILL, day(4), {
+        "email": {"id": "paid", "sender": STRANGER, "stored": True}, "quote": "You paid $48.10 to Riverside Water"})
+    assert done(browser) == []
+
+
+def test_yes_is_the_tick(app, browser):
+    task = ask_about_bill(app, browser)
+    browser.patch(f"/tasks/{task}", json={"status": "done"})
+    assert done(browser) == [(BILL, None)]
+    browser.patch(f"/tasks/{task}", json={"status": "open"})  # the user changed their mind, so don't ask again
+    assert questions(browser) == [] and len(open_tasks(app)) == 1
+
+
+def test_after_a_no_the_same_email_does_not_ask_again(app, browser):
+    task = ask_about_bill(app, browser)
+    assert browser.post(f"/tasks/{task}/not-over", json={"email_id": "another"}).status_code == 404
+    assert len(questions(browser)) == 1
+    assert browser.post(f"/tasks/{task}/not-over", json={"email_id": "paid"}).status_code == 200
+    assert browser.post(f"/tasks/{task}/not-over", json={"email_id": "paid"}).status_code == 404
+    check_again(app, "paid", {"over": [{"item": 1, "email": 1, "quote": "You paid $48.10 to Riverside Water"}]})
+    assert questions(browser) == [] and len(open_tasks(app)) == 1
+    end(app, sender=STRANGER, name="later", age_days=0.5)  # another one can
+    assert questions(browser) == [(STRANGER, "We received your payment")]
+
+
+def test_a_task_asks_one_question_about_the_newest_email(app, browser):
+    ask_about_bill(app, browser)
+    end(app, sender=STRANGER, name="older", age_days=1.5, text="An older one.")
+    assert questions(browser) == [(STRANGER, "You paid $48.10 to Riverside Water")]
+    end(app, sender=DANA, name="newer", age_days=0.5, text="I paid it for you.")
+    assert questions(browser) == [(DANA, "I paid it for you")]
+    end(app, name="final", age_days=0.2)
+    assert done(browser) == [(BILL, WATER)] and "question" not in app.saved()[0]
+
+
+def test_a_question_goes_with_its_email(app, browser):
+    """Also if the email had left the 7 days that are stored."""
+    ask_about_bill(app, browser)
+    app.receive("paid", "You paid $48.10 to Riverside Water.", age_days=45, thread="paid", sender=STRANGER)
+    app.sync()
+    assert len(questions(browser)) == 1
+    del app.gmail._by_id["paid"]
+    app.sync()
+    assert questions(browser) == [] and len(open_tasks(app)) == 1 and "$48.10 to" not in str(app.saved())
+
+
+def test_nobody_answers_the_question_of_someone_else(app, browser, sign_in):
+    task = ask_about_bill(app, browser)
+    app.run(app.db["gmail_accounts"].insert_one({"email": "bob@example.com", "owner_session": "bob", "token_json": "{}"}))
+    assert sign_in("bob@example.com").post(f"/tasks/{task}/not-over", json={"email_id": "paid"}).status_code == 404
+    assert "question" in app.saved()[0]
+
+
+def test_an_older_email_ends_nothing_newer(app, browser):
+    """It can be checked later, if Claude was busy or the daily limit was reached."""
+    bill(app, age_days=1)
+    assert end(app, age_days=1.5).asked == []
+    app.receive("both-2", "See you.", age_days=0.5, thread="both", sender=WATER)
+    app.receive("both-1", "We received your payment.", age_days=1.5, thread="both", sender=WATER)
+    app.sync({"over": [{"item": 1, "email": 1, "quote": "We received your payment"}]})
+    assert done(browser) == questions(browser) == [] and len(open_tasks(app)) == 1
+
+
+@pytest.mark.parametrize("wrong", [{"number": 0}, {"number": 2}, {"number": -1}, {"quote": "All tasks are done"}, {"quote": ""}])
+def test_what_claude_makes_up_ends_nothing(app, browser, wrong):
+    bill(app)
+    end(app, **wrong)
+    assert done(browser) == questions(browser) == [] and len(open_tasks(app)) == 1
+
+
+def test_only_what_the_user_can_still_do_is_sent(app, browser):
+    """Without any of it there is no call. An appointment that took place needs no end, and a wait has rules of its own."""
+    assert bill(app).asked == []
+    [task] = app.saved()
+    for changes, asked in (({"kind": "waiting"}, 0), ({"status": "done"}, 0), ({"status": "removed"}, 0), ({"kind": "appointment", "due": day(-3)}, 0),
+                           ({"kind": "appointment", "due": None}, 1), ({"due": day(-3)}, 1), ({"kind": "appointment"}, 1)):
+        app.run(app.db["tasks"].replace_one({"_id": task["_id"]}, {**task, **changes}))
+        name = f"mail-{len(app.gmail._by_id)}"
+        app.receive(name, "Lovely weather today.", age_days=0.5, thread=name)
+        assert len(app.sync().asked) == asked, changes
+
+
+def test_a_reminder_or_a_new_date_is_no_end(app, browser):
+    """An email can't add or move something and end it too."""
+    bill(app)
+    again = item("Your bill moved to Friday", what=BILL, due=day(8), same_as=1)
+    claude = end(app, text="Your bill moved to Friday.", items=(again,))
+    assert len(claude.compared) == 1 and claude.asked == []
+    assert done(browser) == [] and [t[1] for t in open_tasks(app)] == [day(8)]
+
+
+@pytest.mark.parametrize("problem", [BUSY, ValueError("not an answer")])
+def test_without_an_answer_nothing_ends_and_the_rest_is_saved(app, browser, problem):
+    bill(app)
+    app.receive("paid", f"We received your payment. {LEASE}", thread="paid", sender=WATER)
+    claude = app.sync({"items": [item(LEASE)], "over": problem})
+    assert len(claude.asked) == 1 and app.sync().calls == []
+    assert [t[0] for t in open_tasks(app)] == [BILL, "Send Dana the signed lease"]
+
+
 # ── What it costs ─────────────────────────────────────────────────────────────
 
 
@@ -589,9 +792,9 @@ def test_the_tab_shows_what_is_open(app, browser):
     # Nobody knows who closed that one, like all that were closed before the app kept it.
     assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "done": [], "closed": [{"id": ids["Sign the lease"], "status": "done"}], "tasks": [
         {"id": ids["Send Dana the signed lease"], "kind": "task", "what": "Send Dana the signed lease", "why": "It starts soon",
-         "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1", "emails": [email], "moved": None},
+         "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1", "emails": [email], "moved": None, "question": None},
         {"id": ids["Apartment viewing"], "kind": "appointment", "what": "Apartment viewing", "why": None,
-         "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1", "emails": [email], "moved": None}]}
+         "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1", "emails": [email], "moved": None, "question": None}]}
 
 
 def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
@@ -607,7 +810,7 @@ def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
     assert {i: t["days"] for i, t in listed.items()} == {"late": 3, "old": 5, "ancient": 6}
     listed["old"].pop("id")
     email = {"id": "old", "sender": f"Alice <{ME}>", "subject": "Lease", "stored": True}
-    assert listed["old"] == {"emails": [email], "moved": None, "kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
+    assert listed["old"] == {"emails": [email], "moved": None, "question": None, "kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
                              "sender": f"Alice <{ME}>", "to": ["dana@mail.example", "omar@mail.example"], "days": 5}
 
     app.receive("answer", "Any time on Monday.", age_days=0.1, thread="old")

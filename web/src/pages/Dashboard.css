@@ -461,12 +461,12 @@
 .db-letter-mark .db-postmark .big { font-size: 30px; }
 .db-letter h2 { padding: 6px 0; font-family: var(--serif); font-size: 27px; font-weight: 400; line-height: 1.12; letter-spacing: -0.3px; color: var(--ink); text-wrap: balance; }
 .db-letter h2.long { padding-top: 2px; font-size: 23px; line-height: 1.18; letter-spacing: -0.2px; }
-.db-letter h2 strong { font-weight: 400; }
+.db-letter h2 :is(strong, em) { font-weight: 400; }
 .db-letter-body.below { clear: both; }
 .db-letter-body > p { margin-top: 8px; max-width: 34em; }
 .db-letter-body > p:first-child { margin-top: 0; }
 .db-letter h3 { margin-top: 14px; font-family: var(--serif); font-size: 21px; font-weight: 400; line-height: 1.15; color: var(--ink); }
-.db-letter strong { font-weight: 600; color: var(--ink); }
+.db-letter :is(strong, em) { font-weight: 600; color: var(--ink); }
 .db-letter-note { font-size: 15px; color: var(--muted); }
 
 .db-letter-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
@@ -1094,7 +1094,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-mail-body a:hover { background: var(--primary-soft); }
 .db-mail-body .item { display: flex; gap: 10px; }
 .db-mail-body .item + .item { margin-top: 5px; }
-.db-mail-body .item i { flex-shrink: 0; min-width: 10px; font-style: normal; color: var(--primary); }
+.db-mail-body .item i { flex-shrink: 0; min-width: 10px; color: var(--primary); }
 .db-mail-body .item span { min-width: 0; }
 /* A link alone in its line was a button in the email. */
 .db-mail-body .button a { display: inline-block; padding: 6px 16px; border: 1.5px solid var(--accent); border-radius: 999px; font: 600 14px / 1.45 "Plus Jakarta Sans", system-ui, sans-serif; text-decoration: none; transition: background 0.2s, border-color 0.2s; }
@@ -1263,7 +1263,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   overflow-wrap: anywhere;
 }
 .db-today-main::after { content: ""; position: absolute; inset: 0; } /* a click anywhere on the card opens the email */
-:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar, .db-today-details) { position: relative; z-index: 1; }
+:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar, .db-today-details, .db-today-ask) { position: relative; z-index: 1; }
 .db-today-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .db-today-title strong {
   font-size: 15.5px;
@@ -1281,11 +1281,10 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-today-more > span::before { content: ""; height: 1px; }
 /* The email's own words are in serif; what Sherlock says is not. */
 .db-today-more q {
-  font-family: var(--serif);
-  font-size: 16.5px;
-  line-height: 1.3;
-  font-style: italic;
-  color: var(--muted);
+  font-family: var(--letter);
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text2);
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -1310,6 +1309,9 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-today-item .more { padding: 0; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; overflow-wrap: anywhere; }
 .db-today-details p .more { margin-left: 8px; }
 .db .db-today-details :focus-visible { outline-offset: -2px; } /* the box around them hides what is outside it */
+.db-today-ask { margin-top: 8px; padding: 9px 14px; border-radius: 14px; background: var(--primary-soft); color: var(--ink); font-size: 13.5px; }
+.db-today-ask .db-slip-buttons { margin-top: 4px; }
+.db .db-today-ask :focus-visible { outline-offset: -2px; } /* the box around them hides what is outside it */
 .db-today-item.done p { font-size: 13px; }
 .db-today-item.done .more { margin-left: 8px; }
 /* Cards, labels, and small buttons are glass */

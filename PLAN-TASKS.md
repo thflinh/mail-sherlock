@@ -97,6 +97,14 @@ One commit each.
    - The daily message says in one line what Sherlock closed or moved since the last one.
    - Claude doesn't say which email closed a task. If several new ones came in one conversation between two checks, the newest is shown as the reason.
    - A reminder that joined the wrong task can't be taken out. In the test that never happened.
+7. **An email in another conversation can close a task** (decided 2026-12-29, [issue #63](https://github.com/thflinh/mail-sherlock/issues/63)). "We received your payment" is often a new conversation, and then the task stayed open.
+   - One more small call for each conversation with new mail gets the open tasks and appointments from other conversations, and says which ones are over. Without any, there is no call. It has a prompt of its own, for the reason in decision 5.
+   - The same company closes a task: the same domain, or one that is part of the other. For free mail like Gmail, and at the user's own school or work, it has to be the same address. An email that the user wrote closes a task too.
+   - Anyone else only causes a question on the task's card. "Yes" is the same as the tick. After "No", that email never asks again.
+   - The sentence that Claude names has to be in the email, and the email has to be newer than the task's. If Claude isn't sure, nothing happens.
+   - "Waiting for a reply" is left out. An answer in a new conversation needs its own rules.
+   - Known gap: in a first check, a task that is found after the email that ended it stays open.
+   - Test mail: 22 made-up mailboxes in `backend/evals/endings.json`, half of them held back. **Not measured with Claude yet.**
 
 ## Later
 

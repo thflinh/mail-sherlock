@@ -46,7 +46,7 @@ class Claude(FakeClaude):
         answer = {
             agent_search.Intent: lambda: {**agent_search._fallback(asked), "mode": "answer", "kind": "count" if len(asked) % 2 else "fact"},
             agent_search._Ranking: lambda: {"ids": []}, agent_search._Expected: lambda: {"expected": None},
-            tasks._Answer: lambda: {"finished": [], "items": [TASK]}, tasks._Matches: lambda: {"same": []},
+            tasks._Answer: lambda: {"finished": [], "items": [TASK]}, tasks._Matches: lambda: {"same": []}, tasks._Ends: lambda: {"over": []},
             watch_mail._Answer: lambda: {"matches": []}, case_mail._Answer: lambda: {"news": []},
             style._Note: lambda: {"lines": ["Short and friendly."]},
         }.get(wanted, lambda: {"yes": True, "why": "so"})()

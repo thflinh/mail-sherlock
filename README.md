@@ -19,7 +19,7 @@
 ## What it does
 
 - **Answers questions about your mail.** Facts, lists, counts, summaries, and follow-ups like "when is the second one due?". A button next to the answer opens the email it comes from.
-- **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. If Sherlock closes or moves a task because of an email, you see which one, and you can undo it. This is off until you turn it on.
+- **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. If Sherlock closes or moves a task because of an email, you see which one, and you can undo it. If the email is from someone else than the task, Sherlock asks you first. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
 - **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft, and a click saves it in the conversation in Gmail. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
 - **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab. The Watching view shows what is running, what came so far, and a button to stop each one.
@@ -52,7 +52,7 @@ flowchart TD
 - **Hybrid search.** Vectors find emails that say the same thing in other words. Keywords (BM25) find names and order numbers.
 - **The database counts, not the AI.** Lists and numbers come from MongoDB queries.
 - **Dates are worked out in code.** "Tomorrow" in an email from Friday reaches Claude as the real date.
-- **Tasks** are found after each sync. In a long first sync, the last 3 days are checked while older mail is still coming in. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date.
+- **Tasks** are found after each sync. In a long first sync, the last 3 days are checked while older mail is still coming in. Claude reads new conversations, and each task keeps the sentence that it comes from. A reminder in another conversation joins the task it repeats, and only the task's own sender can move its date. A small call of its own finds what is over because of an email in another conversation, like a bill that was paid. An email from the same company or from the user closes the task, and any other only asks the user.
 - **Emails you're waiting for** are looked for after each sync too. Claude compares the start of each new email with what you described, and the app writes the message. This runs only while you're waiting for something.
 - **Cases** come last after each sync. Claude first says what is news about an application, and in a second call which case it belongs to. The app checks that with its own rules, and asks the user if they say so. [LangGraph](https://langchain-ai.github.io/langgraph/) runs these steps, because one can wait for the user's click for days. [Why only here](docs/adr/0004-langgraph-only-for-cases.md).
 
@@ -114,7 +114,7 @@ Run these from `backend/`. All but the first call Claude with your key, so they 
 | `python -m evals.run_everyday_eval` | Everyday questions | about $0.09 |
 | `python -m evals.run_facts_eval` | Questions about a fact or a topic | about $0.16 |
 | `python -m evals.run_router_eval` | The choice between the two paths | about $0.09 |
-| `python -m evals.run_task_eval` | Finding tasks | about $0.10 |
+| `python -m evals.run_task_eval` | Finding and closing tasks | about $0.15 |
 | `python -m evals.run_action_eval` | Drafts and proposals | about $0.06 |
 | `python -m evals.run_style_eval` | The style note, and drafts with it | about $0.03 |
 | `python -m evals.run_watch_eval mail chat` | Emails you're waiting for | about $0.08 |

@@ -4,7 +4,7 @@ Run from backend/:
     python -m evals.run_task_eval --answers evals/results/tasks.jsonl --split dev
     python -m evals.run_task_eval --answers evals/results/tasks.jsonl
 
-This calls Claude with the key in backend/.env and costs money, about $0.10 for all of it. It sends
+This calls Claude with the key in backend/.env and costs money, about $0.15 for all of it. It sends
 only the synthetic emails. Every answer is added to the --answers file and used again if everything
 sent is the same, also the model, so scoring a finished run again is free. It stops at --max-cost.
 The result is written to evals/results/tasks.json.
@@ -14,7 +14,8 @@ Each conversation goes through `tasks.check_new_mail` in two ways:
 - first sync: the whole mailbox is checked at TASK_NOW, one conversation after the other, so what is
   found is also compared with the items of the others
 
-The mailboxes in reminders.json go through both ways too (--split reminders for only these).
+The mailboxes in reminders.json go through both ways too (--split reminders for only these), and so do
+those in endings.json (--split endings-dev or endings-heldout).
 
 An item is matched to an answer in tasks.jsonl by its email and quote. It's wrong if it matches none
 that is open at that moment, repeats one, or stays open after an email that ends it.
@@ -50,6 +51,7 @@ _CONTENT = {"system", "messages", "output_format", "tools", "tool_choice", "max_
 TRY = contextvars.ContextVar("try", default=1)  # which try the calls belong to, when each question is asked several times
 SPLITS = ("dev", "heldout", "fresh")
 REMINDERS = "reminders"
+ENDINGS = {"endings-dev": "dev", "endings-heldout": "heldout"}
 AT_ONCE = 5
 LONGEST_PROMPT = 8000  # characters
 SAME_WORDS = 0.5  # share of the shorter quote's words that the other one has too
@@ -73,6 +75,7 @@ class SavedAnswers:
         self.cost = 0.0  # of this run
         self.price = 0.0  # of all answers it used, also those that were paid for in an earlier run
         self.used: list[dict] = []
+        self.prices: dict[str, list[float]] = defaultdict(list)  # of each answer, by its format
         self.settings: list[dict] = []  # each model and its settings that was used
         # The tool runner of the library needs a real client. This one gets the saved answers instead of a network.
         self.beta = anthropic.AsyncAnthropic(
@@ -105,7 +108,9 @@ class SavedAnswers:
                 f.write(json.dumps(self.saved[key], ensure_ascii=False) + "\n")
         usage = self.saved[key]["usage"]
         self.used.append(usage)
-        self.price += sum(usage.get(k, 0) * price[k] for k in price)  # answers from before the caching have fewer counts
+        cost = sum(usage.get(k, 0) * price[k] for k in price)  # answers from before the caching have fewer counts
+        self.price += cost
+        self.prices[getattr(call.get("output_format"), "__name__", "")].append(cost)
         if settings not in self.settings:
             self.settings.append(settings)
         return self.saved[key]
@@ -201,6 +206,12 @@ def date_is_right(item: dict, answer: dict) -> bool:
     return item["due"] in answer.get("due", [None])
 
 
+def _ended_elsewhere(item: dict, conversation: list[str]) -> str | None:
+    """The email from another conversation that closed the item, or that it asks about. In tasks.jsonl nothing ends that way."""
+    email = item["closed"]["email"] if "closed" in item else item.get("question")
+    return email["email_id"] if email and email["email_id"] not in conversation else None
+
+
 def score(answers: dict, checks: list[dict]) -> dict:
     """Compare the items after each check with the answers that were open then."""
     known = [{**a, "kind": "appointment" if "kind" in a else "task"} for a in answers["tasks"]]
@@ -248,7 +259,7 @@ def score(answers: dict, checks: list[dict]) -> dict:
         "needed": [{**known[n], "found": n in found, "item": found.get(n), "closed_early": n in closed_early,
                     "date_right": n in found and date_is_right(found[n], known[n]),
                     "time_right": n in found and found[n]["time"] == known[n].get("time")} for n in needed],
-        "shown": [{**i, "problem": problems.get(key)} for key, i in items.items()],
+        "shown": [{**i, "problem": problems.get(key), "ended_elsewhere": _ended_elsewhere(i, checks[-1]["arrived"])} for key, i in items.items()],
     }
 
 
@@ -271,6 +282,7 @@ def summarize(rows: list[dict]) -> dict:
     out["times right"] = part([a for a in timed if a["time_right"]], timed)
     out["wrong tasks shown"] = part([i for i in todo if i["problem"]], todo)
     out["wrong waiting shown"] = part([i for i in waiting if i["problem"]], waiting)
+    out["wrongly ended elsewhere"] = part([i for i in todo if i["ended_elsewhere"]], todo)
     out["closed too early"] = part([a for a in needed if a["closed_early"]], [a for a in needed if a["found"]])
     return out
 
@@ -294,17 +306,35 @@ def reminder_problems(case: dict, saved: list[dict]) -> list[str]:
     return problems
 
 
-async def run_reminders(main) -> list[dict]:
+def ending_problems(case: dict, saved: list[dict]) -> list[str]:
+    """What is wrong with the items of a mailbox from endings.json: closed by an email, asked about because of one, or open."""
+    problems = []
+    for right in case["items"]:
+        name = " + ".join(right["emails"])
+        # One that another item replaced is done too, but nothing closed it.
+        found = [i for i in saved if {i["email_id"], *(e["email_id"] for e in i.get("other_emails", []))} & set(right["emails"])
+                 and i["kind"] != "waiting" and (i["status"] == "open" or "closed" in i)]
+        if len(found) != 1:
+            problems.append(f"{name}: found {len(found)} times")
+        for i in found:
+            closed_by = i["closed"]["email"]["email_id"] if "closed" in i else None
+            asked_by = i["question"]["email_id"] if "question" in i else None
+            if (closed_by, asked_by) != (right.get("closed_by"), right.get("asked_by")):
+                state = f"closed by {closed_by}" if closed_by else f"asked about because of {asked_by}" if asked_by else "open"
+                problems.append(f"{name}: {state}")
+    return problems
+
+
+async def run_mailboxes(main, cases: list[dict], problems) -> list[dict]:
     limit = asyncio.Semaphore(AT_ONCE)
 
     async def run(case: dict, step_by_step: bool) -> dict:
         async with limit:
             checks = await replay(main, case["emails"], step_by_step=step_by_step)
-        return {"case": case["case"], "way": "step by step" if step_by_step else "first sync",
-                "problems": reminder_problems(case, checks[-1]["items"])}
+        return {"case": case["case"], "way": "step by step" if step_by_step else "first sync", "problems": problems(case, checks[-1]["items"])}
 
     with harness.mail_window(), _whole_window():
-        return await asyncio.gather(*(run(c, way) for way in (True, False) for c in harness.load_reminders()))
+        return await asyncio.gather(*(run(c, way) for way in (True, False) for c in cases))
 
 
 def _whole_window():
@@ -343,17 +373,19 @@ async def run_all(main, split: str | None) -> list[dict]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--answers", required=True, type=Path, help="where Claude's answers are kept (.jsonl)")
-    parser.add_argument("--split", choices=(*SPLITS, REMINDERS), help="tune on dev only")
+    parser.add_argument("--split", choices=(*SPLITS, REMINDERS, *ENDINGS), help="tune on dev only")
     parser.add_argument("--out", type=Path, default=harness.RESULTS / "tasks.json", help="where the result is written")
-    parser.add_argument("--max-cost", type=float, default=0.15, help="dollars, for one run")
+    parser.add_argument("--max-cost", type=float, default=0.25, help="dollars, for one run")
     args = parser.parse_args()
 
     start = harness.started()
     app = harness.import_main(live=True)
     tasks = importlib.import_module("tasks")
     tasks.client = claude = SavedAnswers(tasks.client, args.answers, args.max_cost)
-    rows = [] if args.split == REMINDERS else asyncio.run(run_all(app, args.split))
-    reminders = asyncio.run(run_reminders(app)) if args.split in (None, REMINDERS) else []
+    rows = asyncio.run(run_all(app, args.split)) if args.split in (None, *SPLITS) else []
+    reminders = asyncio.run(run_mailboxes(app, harness.load_reminders(), reminder_problems)) if args.split in (None, REMINDERS) else []
+    endings = {name: asyncio.run(run_mailboxes(app, [c for c in harness.load_endings() if c["split"] == split], ending_problems))
+               for name, split in ENDINGS.items() if args.split in (None, name)}
 
     conversations = []
     for r in rows:
@@ -364,6 +396,7 @@ def main() -> None:
         lines += [f"  time     {a['item']['what']}: {a['item']['time']}, not {a['time']}"
                   for a in r["needed"] if a["found"] and "time" in a and not a["time_right"]]
         lines += [f"  wrong    [{i['kind']}] {i['what']} ({i['problem']})  \"{i['quote']}\"" for i in r["shown"] if i["problem"]]
+        lines += [f"  ended    {i['what']} ({'closed' if 'closed' in i else 'asked'} because of {i['ended_elsewhere']})" for i in r["shown"] if i["ended_elsewhere"]]
         if lines:
             print(f"{r['thread']} ({r['split']}, {r['way']}, {r['category']})", *lines, sep="\n")
         conversations.append({**{k: r[k] for k in ("thread", "split", "category", "way")}, "problems": [" ".join(line.split()) for line in lines],
@@ -376,17 +409,21 @@ def main() -> None:
                 print(f"\n{way}, {split}, {len(part)} conversations")
                 summary[way][split] = summarize(part)
                 for name, (yes, of) in summary[way][split].items():
-                    print(f"  {name:<20} {yes}/{of}" + (f"  {yes / of:.0%}" if of else ""))
+                    print(f"  {name:<23} {yes}/{of}" + (f"  {yes / of:.0%}" if of else ""))
     for way in ("step by step", "first sync"):
-        if cases := [r for r in reminders if r["way"] == way]:
-            print(f"\n{way}, reminders: {sum(not r['problems'] for r in cases)}/{len(cases)} mailboxes right")
-            for r in cases:
-                if r["problems"]:
-                    print(f"  {r['case']}", *(f"    {p}" for p in r["problems"]), sep="\n")
+        for name, results in {REMINDERS: reminders, **endings}.items():
+            if cases := [r for r in results if r["way"] == way]:
+                print(f"\n{way}, {name}: {sum(not r['problems'] for r in cases)}/{len(cases)} mailboxes right")
+                for r in cases:
+                    if r["problems"]:
+                        print(f"  {r['case']}", *(f"    {p}" for p in r["problems"]), sep="\n")
     tokens_out = sum(u["output_tokens"] for u in claude.used)
     print(f"\n{len(claude.used)} answers, {sum(sum(u.values()) for u in claude.used) - tokens_out} tokens in, {tokens_out} out, "
           f"${claude.price:.4f} in total, ${claude.price / max(len(claude.used), 1):.5f} each. This run cost ${claude.cost:.4f}.")
-    harness.save_result(args.out, start, vars(args), claude, summary=summary, conversations=conversations, reminders=reminders)
+    names = {"_Answer": "find tasks", "_Matches": "compare with saved ones", "_Ends": "look for what is over elsewhere"}
+    for name, prices in claude.prices.items():
+        print(f"  {names[name]:<32} {len(prices)} answers, ${sum(prices):.4f}, ${sum(prices) / len(prices):.5f} each")
+    harness.save_result(args.out, start, vars(args), claude, summary=summary, conversations=conversations, reminders=reminders, endings=endings)
 
 
 if __name__ == "__main__":

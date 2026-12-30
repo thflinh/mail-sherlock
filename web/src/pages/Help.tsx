@@ -118,7 +118,8 @@ const SECTIONS: Section[] = [
         <ul>
           <li><strong>On a computer:</strong> move the mouse over a task. A tickbox and a bin appear, to mark it as completed or to delete it.</li>
           <li><strong>On a phone:</strong> swipe a task to the right to complete it, or to the left to delete it.</li>
-          <li>If a new email shows that a task is done, Sherlock closes it for you.</li>
+          <li>If a new email shows that a task is done or an appointment is canceled, Sherlock closes it for you. The email has to come from the same conversation, from the same company, or from you.</li>
+          <li>If someone else writes that it's done, like a payment service, the task asks you: <strong>Is this done?</strong> Choose <strong>Yes</strong> or <strong>No</strong>. Anyone can send an email, so check who wrote it.</li>
           <li>Under <strong>Closed</strong> at the bottom you find what was completed in the last 7 days, by you or by Sherlock, and which email was the reason. Take the tick away to open a task again.</li>
           <li>If an email moves a task to another day, the task shows the new day. For 7 days you can unfold <strong>New date</strong> to see the old one, and choose <strong>Undo</strong> to bring it back.</li>
           <li><strong>Undo</strong> on a task that you just completed or deleted brings it back until you leave the Today view.</li>

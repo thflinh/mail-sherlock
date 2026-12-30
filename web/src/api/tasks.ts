@@ -21,6 +21,7 @@ export interface Task {
   email_id: string;
   emails: (TaskEmail & { subject: string })[]; // all it comes from, first the one above
   moved: { due: string; time: string | null; email: TaskEmail } | null; // the date before, and the email that changed it
+  question: { email: TaskEmail; quote: string } | null; // someone else's email says that it's over, so the user decides
   // Only for "waiting": who the user asked, and how many days ago.
   to?: string[];
   days?: number;
@@ -76,6 +77,11 @@ export function setDailyMessage(setting: DailySetting): Promise<void> {
 
 export function setTaskStatus(id: string, status: TaskStatus): Promise<void> {
   return send("PATCH", `/tasks/${id}`, { status });
+}
+
+/** The email in its question is wrong: the task isn't over. A "Yes" is the same as the tick. */
+export function keepTaskOpen(id: string, emailId: string): Promise<void> {
+  return send("POST", `/tasks/${id}/not-over`, { email_id: emailId });
 }
 
 /** Give a task the date back that it had before Sherlock moved it. */

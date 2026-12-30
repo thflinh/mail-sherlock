@@ -21,11 +21,11 @@ An email the user expects, described in plain words, which Sherlock looks for in
 _Avoid_: Alert, monitor, reminder, watchlist entry
 
 **Task finding**:
-Looking for tasks, appointments, and questions waiting for a reply in the user's new mail. It is off until the user turns it on.
+Looking for tasks, appointments, and questions waiting for a reply in the user's new mail. It also closes a task or an appointment when a new email shows that it is over. It is off until the user turns it on.
 _Avoid_: Task extraction, scanning
 
 **Today view**:
-The screen that lists every open task and appointment, and who the user is waiting for. Under "Closed" it has what the user or Sherlock closed in the last 7 days. It is always up to date.
+The screen that lists every open task and appointment, and who the user is waiting for. Under "Closed" it has what the user or Sherlock closed in the last 7 days. If someone else's email says that something is over, its card asks the user. It is always up to date.
 _Avoid_: Today tab, task list
 
 **Watching view**:

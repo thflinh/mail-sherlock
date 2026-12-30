@@ -49,6 +49,23 @@ def test_reminders_are_made_up_and_complete():
         assert all(re.search(r"@[\w.-]+\.example>$", e["from"]) for e in c["emails"])
 
 
+def test_endings_are_made_up_and_complete():
+    cases = harness.load_endings()
+    ids = [e["id"] for c in cases for e in c["emails"]]
+    others = {*EMAILS, *(e["id"] for c in harness.load_reminders() for e in c["emails"])}
+    assert len(ids) == len(set(ids)) and not set(ids) & others
+    half = defaultdict(lambda: defaultdict(int))
+    for c in cases:
+        ages = {e["id"]: e["age_days"] for e in c["emails"]}
+        assert list(ages.values()) == sorted(ages.values(), reverse=True)
+        assert all(re.search(r"@[\w.-]+\.example>$", e["from"]) or e["labels"] == ["SENT"] and e["to"] for e in c["emails"]), c["case"]
+        for item in c["items"]:
+            [end] = [item[k] for k in ("closed_by", "asked_by") if k in item] or [None]
+            assert item["emails"][0] in ages and (end is None or ages[end] < ages[item["emails"][0]])
+            half[c["split"]]["ends" if end else "stays open"] += 1
+    assert set(half) == {"dev", "heldout"} and all(n >= 6 for counts in half.values() for n in counts.values()), half
+
+
 def test_answers_use_known_fields():
     task = {"what", "kind", "quotes", "due", "time", "ended_by", "maybe_ended_by", "optional"}
     for a in ANSWERS.values():

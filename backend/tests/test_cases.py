@@ -56,7 +56,7 @@ class Claude:
         self.messages = self
 
     async def parse(self, **call):
-        kind = {case_mail._Answer: "recognize", case_mail._Places: "decide", tasks._Answer: "tasks", tasks._Matches: "compare",
+        kind = {case_mail._Answer: "recognize", case_mail._Places: "decide", tasks._Answer: "tasks", tasks._Matches: "compare", tasks._Ends: "end",
                 case_draft._Draft: "draft"}[call["output_format"]]
         prompt = call["messages"][0]["content"]
         problem = None
@@ -83,6 +83,9 @@ class Claude:
 
     def _compare(self, prompt: str) -> dict:
         return {"same": []}
+
+    def _end(self, prompt: str) -> dict:
+        return {"over": []}
 
     def _draft(self, prompt: str) -> dict:
         return {"text": " Hello,\n\nis there any news?\n\nAlex "}

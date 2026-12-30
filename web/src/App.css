@@ -32,3 +32,4 @@ body {
 }
 a { text-decoration: none; color: inherit; }
 button { font-family: inherit; cursor: pointer; }
+em, i { font-style: normal; } /* italics are hard to read here, so color or weight stands out instead */

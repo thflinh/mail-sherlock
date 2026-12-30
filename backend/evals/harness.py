@@ -23,6 +23,9 @@ tasks.jsonl       what the user has to do, one conversation per line: thread, sp
 reminders.json    small mailboxes in which two conversations are about the same thing, or only seem to be:
                   case, emails (each one its own conversation), items: what has to be open at the end,
                   with every email it comes from, due and time. `optional` as in tasks.jsonl.
+endings.json      the same, for emails that say that something from another conversation is over, or only seem to:
+                  split (dev|heldout), and for an item that ends, `closed_by` or `asked_by` with the ID of that email.
+                  The app asks if the email is from someone else.
 
 Each task has quotes, as [email id, exact text]. It starts with the first one's email, and any of
 them counts as its source. `due` lists the dates that count as right (null: no date is also right);
@@ -149,12 +152,20 @@ def load_task_emails() -> list[dict]:
     return load_emails() + [{**e, "age_days": _age_days(e)} for e in extra]
 
 
-def load_reminders() -> list[dict]:
-    cases = json.loads((EVALS_DIR / "reminders.json").read_text(encoding="utf-8"))
+def _load_mailboxes(name: str) -> list[dict]:
+    cases, me = json.loads((EVALS_DIR / name).read_text(encoding="utf-8")), "alex.rivera@example.com"
     for c in cases:
-        c["emails"] = [{**e, "thread": e["id"], "account": "alex.rivera@example.com", "labels": ["INBOX"], "age_days": _age_days(e)}
+        c["emails"] = [{**e, "thread": e["id"], "account": me, "labels": ["SENT" if me in e["from"] else "INBOX"], "age_days": _age_days(e)}
                        for e in c["emails"]]
     return cases
+
+
+def load_reminders() -> list[dict]:
+    return _load_mailboxes("reminders.json")
+
+
+def load_endings() -> list[dict]:
+    return _load_mailboxes("endings.json")
 
 
 def load_tasks() -> list[dict]:

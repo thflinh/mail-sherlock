@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createEvent, type CalendarEvent } from "../api/events";
-import { getTasks, moveTaskBack, setTaskFinding, setTaskStatus, type DoneTask, type Task, type TaskEmail, type TaskStatus } from "../api/tasks";
+import { getTasks, keepTaskOpen, moveTaskBack, setTaskFinding, setTaskStatus, type DoneTask, type Task, type TaskEmail, type TaskStatus } from "../api/tasks";
 import { addressOf, findEvent, googleLink, type Dated } from "../calendar";
 import { formatDay, nameOfDay, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
@@ -88,6 +88,26 @@ function OpenEmail({ email, onOpenEmail }: { email: TaskEmail; onOpenEmail: (id:
 
 /** By its address, because a fake email can carry any name. */
 const writerOf = ({ sender }: TaskEmail) => (sender === "you" ? "an email you wrote" : `an email from ${addressOf(sender)}`);
+
+/** An email of someone else says that it's over. Anyone can send one, so its address is there, and only a click closes the task. */
+function Question({ task: { kind, question }, onYes, onNo, onOpenEmail }: { task: Task; onYes: () => void; onNo: () => void; onOpenEmail: (id: string) => void }) {
+  if (!question) return null;
+  return (
+    <div className="db-today-more">
+      <span>
+        <div className="db-today-ask" role="group" aria-label="Question">
+          <p><strong>{kind === "appointment" ? "Is this canceled?" : "Is this done?"}</strong> {addressOf(question.email.sender)} wrote:</p>
+          <q>{question.quote}</q>
+          <div className="db-slip-buttons">
+            <button type="button" className="main" onClick={onYes}>Yes</button>
+            <button type="button" onClick={onNo}>No</button>
+            {question.email.stored && <button type="button" onClick={() => onOpenEmail(question.email.id)}>Open the email</button>}
+          </div>
+        </div>
+      </span>
+    </div>
+  );
+}
 
 /** All emails of a task, and the undo for a date that Sherlock changed. A task with one email and its first date has nothing to unfold. */
 function TaskDetails({ task: { emails, moved }, onMoveBack, onOpenEmail }: { task: Task; onMoveBack: () => void; onOpenEmail: (id: string) => void }) {
@@ -217,6 +237,16 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
     await load();
   }
 
+  async function keepOpen({ id, question }: Task) {
+    try {
+      await keepTaskOpen(id, question!.email.id);
+    } catch {
+      setProblem("Couldn't save that. Please try again.");
+      return;
+    }
+    await load();
+  }
+
   const visible = rows
     .filter((r) => r.kind !== "appointment" || groupOf(r) !== "Overdue") // an appointment is over, not overdue
     .sort((a, b) => orderOf(a).localeCompare(orderOf(b)));
@@ -283,6 +313,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
                         <small>{r.to ? `To ${r.to.join(", ")}` : addressOf(r.sender)}</small>
                       </span>
                     </div>
+                    <Question task={r} onYes={() => change(r.id, "done")} onNo={() => keepOpen(r)} onOpenEmail={onOpenEmail} />
                     <TaskDetails task={r} onMoveBack={() => moveBack(r.id)} onOpenEmail={onOpenEmail} />
                     {(AHEAD.includes(group) || r.case) && (
                       <div className="db-today-more">
