@@ -1405,7 +1405,6 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-case li.canceled::after { border-color: var(--muted); }
 .db-case .date { display: block; font-size: 13.5px; }
 .db-case .date b { font-weight: 600; color: var(--ink); }
-.db-case .date s { margin-right: 6px; color: var(--muted); }
 .db-case li small { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .db-case .next { margin-top: 2px; }
 .db-case .next b { font-weight: 600; color: var(--ink); }

@@ -32,15 +32,12 @@ type OpenEmail = { openEmailId: string | null; onOpenEmail: (id: string) => void
 /** What happened, the date, and who wrote it. The address is always there, because anyone can send an email. */
 function News({ news, was, link, openEmailId, onOpenEmail, account }: { news: CaseNews; was?: CaseLine["was"]; link?: string | null } & OpenEmail) {
   const isStored = Date.now() - new Date(news.at).getTime() < STORED;
+  const isCanceled = news.change === "canceled";
+  const date = (isCanceled && was) || news;
   return (
     <div>
       {news.says}
-      {(news.due || was) && (
-        <span className="date">
-          {was && <><s>{formatDay(was.due, was.time)}</s>{" "}</>}
-          {news.due ? <b>{formatDay(news.due, news.time)}</b> : news.change === "canceled" && "canceled"}
-        </span>
-      )}
+      {date.due && <span className="date">{isCanceled && "Canceled: "}<b>{formatDay(date.due, date.time)}</b></span>}
       <small>
         {news.sender === null ? "Added by you" : news.sender === "you" ? "You wrote this" : news.sender}
         {news.email_id && (isStored
