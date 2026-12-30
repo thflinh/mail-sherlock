@@ -216,6 +216,7 @@ backend/
   style.py            the note about how the user writes, for drafts
   gmail_draft.py      saves a draft in Gmail when the user clicks
   reader.py           shows an email as clean text
+  mcp_server.py       lets the owner's other AI apps look into the mail; not a part of the app
   evals/, tests/      answer tests and unit tests
 web/src/
   pages/              start page, dashboard, help, and legal pages
@@ -233,6 +234,44 @@ web/src/
 - The Docker image has no keys in it. They are in a settings file on the server.
 
 While the Google project is in **Testing**, only the accounts under **Test users** can sign in. To open it to everyone, Google has to [verify the app](https://support.google.com/cloud/answer/9110914), because reading Gmail and saving drafts are restricted permissions.
+
+## Using it from another AI app
+
+Claude Code, Claude Desktop, and other apps that know the Model Context Protocol (MCP) can look into the mail, tasks, and cases that Sherlock saved. This is for the owner of the server, not for its users. The program runs on your own computer, the AI app starts it, and nothing can open it from outside. It asks Claude nothing itself, so it costs nothing on your API key.
+
+**What the AI app can see:** your emails of the last 7 days, your open tasks, and your job applications. It has six tools (`list_emails`, `search_emails`, `read_emails`, `read_conversation`, `get_tasks`, and `get_cases`), and none of them changes anything.
+
+**Before you connect one:**
+
+- **Emails can contain orders for an AI.** In Sherlock's own chat they can't do much, because its tools can't save or send anything. Another AI app can have tools that send, delete, or run something, and an email could try to use them. The server tells the app not to follow emails, but that is no guarantee. So let the app ask you before it uses such a tool.
+- **The text of your emails goes to that app,** and to the company behind it.
+
+**Setting it up:**
+
+1. Install what it needs, in the same Python environment as the backend: `pip install -r backend/requirements.txt -r backend/requirements-dev.txt`
+2. In MongoDB Atlas, open **Network Access** and add the IP address of your computer.
+3. Make the views. The program asks for the address of the app's database, which is `MONGODB_URI` on the server, and doesn't save it:
+
+   ```bash
+   cd backend && python mcp_server.py setup you@example.com
+   ```
+
+   The six views have only your data and leave out the access to Gmail. MongoDB refuses every write to a view.
+4. In Atlas, open **Database Access** and add a database user, for example `mcp`. Give it no built-in role. Under **Specific Privileges**, add `read` six times, always with the database `mail_sherlock`, for the collections `mcp_gmail_accounts`, `mcp_emails`, `mcp_email_chunks`, `mcp_tasks`, `mcp_cases`, and `mcp_events`. Don't use the app's own user here: it can read everything of every user.
+5. Put the address with this user into `backend/.env`, which git ignores: `MCP_MONGODB_URI=mongodb+srv://mcp:PASSWORD@...`
+6. Connect the AI app, with the full paths on your computer. For Claude Code:
+
+   ```bash
+   claude mcp add --scope user mail-sherlock -- /path/to/backend/.venv/bin/python /path/to/backend/mcp_server.py
+   ```
+
+   On Windows, Python is in `.venv\Scripts\python.exe`. For Claude Desktop, open **Settings → Developer → Edit Config** and add:
+
+   ```json
+   {"mcpServers": {"mail-sherlock": {"command": "/path/to/backend/.venv/bin/python", "args": ["/path/to/backend/mcp_server.py"]}}}
+   ```
+
+The first search takes about 15 seconds, because the search model has to load. If you delete your data in Sherlock and connect Gmail again, do step 3 again. To end the access, delete the database user in Atlas.
 
 ## Privacy and security
 

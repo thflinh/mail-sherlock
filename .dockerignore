@@ -19,3 +19,4 @@ backend/token.json
 backend/static
 backend/evals
 backend/tests
+backend/mcp_server.py
