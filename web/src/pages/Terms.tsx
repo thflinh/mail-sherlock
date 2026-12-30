@@ -16,7 +16,7 @@ const SECTIONS: Section[] = [
     body: (
       <>
         <p>Mail Sherlock answers questions about the last 7 days of your Gmail. If you want, it also finds tasks in your mail, follows your job applications, keeps a calendar, and writes drafts of your replies.</p>
-        <p>For this, you connect a Google account and allow read-only access (<code>https://www.googleapis.com/auth/gmail.readonly</code>). If you want to save drafts in your Gmail, you also allow that (<code>https://www.googleapis.com/auth/gmail.compose</code>). Mail Sherlock never sends, changes, or deletes emails in Gmail.</p>
+        <p>For this, you connect a Google account and allow read-only access (<code>https://www.googleapis.com/auth/gmail.readonly</code>). If you want to save drafts in your Gmail, you also allow that (<code>https://www.googleapis.com/auth/gmail.compose</code>). The same goes for your Google Calendar (<code>https://www.googleapis.com/auth/calendar.events.owned</code>). Mail Sherlock never sends, changes, or deletes emails in Gmail.</p>
         <p>Using it is free at the moment. If that changes, we tell you before you have to pay anything.</p>
       </>
     ),

@@ -96,6 +96,7 @@ export default function Dashboard() {
     watchNews: WatchNews | null;
     casesOn: boolean;
     caseQuestions: number;
+    googleCalendar: Settings["google"];
   }) {
     const primary = d.gmailAuthEmail ?? (Array.isArray(d.accounts) ? d.accounts[0] : null) ?? null;
     // Signed out, or signed in as someone else, since this tab loaded. It must not keep showing the
@@ -117,7 +118,7 @@ export default function Dashboard() {
     setLastSyncedAt(d.lastSyncedAt ? new Date(d.lastSyncedAt * 1000) : null);
     setSyncFailed(d.syncFailed ?? 0);
     setSyncProblem(d.syncProblem ?? null);
-    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote, casesOn: d.casesOn });
+    setSettings({ tasksOn: d.tasksOn, daily: d.dailyMessage, styleNote: d.styleNote, casesOn: d.casesOn, google: d.googleCalendar });
     setCaseQuestions(d.caseQuestions);
     setIsWatching(d.watching);
     const newsAt = d.watchNews?.at ?? null;
@@ -220,6 +221,7 @@ export default function Dashboard() {
     events: calendarEvents,
     tasks: taskStates,
     watches,
+    google: settings?.google ?? "off",
     reload: () => Promise.all([loadTaskStates(), loadCalendarEvents(), loadWatches()]),
     openForm: setProposedEvent,
     inGmail,
@@ -302,7 +304,7 @@ export default function Dashboard() {
     const question =
       `Disconnect Gmail and delete everything stored for ${primaryEmail}?\n\n` +
       "This deletes your synced emails, tasks, cases, chat, calendar events, style note, and the emails you're waiting for from Mail Sherlock, and signs you out everywhere. " +
-      "Your emails in Gmail are not affected. This can't be undone.";
+      "Your emails in Gmail and your events in Google Calendar are not affected. This can't be undone.";
     if (!window.confirm(question)) return;
     await deleteMyData().catch(() => window.alert("Couldn't delete all of your data. Please try again."));
   }
@@ -317,8 +319,8 @@ export default function Dashboard() {
     }
   }
 
-  async function handleDeleteEvent({ id, title }: CalendarEvent) {
-    if (!window.confirm(`Delete the event “${title}”?\n\nThis can't be undone.`)) return;
+  async function handleDeleteEvent({ id, title, google_id }: CalendarEvent) {
+    if (!window.confirm(`Delete the event “${title}”${google_id && saved.google === "on" ? ", here and in Google Calendar" : ""}?\n\nThis can't be undone.`)) return;
     try {
       await deleteEvent(id);
       await loadCalendarEvents();
@@ -419,7 +421,7 @@ export default function Dashboard() {
                             >
                               <strong>{e.title}</strong>
                               {e.description && <small className="notes">{e.description}</small>}
-                              <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email"].filter(Boolean).join(" · ")}</small>
+                              <small>{[e.dateObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }), e.time, e.source_email_id && "from an email", e.google_id && "also in Google"].filter(Boolean).join(" · ")}</small>
                             </button>
                             <RowButtons {...actions} />
                           </div>
@@ -431,6 +433,7 @@ export default function Dashboard() {
                     <svg viewBox="0 0 18 18" aria-hidden><path d="M9 3.5v11M3.5 9h11" /></svg>
                     Add event
                   </button>
+                  {settings?.google === "off" && <button type="button" className="db-side-google" onClick={() => openView("settings")}>Connect Google Calendar</button>}
                 </div>
               </div>
             </>
@@ -439,7 +442,7 @@ export default function Dashboard() {
 
         <main className="db-main">
           {mainView === "today" && (
-            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents ?? []} onEventAdded={loadCalendarEvents}
+            <TodayPanel syncing={syncing} lastSyncedAt={lastSyncedAt?.getTime()} events={calendarEvents ?? []} google={saved.google} onEventSaved={loadCalendarEvents}
               onTurnOn={handleSync} onOpenEmail={setOpenEmailId} onOpenCase={(id) => openView("cases", false, id)} />
           )}
           {mainView === "watching" && (

@@ -515,6 +515,9 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-slip.approved .state { color: var(--ink); }
 .db-slip .style { margin-top: 6px; padding: 4px 0; border: none; background: transparent; color: var(--muted); font-size: 13px; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-slip .style:hover { color: var(--ink); }
+.db-same-time { font-size: 13.5px; color: var(--muted); }
+.db-same-time.busy { width: fit-content; margin-top: 8px; padding: 6px 12px; border-radius: 12px; background: #fdf1dc; color: #6b4a10; overflow-wrap: anywhere; }
+:is(.db-same-time, .db-today-note, .db-settings [role="status"]) a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 :is(.db-slip, .db-slip-buttons) .problem { margin-top: 6px; color: #a32d2d; font-weight: 600; }
 .db-slip .ask { margin-top: 6px; }
 .db-slip :is(.problem, .ask) a { color: var(--ink); font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
@@ -1190,6 +1193,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-side-event.done .db-side-event-open { opacity: 0.6; }
 .db-side-event.done strong { text-decoration: line-through; }
 .db-side-add-event { align-self: center; display: flex; align-items: center; gap: 7px; padding: 8px 18px 8px 13px; border: none; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13.5px; font-weight: 600; transition: background 0.2s, transform 0.35s var(--spring); }
+.db-side-google { align-self: center; margin-top: 8px; padding: 4px 0; border: none; background: transparent; color: var(--ink); font-size: 13px; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-side-add-event svg { width: 16px; height: 16px; stroke-width: 2; }
 .db-side-add-event:hover { background: var(--primary-hover); transform: translateY(-2px); }
 
@@ -1263,7 +1267,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   overflow-wrap: anywhere;
 }
 .db-today-main::after { content: ""; position: absolute; inset: 0; } /* a click anywhere on the card opens the email */
-:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar, .db-today-details, .db-today-ask) { position: relative; z-index: 1; }
+:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar, .db-today-details, .db-today-ask, .db-same-time a) { position: relative; z-index: 1; }
 .db-today-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .db-today-title strong {
   font-size: 15.5px;

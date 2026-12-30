@@ -29,6 +29,12 @@ export function findEvent(d: Dated, all: Dated[], events: CalendarEvent[]): Cale
   return events.find((e) => isFor(e, d)) ?? events.find((e) => fits(e, d) && !isAnother(e));
 }
 
+/** The event of a task from before its date changed. `emails` are the ones of the task. An event of another task isn't it: one email
+    can have two with the same name. */
+export function outdatedEvent(d: Dated, emails: string[], all: Dated[], events: CalendarEvent[]): CalendarEvent | undefined {
+  return events.find((e) => !e.done && e.title === d.title && emails.includes(e.source_email_id ?? "") && !all.some((x) => x.title === e.title && fits(e, x)));
+}
+
 /** Opens Google Calendar with the event filled in. The user saves it there, so this app needs no access. */
 export function googleLink({ title, date, time, notes, sender }: { title: string; date: string; time: string | null; notes?: string | null; sender: string | null }): string {
   const start = parseLocalDate(date);

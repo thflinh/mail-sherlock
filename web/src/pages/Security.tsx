@@ -3,11 +3,12 @@ import Document, { type Section } from "./Document";
 
 const SECTIONS: Section[] = [
   {
-    id: "access", title: "What Sherlock can do in your Gmail",
+    id: "access", title: "What Sherlock can do in your Google account",
     body: (
       <>
         <p>After you sign in, it can only read. You sign in on Google's own page, so we never see your password. Google then gives us an access token that only allows reading. We keep it on our server and never send it to your browser.</p>
         <p>If you want to save drafts in your Gmail, you allow that separately, the first time you choose <strong>Create draft in Gmail</strong>. Google has no permission for drafts alone, so this one would also allow sending. Sherlock never does that: it saves a draft when you click, and you send it yourself in Gmail. Claude can't save or send anything there.</p>
+        <p>Google Calendar is separate too, and off until you turn it on in the settings. Google then allows Sherlock to see, create, change, and delete events in your calendars. Sherlock looks only at the hour of an appointment, and changes only events that it added itself, when you click. Claude has no access to your calendar.</p>
         <p>Learning your writing style needs no other access. It reads emails you sent, and only when you click.</p>
         <p>You can end this access at any time, in the app or in <a href="https://myaccount.google.com/permissions" target="_blank" rel="noreferrer">your Google account</a>.</p>
       </>

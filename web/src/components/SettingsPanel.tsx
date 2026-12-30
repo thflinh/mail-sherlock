@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { setCases } from "../api/cases";
+import { setGoogleCalendar, type GoogleState } from "../api/google";
 import { setDailyMessage, setTaskFinding, type DailySetting } from "../api/tasks";
+import { GoogleLost } from "./SameTime";
 import StyleNote from "./StyleNote";
 
-export type Settings = { tasksOn: boolean; daily: DailySetting; styleNote: string; casesOn: boolean };
+export type Settings = { tasksOn: boolean; daily: DailySetting; styleNote: string; casesOn: boolean; google: GoogleState };
 
 const DAYS = [["all", "Every day"], ["weekdays", "Monday to Friday"]] as const;
 
@@ -32,7 +34,7 @@ export default function SettingsPanel({ settings, reload, showStyle, onOpenToday
   }
 
   if (!settings) return <div className="db-today"><div className="db-today-empty">Loading…</div></div>;
-  const { tasksOn, daily, styleNote, casesOn } = settings;
+  const { tasksOn, daily, styleNote, casesOn, google } = settings;
   const todayView = <button type="button" className="link" onClick={onOpenToday}>Today view</button>;
 
   return (
@@ -90,6 +92,25 @@ export default function SettingsPanel({ settings, reload, showStyle, onOpenToday
           sentence about each event, but never the text of an email. It is deleted 90 days after its last news or its last date. If you turn cases off,
           the saved ones stay until then. <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
         </p>
+      </section>
+
+      <section>
+        <div className="db-settings-head">
+          <h3 id="google-calendar">Google Calendar</h3>
+          <input type="checkbox" role="switch" aria-labelledby="google-calendar" checked={google === "on"}
+            onChange={() => save(() => setGoogleCalendar(google !== "on"))} />
+        </div>
+        {google === "lost" && <p role="status"><GoogleLost /></p>}
+        <p>
+          “Add to calendar” then also adds the event to your main Google calendar, and Sherlock tells you if something else is there at the time of an
+          appointment. If you move or delete such an event in Sherlock, the one in Google follows.
+        </p>
+        <p>
+          The first time, Google asks if Mail Sherlock may see, create, change, and delete events in your calendars. It has no smaller permission for this.
+          Sherlock looks only at the hour of an appointment, saves nothing of what is there, and only changes events that it added. Nothing of your Google
+          Calendar goes to Claude. If you turn it off, the events stay in Google. <a href="#/privacy" target="_blank" rel="noreferrer">Privacy policy</a>
+        </p>
+        {google === "lost" && <button type="button" onClick={() => save(() => setGoogleCalendar(false))}>Turn off Google Calendar</button>}
       </section>
 
       <StyleNote saved={styleNote} reload={reload} scrollHere={showStyle} />

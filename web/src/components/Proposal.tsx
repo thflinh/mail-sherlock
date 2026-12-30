@@ -5,6 +5,7 @@ import { googleLink } from "../calendar";
 import { formatDay, toLocalDateStr } from "../dates";
 import { eventOf, stateOf, type EventProposal, type Prepared, type ProposalItem, type Saved } from "../prepared";
 import { Tick } from "./Reply";
+import SameTime, { GoogleLost } from "./SameTime";
 
 type Props = { item: ProposalItem; all: Prepared[]; saved: Saved; openEmailId: string | null; setOpenEmailId: (id: string | null) => void };
 
@@ -45,13 +46,15 @@ export default function Proposal({ item, all, saved, openEmailId, setOpenEmailId
       </div>
       {event?.notes && <p className="notes">{event.notes}</p>}
       {!isEvent && item.waiting && <p>You were waiting for a reply</p>}
+      {event && <SameTime item={event} copy={added?.google_id} google={saved.google} />}
+      {state === "waiting" && isEvent && saved.google === "lost" && <p className="ask"><GoogleLost /></p>}
       <div className="db-slip-buttons">
         {state === "waiting" && <button type="button" className="main" disabled={saving} onClick={approve}>{saving ? "Saving" : isEvent ? "Add to calendar" : "Mark as done"}</button>}
         {state === "waiting" && isEvent && <button type="button" disabled={saving} onClick={() => saved.openForm(asNewEvent(item))}>Change</button>}
-        {state === "approved" && <span className="state"><Tick />{isEvent ? "In your calendar" : "Done"}</span>}
+        {state === "approved" && <span className="state"><Tick />{!isEvent ? "Done" : added?.google_id ? "In both calendars" : "In your calendar"}</span>}
         {state === "approved" && !isEvent && <button type="button" disabled={saving} onClick={() => change(() => setTaskStatus(item.task_id, "open"))}>Undo</button>}
         {state === "over" && <span className="state">{isEvent ? "This day has passed" : "No longer open"}</span>}
-        {event && state && event.date >= toLocalDateStr(new Date()) && (
+        {event && state && event.date >= toLocalDateStr(new Date()) && !added?.google_id && (added || saved.google !== "on") && (
           <a href={googleLink(event)} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${title}`}>Google Calendar ↗</a>
         )}
         {item.stored && item.email_id && (

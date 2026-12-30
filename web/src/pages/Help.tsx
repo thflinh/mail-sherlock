@@ -186,6 +186,13 @@ const SECTIONS: Section[] = [
       <>
         <p>The calendar icon opens a small calendar on top of the page. <strong>Add to calendar</strong> at a task or an appointment saves it there. <strong>Google Calendar</strong> opens Google's calendar with everything filled in, and you save it there yourself. You can also <a href="#/help/prepare">ask for an event in the chat</a>.</p>
         <CalendarPicture />
+        <p>You can also connect Google Calendar in the settings. <strong>Add to calendar</strong> then adds the event to both calendars, and the link isn't needed anymore. Google first asks if Mail Sherlock may see, create, change, and delete events in your calendars.</p>
+        <ul>
+          <li>If something else is in your main Google calendar at the time of an appointment or a proposed event, Sherlock shows its name and time. An appointment counts as one hour. All-day events, events marked as free, and ones you declined don't count.</li>
+          <li>If you move or delete an event here, its copy in Google follows. It doesn't work the other way: what you change in Google stays there.</li>
+          <li>If an event is in your calendar and its task gets a new date, the button says <strong>Update the event</strong>. Nothing moves until you click it.</li>
+          <li>If you turn Google Calendar off, the events stay there.</li>
+        </ul>
         <p>Click a day to see only its events. Click an event that came from an email to open that email. You complete or delete an event the same way as <a href="#/help/today">a task</a>. A completed event stays in the calendar, crossed out. A deleted one can't be brought back.</p>
       </>
     ),

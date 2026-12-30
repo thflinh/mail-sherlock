@@ -35,6 +35,7 @@ from email_scope import CHAT_KEPT, MAIL_TTL, WINDOW
 from embeddings import warmup
 import gmail
 import gmail_draft
+import google_calendar
 import search
 import style
 import watches
@@ -83,6 +84,7 @@ SYNC_MAX_AGE = 20 * 60  # seconds. The daily message waits for a new sync if the
 
 
 Clock = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+TimeZone = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_+/-]{1,64}$")]  # like America/New_York
 
 
 def _random_id() -> str:
@@ -625,6 +627,7 @@ async def app_status(request: Request, response: Response):
         "watching": bool(await watches.running(db, session_id)) if account else False,
         "watchNews": account.get("watch_news"),
         "casesOn": account.get("cases_on", False),
+        "googleCalendar": google_calendar.state(account),
         "caseQuestions": await case_mail.count_questions(db, session_id) if account.get("cases_on") else 0,
     }
 
@@ -677,23 +680,27 @@ async def delete_account(request: Request, response: Response):
 
 
 @app.get("/auth/login")
-async def auth_login(request: Request, drafts: bool = False):
-    """Redirects the user to Google's OAuth consent screen. With `drafts` it also asks to save drafts in Gmail."""
+async def auth_login(request: Request, drafts: bool = False, calendar: bool = False):
+    """Redirects the user to Google's OAuth consent screen. With `drafts` it also asks to save drafts in Gmail, and with `calendar`
+    to use their Google Calendar."""
     try:
         config = _load_credentials_config()
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=str(e))
+    rows = await gmail.get_account_rows(get_db(), session_id=await _resolve_session_optional(request))
+    more_access = drafts or calendar
+    # Someone who turned the calendar on, and has to sign in again because the access ended, doesn't have to turn it on again.
+    calendar = calendar or google_calendar.state(rows[0] if rows else {}) != "off"
     flow = Flow.from_client_config(
         config,
-        scopes=[*gmail.SCOPES, gmail.DRAFTS_SCOPE] if drafts else gmail.SCOPES,
+        scopes=[*gmail.SCOPES, *([gmail.DRAFTS_SCOPE] if drafts else []), *([gmail.CALENDAR_SCOPE] if calendar else [])],
         redirect_uri=BACKEND_URL + "/auth/callback",
     )
-    rows = await gmail.get_account_rows(get_db(), session_id=await _resolve_session_optional(request)) if drafts else []
     # select_account: the Google account picked here decides whose data opens, so ask, unless it is only about more access.
     auth_url, state = flow.authorization_url(
-        **({"prompt": "consent", "login_hint": rows[0]["email"]} if rows else {"prompt": "select_account consent"}),
+        **({"prompt": "consent", "login_hint": rows[0]["email"]} if more_access and rows else {"prompt": "select_account consent"}),
         access_type="offline",
-        include_granted_scopes="true",  # a later sign-in keeps the access to drafts
+        include_granted_scopes="true",  # a later sign-in keeps the access to drafts and the calendar
     )
     # Persist code_verifier so PKCE token exchange works after flow reconstruction.
     code_verifier = getattr(flow, "code_verifier", None)
@@ -703,6 +710,7 @@ async def auth_login(request: Request, drafts: bool = False):
         "client_config": config,
         "redirect_uri": flow.redirect_uri,
         "code_verifier": code_verifier,
+        "calendar": calendar,
         "expires_at": expires_at,
     })
     resp = RedirectResponse(auth_url)
@@ -758,6 +766,8 @@ async def auth_callback(
         if not addr:
             return _oauth_error_html("Google didn't tell us your Gmail address. Please try again.", status_code=500)
         session_id = await _connect_gmail_account(get_db(), addr, creds)
+        if saved.get("calendar") and gmail.CALENDAR_SCOPE in creds.granted_scopes:
+            await get_db()["gmail_accounts"].update_one({"email": addr}, {"$set": {"google_calendar": "on"}})
     except Exception as e:
         logger.error("Failed to save OAuth token: %s", e)
         return _oauth_error_html("Google said yes, but we couldn't save the connection. Please try again.", status_code=500)
@@ -795,6 +805,22 @@ class EventCreate(BaseModel):
     description: Optional[str] = None
     source_email_id: Optional[str] = None
     proposal_id: Optional[str] = None  # if it comes from a proposal in the chat
+    task_id: Optional[str] = None  # if it comes from the Today view
+    time_zone: Optional[TimeZone] = None  # for the copy in Google Calendar
+
+
+async def _in_google(db, session_id: str, change) -> dict:
+    """Do the same in the user's Google Calendar, with `change(account)`. The app's own calendar has it already, so a problem is
+    only something to tell the user."""
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    account = rows[0] if rows else {}
+    if google_calendar.state(account) != "on":
+        return {"googleProblem": google_calendar.state(account)}
+    try:
+        await change(account)
+    except Exception as exc:
+        return {"googleProblem": await google_calendar.problem(db, account, exc)}
+    return {}
 
 
 @app.post("/events")
@@ -802,7 +828,9 @@ async def create_event(event: EventCreate, request: Request):
     session_id = await _resolve_session(request)
     db = get_db()
     # A proposal has one event for each user, also if it's approved on two devices at once: the ID is always the same.
-    event_id = uuid.uuid5(uuid.NAMESPACE_OID, f"{session_id} {event.proposal_id}") if event.proposal_id else uuid.uuid4()
+    # So does a task, until its date changes.
+    origin = event.proposal_id or (event.task_id and f"{event.task_id} {event.source_email_id} {event.date} {event.time}")
+    event_id = uuid.uuid5(uuid.NAMESPACE_OID, f"{session_id} {origin}") if origin else uuid.uuid4()
     doc = {
         "_id": str(event_id),
         "owner_session": session_id,
@@ -819,10 +847,18 @@ async def create_event(event: EventCreate, request: Request):
         await db["events"].insert_one(doc)
     except DuplicateKeyError:
         doc = await db["events"].find_one({"_id": doc["_id"]}) or doc
+
+    async def copy(account: dict) -> None:
+        doc["google_id"] = await google_calendar.add(db, account, doc, event.time_zone)
+        await db["events"].update_one({"_id": doc["_id"]}, {"$set": {"google_id": doc["google_id"]}})
+
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    wanted = event.time_zone and not doc.get("google_id") and rows and google_calendar.state(rows[0]) == "on"
+    google = await _in_google(db, session_id, copy) if wanted else {}
     out = dict(doc)
     out["id"] = out.pop("_id")
     out.pop("owner_session", None)
-    return {"ok": True, "event": out}
+    return {"ok": True, "event": out, **google}
 
 
 @app.get("/events")
@@ -840,6 +876,7 @@ async def get_events(request: Request):
             "source": 1,
             "source_email_id": 1,
             "proposal_id": 1,
+            "google_id": 1,
             "done": 1,
             "created_at": 1,
         },
@@ -870,24 +907,59 @@ async def complete_event(event_id: str, change: EventDone, request: Request):
 async def delete_event(event_id: str, request: Request):
     session_id = await _resolve_session(request)
     db = get_db()
-    await db["events"].delete_one({"_id": event_id, "owner_session": session_id})
-    return {"ok": True}
+    event = await db["events"].find_one_and_delete({"_id": event_id, "owner_session": session_id}) or {}
+    google = await _in_google(db, session_id, lambda account: google_calendar.delete(db, account, event["google_id"])) if event.get("google_id") else {}
+    return {"ok": True, **google}
 
 
 class EventChange(BaseModel):
     date: datetime_date
     time: Optional[Clock] = None
+    time_zone: Optional[TimeZone] = None  # for the copy in Google Calendar, which refuses a time without one
 
 
 @app.patch("/events/{event_id}")
 async def move_event(event_id: str, change: EventChange, request: Request):
     """Give an event another day and time. Only the user's click gets here, like the button of a case whose interview has moved."""
     session_id = await _resolve_session(request)
-    result = await get_db()["events"].update_one(
-        {"_id": event_id, "owner_session": session_id}, {"$set": {"date": change.date.isoformat(), "time": change.time}})
-    if not result.matched_count:
+    db, day = get_db(), change.date.isoformat()
+    event = await db["events"].find_one_and_update({"_id": event_id, "owner_session": session_id}, {"$set": {"date": day, "time": change.time}})
+    if not event:
         raise HTTPException(status_code=404, detail="This event no longer exists.")
-    return {"ok": True}
+    google = await _in_google(db, session_id, lambda account: google_calendar.move(
+        db, account, event["google_id"], day, change.time, change.time_zone)) if event.get("google_id") else {}
+    if google:  # the one in Google has the old date, and the page asks the user to change it there
+        await db["events"].update_one({"_id": event_id}, {"$unset": {"google_id": ""}})
+    return {"ok": True, **google}
+
+
+class CalendarSetting(BaseModel):
+    on: bool
+
+
+@app.put("/google-calendar")
+async def set_google_calendar(setting: CalendarSetting, request: Request):
+    """Turn Google Calendar on or off. The page sends the user to Google if the permission is missing."""
+    session_id = await _resolve_session(request)
+    db = get_db()
+    rows = await gmail.get_account_rows(db, session_id=session_id)
+    account = rows[0] if rows else {}
+    if setting.on and (not google_calendar.is_allowed(account) or google_calendar.state(account) == "lost"):
+        return {"problem": "permission"}
+    await db["gmail_accounts"].update_one({"owner_session": session_id}, {"$set": {"google_calendar": "on" if setting.on else "off"}})
+    return {"problem": None}
+
+
+@app.get("/google-calendar")
+async def get_same_time(start: AwareDatetime, request: Request):
+    """What the user's Google Calendar has in the hour of an appointment. Nothing of it is saved."""
+    session_id = await _resolve_session(request)
+    db, events = get_db(), []
+
+    async def look(account: dict) -> None:
+        events.extend(await google_calendar.at_the_same_time(db, account, start))
+
+    return {"events": events, **await _in_google(db, session_id, look)}
 
 
 class TaskSetting(BaseModel):

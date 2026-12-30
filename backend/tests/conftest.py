@@ -14,10 +14,14 @@ main = harness.import_main(live=False)  # blanks the database URI and Claude key
 
 
 def fake_encode(texts: list[str]) -> np.ndarray:
-    """Deterministic bag-of-words vectors, so tests never download the embedding model."""
+    """Deterministic bag-of-words vectors, so tests never download the embedding model.
+
+    Without the line with the date: its hour and minute can fall on the same number as a word of the question, and then the
+    result depends on when the tests run.
+    """
     out = np.zeros((len(texts), 384), dtype=np.float32)
     for i, text in enumerate(texts):
-        for token in re.findall(r"[a-z0-9]+", text.lower()):
+        for token in re.findall(r"[a-z0-9]+", re.sub(r"^Date: .*", "", text, flags=re.MULTILINE).lower()):
             out[i, zlib.crc32(token.encode()) % 384] += 1.0
     norms = np.linalg.norm(out, axis=1, keepdims=True)
     return out / np.where(norms == 0, 1, norms)

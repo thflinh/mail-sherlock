@@ -1,9 +1,11 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { createEvent, type CalendarEvent } from "../api/events";
+import { createEvent, moveEvent, type CalendarEvent } from "../api/events";
+import type { GoogleState } from "../api/google";
 import { getTasks, keepTaskOpen, moveTaskBack, setTaskFinding, setTaskStatus, type DoneTask, type Task, type TaskEmail, type TaskStatus } from "../api/tasks";
-import { addressOf, findEvent, googleLink, type Dated } from "../calendar";
+import { addressOf, findEvent, googleLink, outdatedEvent, type Dated } from "../calendar";
 import { formatDay, nameOfDay, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
+import SameTime, { GoogleLost } from "./SameTime";
 import SwipeRow, { RowButtons } from "./SwipeRow";
 
 type Row = Task & { status: TaskStatus };
@@ -50,27 +52,32 @@ function orderOf({ kind, due, time, days }: Task): string {
   return kind === "waiting" ? String(1000 - days!) : `${due ?? "9"} ${time ?? "99"}`;
 }
 
-function CalendarButtons({ task, added, onAdded }: { task: Task; added: boolean; onAdded: () => Promise<void> }) {
+/** `added` is its event in the calendar, and `old` the one that still has the date from before. */
+function CalendarButtons({ task, added, old, google, onSaved }: { task: Task; added?: CalendarEvent; old?: CalendarEvent; google: GoogleState; onSaved: () => Promise<void> }) {
   const [state, setState] = useState<"" | "saving" | "failed">("");
 
-  async function add() {
+  async function save() {
     setState("saving");
     try {
-      await createEvent({ title: task.what, date: task.due!, time: task.time ?? undefined, source_email_id: task.email_id });
-      await onAdded();
+      if (old) await moveEvent(old.id, task.due!, task.time);
+      else await createEvent({ title: task.what, date: task.due!, time: task.time ?? undefined, source_email_id: task.email_id, task_id: task.id });
+      await onSaved();
       setState("");
     } catch {
       setState("failed");
     }
   }
 
-  const [mark, label] = added ? ["✓ ", "In your calendar"] : state === "failed" ? ["", "Couldn't save. Try again"] : ["+ ", "Add to calendar"];
+  const [mark, label] = added ? ["✓ ", added.google_id ? "In both calendars" : "In your calendar"]
+    : state === "failed" ? ["", "Couldn't save. Try again"] : old ? ["", "Update the event"] : ["+ ", "Add to calendar"];
   return (
     <>
-      <button type="button" className={added ? "added" : state} disabled={added || state === "saving"} onClick={add} aria-label={`${label}: ${task.what}`}>
+      <button type="button" className={added ? "added" : state} disabled={!!added || state === "saving"} onClick={save} aria-label={`${label}: ${task.what}`}>
         {mark}{label}
       </button>
-      <a href={googleLink({ ...task, title: task.what, date: task.due! })} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
+      {!added?.google_id && (added || google !== "on") && (
+        <a href={googleLink({ ...task, title: task.what, date: task.due! })} target="_blank" rel="noopener noreferrer" aria-label={`Google Calendar: ${task.what}`}>Google Calendar ↗</a>
+      )}
     </>
   );
 }
@@ -161,11 +168,12 @@ function ClosedTask({ task, onChange, onOpenEmail }: { task: DoneTask; onChange:
 }
 
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
-export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail, onOpenCase }: {
+export default function TodayPanel({ syncing, lastSyncedAt, events, google, onEventSaved, onTurnOn, onOpenEmail, onOpenCase }: {
   syncing: boolean;
   lastSyncedAt: number | undefined;
   events: CalendarEvent[];
-  onEventAdded: () => Promise<void>;
+  google: GoogleState;
+  onEventSaved: () => Promise<void>;
   onTurnOn: () => void;
   onOpenEmail: (id: string) => void;
   onOpenCase: (id: string) => void;
@@ -283,6 +291,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           {syncing && <span className="db-waves moving" />}
         </div>
       )}
+      {on && google === "lost" && <div className="db-today-note" role="status"><span><GoogleLost /></span></div>}
       {on && unchecked === 0 && visible.length === 0 && !problem && <div className="db-today-empty"><Postmark lines={stampOf("Today")} />Nothing to do</div>}
 
       {visible.length > 0 && <p className="db-swipe-hint">Swipe right when it's completed, or left to delete it.</p>}
@@ -297,6 +306,8 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
             </div>
             {inGroup.map((r) => {
               const isOpen = r.status === "open";
+              const dates = dated[visible.indexOf(r)];
+              const event = AHEAD.includes(group) ? findEvent(dates, dated, events) : undefined;
               const actions = { name: r.what, isDone: false, onDone: () => change(r.id, "done"), onDelete: () => change(r.id, "removed") };
               return (
                 <SwipeRow key={r.id} actions={isOpen ? actions : null}>
@@ -315,14 +326,19 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
                     </div>
                     <Question task={r} onYes={() => change(r.id, "done")} onNo={() => keepOpen(r)} onOpenEmail={onOpenEmail} />
                     <TaskDetails task={r} onMoveBack={() => moveBack(r.id)} onOpenEmail={onOpenEmail} />
+                    {isOpen && r.kind === "appointment" && AHEAD.includes(group) && (
+                      <div className="db-today-more"><span><SameTime item={dates} copy={event?.google_id} google={google} /></span></div>
+                    )}
                     {(AHEAD.includes(group) || r.case) && (
                       <div className="db-today-more">
                         <span className="db-today-calendar">
                           {AHEAD.includes(group) && (
                             <CalendarButtons
                               task={r}
-                              added={!!findEvent(dated[visible.indexOf(r)], dated, events)}
-                              onAdded={onEventAdded}
+                              added={event}
+                              old={event ? undefined : outdatedEvent(dates, r.emails.map((e) => e.id), dated, events)}
+                              google={google}
+                              onSaved={onEventSaved}
                             />
                           )}
                           {r.case && <button type="button" className="case" onClick={() => onOpenCase(r.case!.id)} title="Open the case">Case: {r.case.company}</button>}

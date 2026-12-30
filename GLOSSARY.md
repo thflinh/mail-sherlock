@@ -41,8 +41,12 @@ The screen that lists every case with its stage, its history, and what comes nex
 _Avoid_: Cases tab, pipeline, job tracker
 
 **Calendar event**:
-An entry in the app's own calendar, typed in by the user or added from a task or an appointment.
+An entry in the app's own calendar, typed in by the user or added from a task or an appointment. If the user connected Google Calendar, it has a copy there, which moves and goes with it.
 _Avoid_: Appointment
+
+**Conflict**:
+Another event in the user's main Google calendar during the hour of an appointment or a proposed calendar event. Sherlock only shows it.
+_Avoid_: Clash, overlap, double booking
 
 **Daily message**:
 The one message a day that Sherlock writes first in the chat: the tasks and appointments that are overdue, due today, or due in the next 3 days, and what Sherlock closed or moved since the last one.

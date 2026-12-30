@@ -1,4 +1,5 @@
 import type { CalendarEvent, NewEvent } from "./api/events";
+import type { GoogleState } from "./api/google";
 import type { TaskStatus } from "./api/tasks";
 import type { Watch } from "./api/watches";
 import { findEvent, type Dated } from "./calendar";
@@ -71,6 +72,7 @@ export interface Saved {
   events: CalendarEvent[] | null;
   tasks: Record<string, TaskStatus> | null;
   watches: Watch[] | null;
+  google: GoogleState; // the user's Google Calendar
   reload: () => Promise<unknown>;
   openForm: (proposal: NewEvent) => void;
   inGmail: string[]; // the drafts that were saved there since the page loaded

@@ -25,8 +25,8 @@
 - **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab. The Watching view shows what is running, what came so far, and a button to stop each one.
 - **Follows your job applications.** If you turn on cases, Sherlock makes a case for each application: its stage, what comes next, and what happened so far, over many emails. When it isn't sure where an email belongs, it asks you. If an interview moves, its task moves too. You can ask "Where do my applications stand?" in the chat.
 - **Can write like you.** If you want, Sherlock learns how you write from emails you sent. It puts that in a short note, you read and change it, and new drafts follow it.
-- **Has a calendar.** Add a task or an appointment with one click, or open it in Google Calendar with everything filled in.
-- **Only reads, unless you want drafts in Gmail.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it.
+- **Has a calendar.** Add a task or an appointment with one click. If you connect Google Calendar, the same click adds it there too, and Sherlock tells you if something else is at the time of an appointment.
+- **Only reads, unless you want more.** Signing in asks for `gmail.readonly`. The first time you save a draft in Gmail, Google also asks for `gmail.compose`. That one would allow sending too, but Sherlock only saves drafts with it. If you turn on Google Calendar, Google asks for `calendar.events.owned`. Sherlock looks only at the hour of an appointment, and changes only events that it added.
 
 It covers the last 7 days of one Gmail account per user. Only learning your style looks further back, and only when you click. Cases keep short facts for longer, but never the text of an email. There is no public version at the moment.
 
@@ -215,6 +215,7 @@ backend/
   case_draft.py       writes a friendly question when a case had no news for a while
   style.py            the note about how the user writes, for drafts
   gmail_draft.py      saves a draft in Gmail when the user clicks
+  google_calendar.py  adds, moves, and deletes events in Google Calendar when the user clicks, and looks for conflicts
   reader.py           shows an email as clean text
   mcp_server.py       lets the owner's other AI apps look into the mail; not a part of the app
   evals/, tests/      answer tests and unit tests
@@ -276,10 +277,10 @@ The first search takes about 15 seconds, because the search model has to load. I
 ## Privacy and security
 
 - **What is stored:** a copy of the last 7 days of mail, without attached files. MongoDB deletes each email 8 days after it was sent or received, and each chat message after 14 days. With cases on, also short facts about each job application, until 90 days after its last news or last date ([why](docs/adr/0003-cases-keep-facts-longer-than-emails.md)).
-- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. With cases on, the same for all mail of the last 7 days, and the saved cases if there is news about one. While you're waiting for an email, the start of each new one. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this.
+- **What goes to Anthropic:** each question with the parts of your mail that it needs, and the start of some new emails to label them. With task finding on, also the text of new emails, except promotions and social mail. With cases on, the same for all mail of the last 7 days, and the saved cases if there is news about one. While you're waiting for an email, the start of each new one. If you let Sherlock learn your style, the text of up to 30 emails you sent in the last 12 months. They aren't stored for this. Nothing from Google Calendar.
 - **Users are kept apart.** Every query is limited to the signed-in Google account, and tests check this.
 - **Emails can't give orders.** Claude is told to treat mail as text to read, and none of its tools can save or send anything. If you ask for a draft or a proposal, you see it before you use it. The page shows emails as plain text, without scripts or remote images.
-- **Deleting:** **Disconnect and delete my data** in the settings ends the Gmail access and deletes everything stored about the user.
+- **Deleting:** **Disconnect and delete my data** in the settings ends the access to Gmail and Google Calendar and deletes everything stored about the user.
 
 Mail isn't end-to-end encrypted, because the server has to read it to search it. No outside company has checked the security.
 

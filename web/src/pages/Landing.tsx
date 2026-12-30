@@ -21,11 +21,11 @@ function Stop({ id, stamp, title, children, picture }: { id: string; stamp: stri
 }
 
 const MAIL_FACTS = [
-  ["Reads", "Your last 7 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, you allow that separately."],
+  ["Reads", "Your last 7 days of Gmail. Signing in only lets Sherlock read. If you want its drafts in your Gmail, or its events in your Google Calendar, you allow that separately."],
   ["Keeps", "A copy of those emails, without the attached files. Each one is deleted 8 days after it was sent or received. If you let Sherlock follow your job applications, short facts about them stay longer."],
   ["Sends to Claude", "Your question with the parts of your mail that it needs, and the first lines of some new emails, to label them. Claude is the AI by Anthropic that writes the answers. Anthropic may not train its models on your mail."],
   ["Never", "Sherlock never sends, changes, or deletes your mail. We don't sell your data, and we don't use your mail for ads."],
-  ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Gmail."],
+  ["Deletes", "One button in the settings removes everything we store about you and ends Sherlock's access to your Google account."],
 ];
 
 const QUESTIONS = [
@@ -90,7 +90,7 @@ export default function Landing() {
             <p>You asked, and nobody replied. After 3 days your question is on this list, with the longest wait first, so you know who needs a reminder. The list is part of task finding.</p>
           </Stop>
           <Stop id="calendar" stamp={stampFor(6, "next")} title="From an email to your calendar" picture={<CalendarPicture />}>
-            <p>One click puts an appointment in Mail Sherlock's calendar. Another one opens Google Calendar with everything filled in, and you only have to save it.</p>
+            <p>One click puts an appointment in Mail Sherlock's calendar. If you connect Google Calendar, the same click adds it there too, and Sherlock tells you if something else is at that time.</p>
           </Stop>
           <Stop id="reading" stamp={[stampFor(0)[0], "6:12", "AM"]} title="Read and ask side by side" picture={<ReadingPicture />}>
             <p>The email opens next to the chat. Get a summary of it, see what you have to do, pull out the dates, or ask your own question about it.</p>

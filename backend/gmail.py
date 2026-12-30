@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 SCOPES = ["https://www.googleapis.com/auth/gmail.readonly"]
 DRAFTS_SCOPE = "https://www.googleapis.com/auth/gmail.compose"  # only asked for when the user wants a draft in Gmail
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events.owned"  # only asked for when the user turns on Google Calendar
 RETRIES = 5  # for rate limits, server errors, and lost connections, waiting longer each time
 
 

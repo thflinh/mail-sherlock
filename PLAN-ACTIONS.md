@@ -165,7 +165,7 @@ All decided on 2026-12-26.
 7. **Tasks can only be marked as done,** also people you are waiting for.
 8. **One button each,** at most 10.
 9. **An event can be changed before you approve it.** A draft can't be edited in its box: ask for a new one, or edit it in Gmail.
-10. **No check for two events at the same time.** Sherlock would have to read your calendar for that.
+10. **No check for two events at the same time.** Sherlock would have to read your calendar for that. (Changed on 2026-12-29: users who connect Google Calendar get it, see [issue #65](https://github.com/thflinh/mail-sherlock/issues/65).)
 
 These are smaller, and I chose them while writing. Say so if one is wrong:
 
