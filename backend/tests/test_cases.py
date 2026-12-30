@@ -900,6 +900,8 @@ def test_a_canceled_interview_leaves_the_today_view(app):
     app.receive("Sorry", news("interview", change="canceled"), sender=MIA)
     app.sync()
     assert today(browser) == []
+    [closed] = browser.get("/tasks").json()["done"]
+    assert (closed["what"], closed["email"]["sender"], closed["email"]["stored"]) == ("Interview with Northlake", "mia@northlake.example", True)
 
 
 @pytest.mark.parametrize("found_too", [False, True])
@@ -909,6 +911,27 @@ def test_after_a_move_there_is_one_entry(app, found_too):
     app.receive("New time", news("interview", change="moved", due="2027-01-04", time="14:00"), sender=MIA, todo=(new,) if found_too else ())
     app.sync()
     assert [t[1:] for t in today(browser)] == [("2027-01-04", "14:00")]
+    [task] = browser.get("/tasks").json()["tasks"]
+    assert (task["moved"]["due"], task["moved"]["time"], browser.get("/tasks").json()["done"]) == ("2026-12-30", "10:00", [])
+
+    # Undo changes only the task.
+    assert browser.post(f"/tasks/{task['id']}/move-back").status_code == 200
+    assert today(browser) == [("Interview with Northlake", "2026-12-30", "10:00")] and app.run(app.db["tasks"].count_documents({})) == 1
+    assert history(browser)[-1] == ("moved", "2027-01-04", "14:00", "2026-12-30")
+
+
+def test_what_the_user_undid_stays_undone_when_cases_are_turned_on(app):
+    """Then the same emails are read once more, for the cases."""
+    browser = app.user(tasks_on=True, cases_on=False)
+    app.receive("Your interview", news("interview", due="2026-12-30", time="10:00"), sender=MIA, todo=(TODO,))
+    sorry = app.receive("Sorry", news("interview", change="canceled"), sender=MIA)
+    app.sync()
+    app.run(app.db["tasks"].update_one({}, tasks.closing({"email_id": sorry, "sender": MIA})))  # by task finding
+    [closed] = browser.get("/tasks").json()["done"]
+    browser.patch(f"/tasks/{closed['id']}", json={"status": "open"})
+    browser.put("/cases/setting", json={"on": True})
+    app.sync()
+    assert history(browser)[-1][0] == "canceled" and today(browser) == [("Interview with Northlake", "2026-12-30", "10:00")]
 
 
 def test_moved_twice(app):

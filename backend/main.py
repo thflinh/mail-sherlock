@@ -47,7 +47,10 @@ from mail_agent import count_question
 from reader import read_email
 from labels import assign_labels_bulk
 from chunk_index import INDEX_VERSION, ensure_chunk_indexes, rebuild_chunks_for_emails
-from tasks import LOOK_BACK, check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_open
+from tasks import (
+    LOOK_BACK, check_new_mail, count_unchecked, emails_with_tasks, ensure_task_indexes, forget_email, list_closed, list_done, list_open,
+    mark_stored, move_back, set_status,
+)
 from watch_mail import compare_new_mail
 
 logger = logging.getLogger(__name__)
@@ -903,6 +906,10 @@ async def get_tasks(request: Request):
     rows = await gmail.get_account_rows(db, session_id=session_id)
     account = rows[0] if rows else {}
     tasks = await list_open(db, account) if account else []
+    done = await list_done(db, account) if account else []
+    if account:
+        reasons = [t["email"] for t in done] + [t["moved"] and t["moved"]["email"] for t in tasks]
+        await mark_stored(db, account, [e for t in tasks for e in t["emails"]] + [e for e in reasons if e])
     if account.get("cases_on"):
         of_tasks = await cases.of_tasks(db, session_id)
         tasks = [{**t, "case": of_tasks.get(t["id"])} for t in tasks]
@@ -910,6 +917,7 @@ async def get_tasks(request: Request):
         "on": account.get("tasks_on", False),
         "unchecked": await count_unchecked(db, account) if account else 0,
         "tasks": tasks,
+        "done": done,
         "closed": await list_closed(db, account) if account else [],
     }
 
@@ -926,10 +934,17 @@ async def set_task_finding(setting: TaskSetting, request: Request):
 async def change_task(task_id: str, change: TaskChange, request: Request):
     """Tick a task, remove it, or undo that. It isn't deleted, so tasks.py knows not to add it again."""
     session_id = await _resolve_session(request)
-    result = await get_db()["tasks"].update_one(
-        {"_id": task_id, "owner_session": session_id}, {"$set": {"status": change.status}})
-    if not result.matched_count:
+    if not await set_status(get_db(), session_id, task_id, change.status):
         raise HTTPException(status_code=404, detail="This task no longer exists.")
+    return {"ok": True}
+
+
+@app.post("/tasks/{task_id}/move-back")
+async def undo_move(task_id: str, request: Request):
+    """Give a task its old date back, after Sherlock moved it."""
+    session_id = await _resolve_session(request)
+    if not await move_back(get_db(), session_id, task_id):
+        raise HTTPException(status_code=404, detail="There is nothing to undo.")
     return {"ok": True}
 
 
@@ -1117,7 +1132,7 @@ async def get_daily_message(req: DailyRequest, request: Request):
     message = await write_message(db, account, now)
     # Checked and saved in one step, so of two devices that ask at the same moment, only one adds its message.
     moved = await db["gmail_accounts"].update_one(
-        {"_id": account["_id"], "daily_message_day": {"$not": {"$gte": today}}}, {"$set": {"daily_message_day": today}})
+        {"_id": account["_id"], "daily_message_day": {"$not": {"$gte": today}}}, {"$set": {"daily_message_day": today, "daily_message_at": now}})
     if not moved.matched_count:
         return nothing
     await _add_to_chat(db, session_id, [message])

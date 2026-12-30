@@ -1,8 +1,8 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { createEvent, type CalendarEvent } from "../api/events";
-import { getTasks, setTaskFinding, setTaskStatus, type Task, type TaskStatus } from "../api/tasks";
+import { getTasks, moveTaskBack, setTaskFinding, setTaskStatus, type DoneTask, type Task, type TaskEmail, type TaskStatus } from "../api/tasks";
 import { addressOf, findEvent, googleLink, type Dated } from "../calendar";
-import { formatDay, toLocalDateStr } from "../dates";
+import { formatDay, nameOfDay, toLocalDateStr } from "../dates";
 import Postmark from "./Postmark";
 import SwipeRow, { RowButtons } from "./SwipeRow";
 
@@ -82,6 +82,64 @@ const AppointmentIcon = () => (
   </svg>
 );
 
+function OpenEmail({ email, onOpenEmail }: { email: TaskEmail; onOpenEmail: (id: string) => void }) {
+  return email.stored ? <button type="button" className="more" onClick={() => onOpenEmail(email.id)}>Open the email</button> : null;
+}
+
+/** By its address, because a fake email can carry any name. */
+const writerOf = ({ sender }: TaskEmail) => (sender === "you" ? "an email you wrote" : `an email from ${addressOf(sender)}`);
+
+/** All emails of a task, and the undo for a date that Sherlock changed. A task with one email and its first date has nothing to unfold. */
+function TaskDetails({ task: { emails, moved }, onMoveBack, onOpenEmail }: { task: Task; onMoveBack: () => void; onOpenEmail: (id: string) => void }) {
+  if (emails.length < 2 && !moved) return null;
+  return (
+    <div className="db-today-more">
+      <span>
+        <details className="db-today-details">
+          <summary>{[moved && "New date", emails.length > 1 && `${emails.length} emails`].filter(Boolean).join(" · ")}</summary>
+          {moved && (
+            <p>
+              Moved from {formatDay(moved.due, moved.time)} because of {writerOf(moved.email)} {!emails.some((e) => e.id === moved.email.id) && <OpenEmail email={moved.email} onOpenEmail={onOpenEmail} />}
+              <button type="button" className="more" onClick={onMoveBack}>Undo</button>
+            </p>
+          )}
+          {emails.length > 1 && (
+            <ul>
+              {emails.map((e) => (
+                <li key={e.id}>
+                  {e.stored ? <button type="button" className="more" onClick={() => onOpenEmail(e.id)}>{e.subject || "(no subject)"}</button> : e.subject || "(no subject)"}
+                  <small>{addressOf(e.sender)}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </details>
+      </span>
+    </div>
+  );
+}
+
+function ClosedTask({ task, onChange, onOpenEmail }: { task: DoneTask; onChange: (status: TaskStatus) => void; onOpenEmail: (id: string) => void }) {
+  const { kind, what, due, time, at, email } = task;
+  const day = nameOfDay(toLocalDateStr(new Date(at)));
+  const isOver = kind === "appointment" && !!due && due < toLocalDateStr(new Date()); // open again, it would be in no list
+  const actions = { name: what, isDone: true, onDone: () => onChange("open"), onDelete: () => onChange("removed") };
+  return (
+    <SwipeRow actions={isOver ? null : actions}>
+      <div className="db-today-item done">
+        <div className="db-today-title">
+          <strong>{what}</strong>
+          {!isOver && <RowButtons {...actions} />}
+          {due && <span className="db-today-when">{formatDay(due, time)}</span>}
+        </div>
+        <p>
+          {email ? <>{day}: closed by Sherlock because of {writerOf(email)} <OpenEmail email={email} onOpenEmail={onOpenEmail} /></> : `${day}: completed by you`}
+        </p>
+      </div>
+    </SwipeRow>
+  );
+}
+
 /** Emails and what Claude found in them are shown as React text, never HTML: anyone can send an email. */
 export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded, onTurnOn, onOpenEmail, onOpenCase }: {
   syncing: boolean;
@@ -95,6 +153,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
   const [on, setOn] = useState<boolean | null>(null); // null until the first answer from the server
   const [unchecked, setUnchecked] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);
+  const [done, setDone] = useState<DoneTask[]>([]);
   const [problem, setProblem] = useState("");
 
   async function load() {
@@ -102,6 +161,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
       const list = await getTasks();
       setOn(list.on);
       setUnchecked(list.unchecked);
+      setDone(list.done);
       setRows((old) => {
         // What was ticked or removed here stays until the tab is closed, so it can be undone.
         const closed = old.filter((r) => r.status !== "open");
@@ -133,16 +193,28 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
     }
   }
 
-  async function change(row: Row, status: TaskStatus) {
-    const show = (s: TaskStatus) => setRows((all) => all.map((r) => (r.id === row.id ? { ...r, status: s } : r)));
+  async function change(id: string, status: TaskStatus) {
+    const before = rows.find((r) => r.id === id)?.status;
+    const show = (s: TaskStatus) => setRows((all) => all.map((r) => (r.id === id ? { ...r, status: s } : r)));
     show(status);
     try {
-      await setTaskStatus(row.id, status);
-      setProblem("");
+      await setTaskStatus(id, status);
     } catch {
-      show(row.status);
+      if (before) show(before);
       setProblem("Couldn't save that. Please try again.");
+      return;
     }
+    await load();
+  }
+
+  async function moveBack(id: string) {
+    try {
+      await moveTaskBack(id);
+    } catch {
+      setProblem("Couldn't undo that. Please try again.");
+      return;
+    }
+    await load();
   }
 
   const visible = rows
@@ -195,13 +267,13 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
             </div>
             {inGroup.map((r) => {
               const isOpen = r.status === "open";
-              const actions = { name: r.what, isDone: false, onDone: () => change(r, "done"), onDelete: () => change(r, "removed") };
+              const actions = { name: r.what, isDone: false, onDone: () => change(r.id, "done"), onDelete: () => change(r.id, "removed") };
               return (
                 <SwipeRow key={r.id} actions={isOpen ? actions : null}>
                   <div className={`db-today-item${isOpen ? "" : " closed"}`} style={{ "--i": Math.min(visible.indexOf(r), 12) } as CSSProperties}>
                     <div className="db-today-title">
                       <button type="button" className="db-today-main" onClick={() => onOpenEmail(r.email_id)} title="Open the email"><strong>{r.what}</strong></button>
-                      {isOpen ? <RowButtons {...actions} /> : <button type="button" className="db-today-undo" onClick={() => change(r, "open")}>Undo</button>}
+                      {isOpen ? <RowButtons {...actions} /> : <button type="button" className="db-today-undo" onClick={() => change(r.id, "open")}>Undo</button>}
                       {(whenOf(r) || r.kind === "appointment") && <span className="db-today-when">{r.kind === "appointment" && <AppointmentIcon />}{whenOf(r)}</span>}
                     </div>
                     <div className="db-today-more">
@@ -211,6 +283,7 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
                         <small>{r.to ? `To ${r.to.join(", ")}` : addressOf(r.sender)}</small>
                       </span>
                     </div>
+                    <TaskDetails task={r} onMoveBack={() => moveBack(r.id)} onOpenEmail={onOpenEmail} />
                     {(AHEAD.includes(group) || r.case) && (
                       <div className="db-today-more">
                         <span className="db-today-calendar">
@@ -232,6 +305,15 @@ export default function TodayPanel({ syncing, lastSyncedAt, events, onEventAdded
           </section>
         );
       })}
+
+      {done.length > 0 && (
+        <details className="db-case-closed">
+          <summary>Closed ({done.length})</summary>
+          <section aria-label="Closed">
+            {done.map((t) => <ClosedTask key={t.id} task={t} onChange={(status) => change(t.id, status)} onOpenEmail={onOpenEmail} />)}
+          </section>
+        </details>
+      )}
     </div>
   );
 }

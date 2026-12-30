@@ -585,11 +585,13 @@ def test_the_tab_shows_what_is_open(app, browser):
                         item("signed lease", what="Sign the lease")]})
     app.run(app.db["tasks"].update_one({"what": "Sign the lease"}, {"$set": {"status": "done"}}))
     ids = {t["what"]: t["_id"] for t in app.saved()}
-    assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "closed": [{"id": ids["Sign the lease"], "status": "done"}], "tasks": [
+    email = {"id": "m1", "sender": DANA, "subject": "Lease", "stored": True}
+    # Nobody knows who closed that one, like all that were closed before the app kept it.
+    assert browser.get("/tasks").json() == {"on": True, "unchecked": 0, "done": [], "closed": [{"id": ids["Sign the lease"], "status": "done"}], "tasks": [
         {"id": ids["Send Dana the signed lease"], "kind": "task", "what": "Send Dana the signed lease", "why": "It starts soon",
-         "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1"},
+         "due": day(2), "time": "17:00", "quote": LEASE, "sender": DANA, "email_id": "m1", "emails": [email], "moved": None},
         {"id": ids["Apartment viewing"], "kind": "appointment", "what": "Apartment viewing", "why": None,
-         "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1"}]}
+         "due": day(4), "time": None, "quote": "the viewing on Monday", "sender": DANA, "email_id": "m1", "emails": [email], "moved": None}]}
 
 
 def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
@@ -604,12 +606,186 @@ def test_someone_is_listed_after_three_days_without_an_answer(app, browser):
     listed = {t.pop("email_id"): t for t in browser.get("/tasks").json()["tasks"]}
     assert {i: t["days"] for i, t in listed.items()} == {"late": 3, "old": 5, "ancient": 6}
     listed["old"].pop("id")
-    assert listed["old"] == {"kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
+    email = {"id": "old", "sender": f"Alice <{ME}>", "subject": "Lease", "stored": True}
+    assert listed["old"] == {"emails": [email], "moved": None, "kind": "waiting", "what": "Pickup time", "why": None, "due": None, "time": None, "quote": question,
                              "sender": f"Alice <{ME}>", "to": ["dana@mail.example", "omar@mail.example"], "days": 5}
 
     app.receive("answer", "Any time on Monday.", age_days=0.1, thread="old")
     app.sync({}, {"finished": [1]})  # the first answer is for "ancient", which is downloaded again
     assert {t["email_id"] for t in browser.get("/tasks").json()["tasks"]} == {"late", "ancient"}
+
+
+def test_all_emails_of_a_task_are_listed(app, browser):
+    invite(app)
+    remind(app, sender=HR)
+    app.run(app.db["emails"].delete_one({"id": "invite"}))  # left the 7 days that are stored
+    [task] = browser.get("/tasks").json()["tasks"]
+    assert task["emails"] == [{"id": "invite", "sender": GORILLA, "subject": "Coding test", "stored": False},
+                              {"id": "reminder", "sender": HR, "subject": "Lease", "stored": True}]
+
+
+# ── What Sherlock changed, and undoing it ─────────────────────────────────────
+
+
+def done(browser) -> list[tuple]:
+    """What was closed lately, the newest first: what it is, and who wrote the email that closed it."""
+    return [(t["what"], t["email"] and t["email"]["sender"]) for t in browser.get("/tasks").json()["done"]]
+
+
+def check_again(app, email_id: str, answer: dict) -> None:
+    """The app reads an email a second time, like after a sync that was cut off."""
+    app.run(app.db["emails"].update_one({"id": email_id}, {"$unset": {"tasks_checked": ""}}))
+    assert len(app.sync(answer).calls) == 1
+
+
+def finish(app, sender: str = DANA, name: str = "thanks") -> None:
+    app.receive("m1", LEASE, age_days=2)
+    app.sync({"items": [item(LEASE)]})
+    app.receive(name, "Got the lease, thanks.", sender=sender)
+    app.sync({"finished": [1]})
+
+
+@pytest.mark.parametrize(("sender", "shown"), [(DANA, DANA), (f"Alice <{ME.title()}>", "you"), (f'"{ME}" <x@fake.example>', f'"{ME}" <x@fake.example>')])
+def test_a_task_that_an_email_closed_says_which_one(app, browser, sender, shown):
+    finish(app, sender)
+    [task] = browser.get("/tasks").json()["done"]
+    assert datetime.now(UTC) - datetime.fromisoformat(task.pop("at")) < timedelta(minutes=1)
+    task.pop("id")
+    assert task == {"kind": "task", "what": "Send Dana the signed lease", "due": None, "time": None,
+                    "email": {"id": "thanks", "sender": shown, "stored": True}}
+
+
+def test_an_opened_task_is_not_closed_by_the_same_email_again(app, browser):
+    finish(app)
+    [task] = browser.get("/tasks").json()["done"]
+    assert browser.patch(f"/tasks/{task['id']}", json={"status": "open"}).status_code == 200
+    assert done(browser) == [] and len(open_tasks(app)) == 1
+    check_again(app, "thanks", {"finished": [1]})
+    assert done(browser) == [] and len(open_tasks(app)) == 1
+
+    app.receive("again", "Yes, it is here.", age_days=0.5)
+    app.sync({"finished": [1]})
+    assert done(browser) == [("Send Dana the signed lease", DANA)]
+
+
+def test_what_the_user_ticked_is_listed_without_an_email_and_what_they_deleted_is_not(app, browser):
+    app.receive("m1", LEASE)
+    app.sync({"items": [item(LEASE, what="Tick"), item(LEASE, what="Delete")]})
+    ids = {t["what"]: t["_id"] for t in app.saved()}
+    browser.patch(f"/tasks/{ids['Tick']}", json={"status": "done"})
+    browser.patch(f"/tasks/{ids['Delete']}", json={"status": "removed"})
+    assert done(browser) == [("Tick", None)]
+    browser.patch(f"/tasks/{ids['Tick']}", json={"status": "removed"})
+    assert done(browser) == []
+
+
+def test_ticking_what_is_closed_already_changes_nothing(app, browser):
+    """Another device can still show it as open."""
+    finish(app)
+    [task] = app.saved()
+    assert browser.patch(f"/tasks/{task['_id']}", json={"status": "done"}).status_code == 200
+    assert done(browser) == [("Send Dana the signed lease", DANA)]
+
+
+def test_an_early_answer_is_not_listed(app, browser):
+    """The user never saw that they were waiting."""
+    for name, age in (("early", 1), ("late", 4)):
+        app.monkeypatch.setattr(tasks, "LOOK_BACK", tasks.WINDOW)
+        app.receive(name, "When can I pick up the keys?", age_days=age, thread=name, sender=f"Alice <{ME}>", labels=("SENT",), to=DANA)
+    app.sync(*({"items": [item("When can I pick up the keys?", what=what, kind="waiting")]} for what in ("Late", "Early")))
+    for name in ("early", "late"):
+        app.receive(f"{name}-answer", "On Monday.", age_days=0.1, thread=name)
+    app.sync({"finished": [1]}, {"finished": [1]})
+    assert open_tasks(app) == [] and done(browser) == [("Late", DANA)]
+
+
+def test_a_closed_task_stays_for_7_days(app, browser):
+    app.receive("m1", LEASE, age_days=2)
+    app.sync({"items": [item(LEASE, due=day(-7))]})  # would be deleted tomorrow
+    [task] = app.saved()
+    browser.patch(f"/tasks/{task['_id']}", json={"status": "done"})
+    [task] = app.saved()
+    assert abs(task["expires_at"].replace(tzinfo=UTC) - datetime.now(UTC) - timedelta(days=7)) < timedelta(minutes=1)
+    for age, left in ((6.9, 1), (7.1, 0)):
+        app.run(app.db["tasks"].update_one({}, {"$set": {"closed.at": datetime.now(UTC) - timedelta(days=age)}}))
+        assert len(done(browser)) == left
+
+
+def test_a_closed_task_is_deleted_with_its_emails(app, browser):
+    finish(app)
+    del app.gmail._by_id["m1"]
+    app.sync()
+    assert app.saved() == [] and done(browser) == []
+
+
+def moved(browser) -> list[tuple]:
+    """Each open task with its date, the one before, and who moved it."""
+    return [(t["due"], t["time"], t["moved"] and (t["moved"]["due"], t["moved"]["time"], t["moved"]["email"]["sender"]))
+            for t in browser.get("/tasks").json()["tasks"]]
+
+
+def undo(browser) -> int:
+    [task] = browser.get("/tasks").json()["tasks"]
+    return browser.post(f"/tasks/{task['id']}/move-back").status_code
+
+
+@pytest.mark.parametrize(("first", "then", "is_move"), [
+    ((day(3), "20:00"), (day(5), "20:00"), True), ((day(3), "20:00"), (day(3), "18:00"), True), ((day(3), None), (day(5), None), True),
+    ((day(3), None), (day(3), "20:00"), False), ((None, None), (day(3), None), False)])
+def test_a_moved_task_shows_its_old_date(app, browser, first, then, is_move):
+    invite(app, due=first[0], time=first[1])
+    remind(app, due=then[0], time=then[1])
+    assert moved(browser) == [(*then, (*first, GORILLA) if is_move else None)]
+    assert done(browser) == []  # the old one wasn't closed
+    app.run(app.db["tasks"].update_many({"moved": {"$exists": True}}, {"$set": {"moved.at": datetime.now(UTC) - timedelta(days=7.1)}}))
+    assert moved(browser) == [(*then, None)]
+
+
+def test_undo_brings_the_old_date_back(app, browser):
+    invite(app)
+    before = browser.get("/tasks").json()["tasks"][0]
+    remind(app, due=day(9))
+    remind(app, sender=HR, name="hr", age_days=0.5, same_as=2)  # the first is the one with the old date
+    assert undo(browser) == 200
+    [after] = browser.get("/tasks").json()["tasks"]
+    changed = {"id", "emails"}
+    assert {k: v for k, v in after.items() if k not in changed} == {k: v for k, v in before.items() if k not in changed}
+    assert open_tasks(app) == [(TEST, day(3), "20:00", ["invite", "reminder", "hr"])] and len(app.saved()) == 1
+    assert undo(browser) == 404
+
+    check_again(app, "reminder", {"items": [item("Your test is waiting", due=day(9), replaces=1)]})
+    assert moved(browser) == [(day(3), "20:00", None)] and len(app.saved()) == 1
+    remind(app, due=day(6), name="later", age_days=0.2)  # another email can move it
+    assert moved(browser) == [(day(6), None, (day(3), "20:00", GORILLA))]
+    check_again(app, "reminder", {"items": [item("Your test is waiting", due=day(9), replaces=1)]})
+    assert [m[0] for m in moved(browser)] == [day(6)]
+
+
+def test_undo_in_the_same_conversation(app, browser):
+    app.receive("m1", LEASE, age_days=2)
+    app.sync({"items": [item(LEASE, due=day(1))]})
+    app.receive("m2", "You can have until Monday.")
+    app.sync({"finished": [1], "items": [item("You can have until Monday", email=2, due=day(4), replaces=1)]})
+    assert moved(browser) == [(day(4), None, (day(1), None, DANA))] and done(browser) == []
+    assert undo(browser) == 200 and moved(browser) == [(day(1), None, None)]
+
+
+def test_a_date_that_is_long_over_can_still_come_back(app, browser):
+    invite(app, due=day(-7), time=None)
+    remind(app, due=day(5))
+    undo(browser)
+    [task] = app.saved()
+    assert task["due"] == day(-7) and task["expires_at"].replace(tzinfo=UTC) > datetime.now(UTC) + timedelta(days=6.9)
+
+
+def test_without_its_email_the_old_date_is_gone(app, browser):
+    """It has the words of an email that the user deleted."""
+    invite(app)
+    remind(app, due=day(9))
+    del app.gmail._by_id["invite"]
+    app.sync()
+    assert moved(browser) == [(day(9), None, None)] and undo(browser) == 404
+    assert "Take the coding test" not in str(app.saved())
 
 
 @pytest.mark.parametrize("status", ["done", "removed"])
@@ -638,7 +814,7 @@ def test_turning_it_on_checks_stored_mail_and_turning_it_off_stops(monkeypatch, 
     app.receive("m2", "Lunch?", thread="t2", age_days=2)
     app.receive("ad", "Sale!", thread="t3", labels=("INBOX", "CATEGORY_PROMOTIONS"))
     assert app.sync().calls == []
-    assert browser.get("/tasks").json() == {"on": False, "unchecked": 2, "tasks": [], "closed": []}
+    assert browser.get("/tasks").json() == {"on": False, "unchecked": 2, "tasks": [], "done": [], "closed": []}
     assert browser.get("/status").json()["tasksOn"] is False
 
     assert browser.put("/tasks/setting", json={"on": True}).status_code == 200
@@ -794,8 +970,12 @@ def test_a_user_cannot_see_or_change_another_users_tasks(app, browser, sign_in):
     app.receive("m1", LEASE)
     app.sync({"items": [item(LEASE)]})
     [task] = app.saved()
+    old = {"at": NOW, "email": {"email_id": "m1", "sender": DANA}, "before": {k: task[k] for k in tasks._BEFORE}}
+    app.run(app.db["tasks"].update_one({}, {"$set": {"moved": old}}))
+    [task] = app.saved()
     bob = sign_in("bob@example.com")
-    assert bob.get("/tasks").json() == {"on": False, "unchecked": 0, "tasks": [], "closed": []}
+    assert bob.post(f"/tasks/{task['_id']}/move-back").status_code == 404
+    assert bob.get("/tasks").json() == {"on": False, "unchecked": 0, "tasks": [], "done": [], "closed": []}
     assert bob.patch(f"/tasks/{task['_id']}", json={"status": "removed"}).status_code == 404
     bob.put("/tasks/setting", json={"on": False})
     assert browser.get("/tasks").json()["on"] and app.saved() == [task]

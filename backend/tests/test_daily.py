@@ -22,6 +22,7 @@ START_SYNC = main.start_sync  # the sign_in fixture replaces it
 ME, DANA = "alex@example.com", "Dana Cole <dana@mail.example>"
 SATURDAY = date(2026, 12, 26)
 NEW_YORK = -5 * 60
+SEEN = datetime(2026, 12, 24, tzinfo=UTC)  # before the first message in these tests
 
 
 class Clock(datetime):
@@ -194,6 +195,77 @@ def test_marks_and_line_breaks_in_a_task_cannot_change_the_page(app):
     app.email("sent", sender=f"**Al[^1]ex** <{ME}>")
     app.task("Pay** [^1]now\n\n# Hi\r\u2028*there* [[^1]^2] [3]")
     assert ask(browser)["message"]["content"] == "Good morning, Alex\n\nToday you have to **pay now # Hi there [2] [3]**."
+
+
+# ── What Sherlock changed since the last one ──────────────────────────────────
+
+
+def next_day(app, browser) -> None:
+    """The user reads today's message, and a day goes by."""
+    assert ask(browser)["message"]
+    Clock.at += timedelta(days=1)
+    app.account(last_sync_at=Clock.at.timestamp())
+
+
+def by_sherlock(email_id: str = "m2", hours: float = 5) -> dict:
+    return {"at": Clock.at - timedelta(hours=hours), "email": {"email_id": email_id, "sender": DANA}}
+
+
+def moved_by_sherlock() -> dict:
+    return {**by_sherlock(), "before": {"due": "2026-12-29", "time": None}}
+
+
+def test_what_sherlock_closed_or_moved_is_in_the_next_message(app):
+    browser = app.user()
+    next_day(app, browser)
+    old = {"created_at": SEEN}
+    app.email("m2")
+    app.email("m3")
+    app.task("Send the receipt", status="done", closed=by_sherlock(), **old)
+    app.task("Return the book", status="done", closed=by_sherlock("m3", 4), **old)
+    app.task("Coding test", 8, "20:00", moved=moved_by_sherlock(), created_at=Clock.at, added_at=SEEN)
+    message = ask(browser)["message"]
+    assert message["content"].partition("\n\n")[2] == (
+        "Nothing is due in the next 3 days. I closed **send the receipt** and **return the book** and moved **coding test** to Sun, Jan 3 at 8:00 PM.")
+    assert [r["id"] for r in message["results"]] == ["m2", "m3"] == [c["id"] for c in message["citations"]]
+    assert message["context"]["result_ids"] == ["m2", "m3", "m2"]  # one for each thing, so "the second one" is right
+
+    Clock.at += timedelta(days=1)
+    app.account(last_sync_at=Clock.at.timestamp())
+    assert said(browser) == "Nothing is due in the next 3 days."
+
+
+def test_only_what_the_user_could_have_missed(app):
+    browser = app.user()
+    app.task("Before the last message", status="done", closed=by_sherlock(), created_at=SEEN)
+    next_day(app, browser)
+    app.task("Ticked by the user", status="done", closed={**by_sherlock(), "email": None}, created_at=SEEN)
+    app.task("Never seen", status="done", closed=by_sherlock(), created_at=Clock.at - timedelta(hours=6))
+    app.task("Never seen, moved", 8, moved=moved_by_sherlock(), created_at=Clock.at - timedelta(hours=6))
+    app.task("Opened again", 8, undone=["m2"], created_at=SEEN)
+    app.task("An answer from Dana", kind="waiting", status="done", closed=by_sherlock(), created_at=SEEN)
+    app.task("Closed long ago", status="done", created_at=SEEN)
+    assert said(browser) == "Nothing is due in the next 3 days."
+
+
+def test_the_first_message_says_nothing_about_changes(app):
+    browser = app.user()
+    app.task("Send the receipt", status="done", closed=by_sherlock(), created_at=SEEN)
+    assert said(browser) == "Nothing is due in the next 3 days."
+
+
+@pytest.mark.parametrize(("due", "closed", "text"), [
+    (4, 1, " I closed **closed 0**."), (4, 2, " I closed **closed 0** and changed 1 more."),
+    (5, 1, " I closed or moved 1 thing."), (6, 2, " 1 more is in the Today view. I closed or moved 2 things.")])
+def test_five_named_things_in_the_whole_message(app, due, closed, text):
+    browser = app.user()
+    next_day(app, browser)
+    for i in range(due):
+        app.task(f"Due {i}", 2, created_at=SEEN)
+    for i in range(closed):
+        app.task(f"Closed {i}", status="done", closed=by_sherlock(hours=5 - i), created_at=SEEN)
+    answer = said(browser)
+    assert answer.endswith(f"by Mon, Dec 28.{text}") and answer.count("**") <= 10
 
 
 # ── One a day ─────────────────────────────────────────────────────────────────

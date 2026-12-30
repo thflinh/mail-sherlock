@@ -1,4 +1,4 @@
-"""The daily message, which Sherlock writes first: what is due today, what is overdue, and what is due soon.
+"""The daily message, which Sherlock writes first: what is due today, what is overdue, what is due soon, and what Sherlock changed.
 
 The app writes it from the tasks and appointments it has already saved. Claude isn't asked, so it's free.
 """
@@ -11,7 +11,7 @@ from itertools import groupby
 import gmail
 from chat import _build_chat_context_dict
 from search import fetch_emails_by_ids_ordered
-from tasks import count_unchecked, list_open
+from tasks import count_unchecked, list_changes, list_open
 
 DAYS_AHEAD = timedelta(days=3)
 NAMED = 5  # the rest is only counted
@@ -76,6 +76,17 @@ def _text(items: list[dict], today: str) -> str:
     return " ".join(sentences)
 
 
+def _changed(changes: list[dict], room: int) -> str:
+    """What Sherlock closed or moved since the last message, so the user notices a mistake. `room` is how many can be named."""
+    named, more = changes[:room], len(changes) - room
+    closed = [_name(c) for c in named if c["change"] == "closed"]
+    moved = [f"{_name(c)} to {_day(c) + _clock(c, ' at') if c['due'] else 'a day that is still open'}" for c in named if c["change"] == "moved"]
+    parts = [f"{verb} {_join(things)}" for verb, things in (("closed", closed), ("moved", moved)) if things]
+    if more > 0:
+        parts.append(f"changed {more} more" if parts else f"closed or moved {more} {'thing' if more == 1 else 'things'}")
+    return f"I {_join(parts)}."
+
+
 def _due(items: list[dict], today: date) -> list[dict]:
     """What belongs in the message: first today, then overdue, then the next days, each by day and time."""
     first, last = today.isoformat(), (today + DAYS_AHEAD).isoformat()
@@ -93,12 +104,17 @@ async def write_message(db, account: dict, now: datetime) -> dict:
     owner, address = account["owner_session"], account["email"]
     items = _due(await list_open(db, account), now.date())
     text = _text(items, now.date().isoformat())
+    last = account.get("daily_message_at")
+    changes = await list_changes(db, owner, last) if last else []
+    room = NAMED - len(items[:NAMED])
+    if changes:
+        text += f" {_changed(changes, room)}"
     if account.get("sync_problem") or account.get("sync_failed") or await count_unchecked(db, account):
         text += " Some new mail isn't checked yet."
     name = _plain(await gmail.user_name(db, owner, [address])) or address.split("@")[0].split(".")[0].capitalize()
 
     # One email for each thing, also if it's the same or no longer stored: "the second one" is the second thing.
-    ids = [i["email_id"] for i in items[:NAMED]]
+    ids = [i["email_id"] for i in [*items[:NAMED], *changes[:room]]]
     quotes = {i["email_id"]: i["quote"] for i in reversed(items[:NAMED])}  # of the first thing from each email
     emails = await fetch_emails_by_ids_ordered(db, owner, list(dict.fromkeys(ids)), [address])
     # 5 is the page's top_k. Without anything named, "the second one" still counts in the list shown before this message.
@@ -110,7 +126,7 @@ async def write_message(db, account: dict, now: datetime) -> dict:
         "mode": "answer",
         "results": [{"from": e["sender"], "account": e["accountEmail"],
                      **{k: e[k] for k in ("id", "subject", "snippet", "date", "isUnread", "hasAttachment")}} for e in emails],
-        "citations": [{"n": n, "id": e["id"], "quote": quotes[e["id"]]} for n, e in enumerate(emails, 1)],
+        "citations": [{"n": n, "id": e["id"], "quote": quotes.get(e["id"], "")} for n, e in enumerate(emails, 1)],
         "context": context,
         "at": now.astimezone(UTC).isoformat(timespec="milliseconds"),
         "daily": True,

@@ -19,7 +19,7 @@
 ## What it does
 
 - **Answers questions about your mail.** Facts, lists, counts, summaries, and follow-ups like "when is the second one due?". A button next to the answer opens the email it comes from.
-- **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. This is off until you turn it on.
+- **Finds what you have to do.** The Today view lists your tasks and appointments by date, and who hasn't replied to you for 3 days or more. If Sherlock closes or moves a task because of an email, you see which one, and you can undo it. This is off until you turn it on.
 - **Writes first.** Once a day, a short message says what is due today, what is overdue, and what comes in the next 3 days.
 - **Prepares, and you decide.** "Tell Dana that Thursday works" gets you a draft, and a click saves it in the conversation in Gmail. "Add my flight to my calendar" or "I paid the electric bill" gets you a proposal with a button. In the chat, only your click changes something, and Sherlock never sends an email.
 - **Tells you when an email arrives.** Ask "Has Amazon invited me to an interview?", and if there is nothing yet, one click lets Sherlock look for it in your new mail. You get a message in the chat, and a notification if the app is open in a background tab. The Watching view shows what is running, what came so far, and a button to stop each one.

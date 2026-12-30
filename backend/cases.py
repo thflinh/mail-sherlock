@@ -11,7 +11,7 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from pymongo.errors import PyMongoError
 
-from tasks import KEEP_AFTER_DUE
+from tasks import KEEP_AFTER_DUE, closing, moved_from, taken_over
 
 logger = logging.getLogger(__name__)
 
@@ -266,19 +266,26 @@ async def update_tasks(db, owner: str, case_id: str, line_id: str) -> None:
     others = {x["email_id"] for x in case["lines"] if x["thing"] != line["thing"]}
     tasks = await _open_tasks(db, owner)
     # Task finding reads the same email, so it may have added the new date itself.
-    is_there = now and any(line["email_id"] in _from_emails(t) and t["due"] == now[0] and t["time"] in (now[1], None) for t in tasks)
+    there = [t for t in tasks if now and line["email_id"] in _from_emails(t) and t["due"] == now[0] and t["time"] in (now[1], None)]
+    reason = {"email_id": line["email_id"], "sender": line["sender"]}
     for task in tasks:
         its_date = task["due"] == (was and was[0])
         # One email can ask for more than one thing, like an answer by Monday about the interview on Friday.
         means_it = its_date if now else its_date or not _from_emails(task) & others
-        if not _from_emails(task) & emails or not means_it or (is_there and line["email_id"] in _from_emails(task)):
+        if not _from_emails(task) & emails or not means_it or (there and line["email_id"] in _from_emails(task)):
             continue
-        if now and not is_there:
+        if line["email_id"] in task.get("undone", []):
+            continue
+        if there:
+            new = next((t for t in there if t["kind"] == task["kind"]), there[0])
+            await db["tasks"].update_one({"_id": new["_id"]}, {"$set": taken_over(task, new, reason)})
+            update = {"$set": {"status": "done"}}
+        elif now:
             day = datetime.combine(date.fromisoformat(now[0]), time(), UTC)
-            new = {"due": now[0], "time": now[1], "expires_at": day + timedelta(days=1) + KEEP_AFTER_DUE}
+            update = {"$set": {"due": now[0], "time": now[1], "expires_at": day + timedelta(days=1) + KEEP_AFTER_DUE, **moved_from(task, *now, reason)}}
         else:
-            new = {"status": "done"}
-        await db["tasks"].update_one({"_id": task["_id"], "status": "open"}, {"$set": new})
+            update = closing(reason)
+        await db["tasks"].update_one({"_id": task["_id"], "status": "open"}, update)
 
 
 async def of_tasks(db, owner: str) -> dict[str, dict]:

@@ -1263,7 +1263,7 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
   overflow-wrap: anywhere;
 }
 .db-today-main::after { content: ""; position: absolute; inset: 0; } /* a click anywhere on the card opens the email */
-:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar) { position: relative; z-index: 1; }
+:is(.db-today-item :is(.db-row-buttons, .db-today-undo), .db-today-calendar, .db-today-details) { position: relative; z-index: 1; }
 .db-today-title { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; }
 .db-today-title strong {
   font-size: 15.5px;
@@ -1302,6 +1302,16 @@ button:is(:hover, [aria-pressed="true"]) .paper { opacity: 1; transform: none; }
 .db-today-calendar a { padding: 4px 0; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .db-today-calendar a:hover { text-decoration-color: currentColor; }
 .db .db-today-calendar :focus-visible { outline-offset: -3px; } /* the box around them hides what is outside it */
+.db-today-details { margin-top: 6px; font-size: 13px; }
+.db-today-details summary { width: fit-content; font-weight: 600; color: var(--ink); cursor: pointer; }
+.db-today-details :is(p, ul) { margin-top: 4px; padding-left: 14px; }
+.db-today-details ul { list-style: none; }
+.db-today-details li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.db-today-item .more { padding: 0; border: none; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.db-today-details p .more { margin-left: 8px; }
+.db .db-today-details :focus-visible { outline-offset: -2px; } /* the box around them hides what is outside it */
+.db-today-item.done p { font-size: 13px; }
+.db-today-item.done .more { margin-left: 8px; }
 /* Cards, labels, and small buttons are glass */
 .db-today .db-today-item, .db-watch, .db-today-offer, .db-settings section { border: 1px solid transparent; background: var(--glass); box-shadow: var(--glass-edge), 0 16px 30px -22px rgba(61, 42, 92, 0.28); }
 .db-today .db-today-item:not(.closed):hover { box-shadow: var(--glass-edge), 0 18px 36px -16px rgba(61, 42, 92, 0.4); }

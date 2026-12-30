@@ -90,6 +90,13 @@ One commit each.
    - Conversations are checked one after the other, oldest first, so reminders that arrive together find each other. This makes the first check slower.
    - A task now stays until all its emails are deleted in Gmail.
    - Vector search for the saved items was left out: a user has few of them, and it could miss the right one.
+6. **What Sherlock changed is visible and can be undone** (decided 2026-12-29, [issue #62](https://github.com/thflinh/mail-sherlock/issues/62)). Before, a task that an email closed was simply gone.
+   - "Closed" at the bottom of the tab has what was closed in the last 7 days, by the user or by Sherlock, with the email that was the reason. A task stays that long even if its deadline is long over.
+   - A moved task shows only its new date. For 7 days, its details name the old one, with an undo. A case that moves a task does the same. Undo changes only the task, not the case.
+   - After an undo, the same email can't close or move the task again. Another one can.
+   - The daily message says in one line what Sherlock closed or moved since the last one.
+   - Claude doesn't say which email closed a task. If several new ones came in one conversation between two checks, the newest is shown as the reason.
+   - A reminder that joined the wrong task can't be taken out. In the test that never happened.
 
 ## Later
 

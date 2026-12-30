@@ -25,7 +25,7 @@ Looking for tasks, appointments, and questions waiting for a reply in the user's
 _Avoid_: Task extraction, scanning
 
 **Today view**:
-The screen that lists every open task and appointment, and who the user is waiting for. It is always up to date.
+The screen that lists every open task and appointment, and who the user is waiting for. Under "Closed" it has what the user or Sherlock closed in the last 7 days. It is always up to date.
 _Avoid_: Today tab, task list
 
 **Watching view**:
@@ -45,7 +45,7 @@ An entry in the app's own calendar, typed in by the user or added from a task or
 _Avoid_: Appointment
 
 **Daily message**:
-The one message a day that Sherlock writes first in the chat: the tasks and appointments that are overdue, due today, or due in the next 3 days.
+The one message a day that Sherlock writes first in the chat: the tasks and appointments that are overdue, due today, or due in the next 3 days, and what Sherlock closed or moved since the last one.
 _Avoid_: Reminder, notification, digest, morning brief
 
 **Draft**:

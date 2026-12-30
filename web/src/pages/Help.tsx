@@ -118,8 +118,10 @@ const SECTIONS: Section[] = [
         <ul>
           <li><strong>On a computer:</strong> move the mouse over a task. A tickbox and a bin appear, to mark it as completed or to delete it.</li>
           <li><strong>On a phone:</strong> swipe a task to the right to complete it, or to the left to delete it.</li>
-          <li>If a new email shows that a task is done, Sherlock removes it for you.</li>
-          <li><strong>Undo</strong> brings a completed or deleted task back until you leave the Today view.</li>
+          <li>If a new email shows that a task is done, Sherlock closes it for you.</li>
+          <li>Under <strong>Closed</strong> at the bottom you find what was completed in the last 7 days, by you or by Sherlock, and which email was the reason. Take the tick away to open a task again.</li>
+          <li>If an email moves a task to another day, the task shows the new day. For 7 days you can unfold <strong>New date</strong> to see the old one, and choose <strong>Undo</strong> to bring it back.</li>
+          <li><strong>Undo</strong> on a task that you just completed or deleted brings it back until you leave the Today view.</li>
           <li>Click a task to open its email.</li>
           <li>A reminder doesn't add a task again. But if someone else's email names another day, you see both, so check who sent it.</li>
           <li>Under <strong>Waiting for a reply</strong> you find people who haven't answered you for 3 days or more.</li>
@@ -132,7 +134,7 @@ const SECTIONS: Section[] = [
     id: "daily", title: "The daily message",
     body: (
       <>
-        <p>When task finding is on, Sherlock writes first. The first time you open the chat on a new day, a short message says what is due today, what is overdue, and what is due in the next 3 days. It names up to 5 things and counts the rest. Below it are buttons that open the emails behind it.</p>
+        <p>When task finding is on, Sherlock writes first. The first time you open the chat on a new day, a short message says what is due today, what is overdue, and what is due in the next 3 days. If Sherlock closed or moved something since the last message, it says that too. It names up to 5 things and counts the rest. Below it are buttons that open the emails behind it.</p>
         <p>You get one message a day, the same on all your devices. If your mail is still being checked, it comes after that.</p>
         <p>Click <strong>Change</strong> under the message to turn it off, or to get it only from Monday to Friday. You can also do that in the settings.</p>
       </>

@@ -32,9 +32,11 @@ EMAIL_CHARS = 6_000
 CONVERSATION_CHARS = 20_000  # about 5,000 tokens
 KEEP_AFTER_DUE = timedelta(days=7)
 KEEP_WITHOUT_DATE = timedelta(days=15)  # after its email came
+KEEP_CHANGE = timedelta(days=7)  # how long the user can undo what closed or moved a task. The app has the email about as long
 CALENDAR_DAYS = 14
 DAYS_TO_ANSWER = 3  # before the tab says that the user is waiting
 _SOURCE = ("email_id", "thread_id", "sender", "to", "subject", "quote")  # what an item keeps of each email it comes from
+_BEFORE = ("_id", *_SOURCE, "kind", "what", "why", "date_words", "due", "time", "received", "expires_at")  # what an undone move brings back
 _MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 
 # An answer the app can't use costs money too, so don't ask about the same mail forever.
@@ -203,6 +205,37 @@ def _emails_of(item: dict) -> list[dict]:
     return [{k: item[k] for k in _SOURCE}, *item.get("other_emails", [])]
 
 
+def _reason(email: dict) -> dict:
+    """The email that closed or moved a task. It's from "you" only if the address is the user's: a fake email can carry any name."""
+    is_mine = _address(email) == (email.get("accountEmail") or "").lower()
+    return {"email_id": email["id"], "sender": "you" if is_mine else email["sender"]}
+
+
+def closing(reason: dict | None) -> dict:
+    """The update that closes a task. Without a reason, the user ticked it."""
+    now = datetime.now(UTC)
+    return {"$set": {"status": "done", "closed": {"at": now, "email": reason}}, "$max": {"expires_at": now + KEEP_CHANGE}}
+
+
+def moved_from(before: dict, due: str | None, clock: str | None, reason: dict) -> dict:
+    """The fields that keep the old date of a task that gets a new one. Empty if there was none, or if only its time was missing."""
+    was = (before["due"], before["time"])
+    if before["kind"] == "waiting" or not before["due"] or was in ((due, clock), (due, None)):
+        return {}
+    return {"moved": {"at": datetime.now(UTC), "email": reason, "before": {k: before[k] for k in _BEFORE if k in before}}}
+
+
+def taken_over(before: dict, new: dict, reason: dict) -> dict:
+    """What an item with a new date gets from the one it replaces: its emails, its old date, and what the user undid."""
+    known = {e["email_id"] for e in _emails_of(new)}
+    return {
+        "other_emails": [*new.get("other_emails", []), *(e for e in _emails_of(before) if e["email_id"] not in known)],
+        "undone": before.get("undone", []),
+        "added_at": before.get("added_at") or before.get("created_at"),
+        **moved_from(before, new["due"], new["time"], reason),
+    }
+
+
 def _belongs(item: dict, thread: str) -> bool:
     """Whether this conversation can finish the item. One that a stranger started with a reminder can't."""
     return any(e["thread_id"] == thread and _address(e) == _address(item) for e in _emails_of(item))
@@ -274,7 +307,7 @@ async def _check_conversation(db, mine: dict, thread: str, name: str, now: datet
         return True
 
     numbered = dict(enumerate(still_open, 1))
-    ended = [numbered[n]["_id"] for n in answer.finished if n in numbered]
+    finished = [numbered[n] for n in answer.finished if n in numbered]
     found, moved = [], []
     for item in answer.items:
         email = _source(item, emails)
@@ -318,12 +351,21 @@ async def _check_conversation(db, mine: dict, thread: str, name: str, now: datet
             await db["tasks"].update_one(
                 {"_id": before["_id"], "email_id": {"$ne": new_item["email_id"]}, "other_emails.email_id": {"$ne": new_item["email_id"]}},
                 {"$push": {"other_emails": {k: new_item[k] for k in _SOURCE}}, **keep})
+    by_id = {e["id"]: e for e in emails}
+    replaced = []
     for new_item, before in moved:
-        ended.append(before["_id"])
-        added.append({**new_item, "other_emails": [e for e in _emails_of(before) if e["email_id"] != new_item["email_id"]]})
+        if new_item["email_id"] in before.get("undone", []):
+            continue
+        replaced.append(before["_id"])
+        added.append({**new_item, **taken_over(before, new_item, _reason(by_id[new_item["email_id"]]))})
     if added:
         await db["tasks"].insert_many(added)
-    await db["tasks"].update_many({"_id": {"$in": ended}, "status": "open"}, {"$set": {"status": "done"}})
+    await db["tasks"].update_many({"_id": {"$in": replaced}, "status": "open"}, {"$set": {"status": "done"}})
+    for item in finished:
+        # Claude doesn't say which email ended it. Several new ones at once are rare, and then the newest counts.
+        reasons = [i for i in new if i not in item.get("undone", [])]
+        if reasons:
+            await db["tasks"].update_one({"_id": item["_id"], "status": "open"}, closing(_reason(by_id[reasons[-1]])))
     # Last, so this mail is checked again if anything above fails.
     await db["emails"].update_many({**owner, "id": {"$in": new}}, {"$set": {"tasks_checked": True}})
     return True
@@ -351,6 +393,7 @@ async def forget_email(db, owner: str, email_id: str) -> None:
     async for item in db["tasks"].find({**mine, "email_id": email_id, "other_emails.0": {"$exists": True}}):
         _, shown, *others = _emails_of(item)
         await db["tasks"].update_one({"_id": item["_id"]}, {"$set": {**shown, "other_emails": others}})
+    await db["tasks"].update_many({**mine, "moved.before.email_id": email_id}, {"$unset": {"moved": ""}})  # it has words of that email
     await db["tasks"].delete_many({**mine, "email_id": email_id})
 
 
@@ -358,14 +401,59 @@ async def count_unchecked(db, account: dict) -> int:
     return await db["emails"].count_documents(_mail_to_check(account, datetime.now(UTC)))
 
 
+async def set_status(db, owner: str, task_id: str, status: Literal["open", "done", "removed"]) -> bool:
+    """What the user clicks. False if the task is gone."""
+    mine = {"_id": task_id, "owner_session": owner}
+    task = await db["tasks"].find_one(mine)
+    if task and task["status"] != status:
+        change = closing(None) if status == "done" else {"$set": {"status": status}}
+        if status == "open" and "closed" in task:
+            change["$unset"] = {"closed": ""}
+            if reason := task["closed"]["email"]:
+                change["$addToSet"] = {"undone": reason["email_id"]}
+        await db["tasks"].update_one(mine, change)
+    return bool(task)
+
+
+async def move_back(db, owner: str, task_id: str) -> bool:
+    """Undo a new date. The task gets the old one back, with the words of the email that said it. False if there is nothing to undo."""
+    mine = {"_id": task_id, "owner_session": owner}
+    task = await db["tasks"].find_one({**mine, "status": "open", "moved": {"$exists": True}})
+    if not task:
+        return False
+    before = task["moved"]["before"]
+    old_id = before.pop("_id")
+    others = [e for e in _emails_of(task) if e["email_id"] != before["email_id"]]
+    expires_at = max(before["expires_at"].replace(tzinfo=UTC), datetime.now(UTC) + KEEP_CHANGE)  # the old day can be long over
+    await db["tasks"].update_one(mine, {
+        "$set": {**before, "other_emails": others, "expires_at": expires_at},
+        "$unset": {"moved": ""},
+        "$addToSet": {"undone": task["moved"]["email"]["email_id"]},
+    })
+    if old_id != task_id:
+        await db["tasks"].delete_one({"_id": old_id, "owner_session": owner})
+    return True
+
+
+def _is_recent(change: dict | None) -> bool:
+    return bool(change) and change["at"].replace(tzinfo=UTC) > datetime.now(UTC) - KEEP_CHANGE
+
+
+def _shown_email(email: dict) -> dict:
+    return {"id": email["email_id"], "sender": email["sender"]}
+
+
 async def list_open(db, account: dict) -> list[dict]:
     """What the Today tab shows: tasks, appointments, and who hasn't answered the user for a few days."""
     now, owner, address = datetime.now(UTC), account["owner_session"], account["email"]
-    fields = ("kind", "what", "why", "due", "time", "quote", "sender", "to", "email_id", "received")
+    fields = ("kind", "what", "why", "due", "time", "quote", "sender", "to", "email_id", "received", "thread_id", "subject", "other_emails", "moved")
     found = await db["tasks"].find({"owner_session": owner, "status": "open"}, {k: 1 for k in fields}).to_list(length=None)
     shown = []
     for t in found:
-        item = {"id": t.pop("_id"), **t}
+        emails, moved = _emails_of(t), t.get("moved")
+        item = {"id": t.pop("_id"), **{k: v for k, v in t.items() if k not in ("thread_id", "subject", "other_emails", "moved")}}
+        item["emails"] = [{**_shown_email(e), "subject": e["subject"]} for e in emails]
+        item["moved"] = {**{k: moved["before"][k] for k in ("due", "time")}, "email": _shown_email(moved["email"])} if _is_recent(moved) else None
         to = [a for _, a in getaddresses([item.pop("to")]) if a and a.lower() != address.lower()]
         asked = item.pop("received", now - WINDOW).replace(tzinfo=UTC)  # items from before December 27, 2026 don't have it
         if item["kind"] == "waiting":
@@ -374,6 +462,40 @@ async def list_open(db, account: dict) -> list[dict]:
                 continue
         shown.append(item)
     return shown
+
+
+async def list_done(db, account: dict) -> list[dict]:
+    """What was closed in the last days, the newest first. `email` is why Sherlock closed it, or None if the user ticked it."""
+    closed = {"owner_session": account["owner_session"], "status": "done", "closed.at": {"$gt": datetime.now(UTC) - KEEP_CHANGE}}
+    shown = []
+    async for t in db["tasks"].find(closed).sort("closed.at", -1):
+        at, reason = t["closed"]["at"], t["closed"]["email"]
+        if t["kind"] == "waiting" and (at - t["received"]).days < DAYS_TO_ANSWER:
+            continue  # answered before the tab said that the user was waiting
+        shown.append({"id": t["_id"], **{k: t[k] for k in ("kind", "what", "due", "time")}, "at": at.replace(tzinfo=UTC).isoformat(),
+                      "email": _shown_email(reason) if reason else None})
+    return shown
+
+
+async def mark_stored(db, account: dict, emails: list[dict]) -> None:
+    """Add to each of these whether the page can still open it. A task can outlive its emails."""
+    mine = eligible_filter(account["owner_session"], [account["email"]], account_email=account["email"])
+    stored = set(await db["emails"].distinct("id", {**mine, "id": {"$in": [e["id"] for e in emails]}}))
+    for email in emails:
+        email["stored"] = email["id"] in stored
+
+
+async def list_changes(db, owner: str, since: datetime) -> list[dict]:
+    """The tasks and appointments that Sherlock closed or moved since then, the closed ones first. Only what was there before, so
+    nothing that the user never saw."""
+    recent = {"$gt": max(since.replace(tzinfo=UTC), datetime.now(UTC) - KEEP_CHANGE)}
+    mine = {"owner_session": owner, "kind": {"$ne": "waiting"}}
+    changes = []
+    for status, change in (("done", "closed"), ("open", "moved")):
+        found = db["tasks"].find({**mine, "status": status, f"{change}.at": recent, f"{change}.email": {"$ne": None}}).sort(f"{change}.at", 1)
+        changes += [{"change": change, "email_id": t[change]["email"]["email_id"], **{k: t[k] for k in ("kind", "what", "due", "time")}}
+                    async for t in found if (t.get("added_at") or t["created_at"]).replace(tzinfo=UTC) <= since.replace(tzinfo=UTC)]
+    return changes
 
 
 async def list_closed(db, account: dict) -> list[dict]:
